@@ -21,6 +21,11 @@
   <a href="docs/manuel.md">Manual (French)</a>
 </p>
 
+<p align="center">
+  <img src="docs/images/minimal.png" alt="Maud showing a document, light theme on one side of a diagonal, dark theme on the other" width="720"><br>
+  <em>Minimal mode: the document, nothing else (light and dark themes).</em>
+</p>
+
 ---
 
 Maud opens a `.md` file and shows it as a carefully typeset document: readable
@@ -40,6 +45,11 @@ No browser, no Electron, no menus, no toolbar, no sidebar, no tabs. By
 default the window holds the document and nothing else: the table of contents
 (Ctrl+T) and the status bar (Ctrl+B) only show up when asked for. Everything
 is done from the keyboard, and the configuration file is optional.
+
+<p align="center">
+  <img src="docs/images/complet.png" alt="Maud with its table of contents on the left and its status bar at the bottom, light and dark themes split diagonally" width="720"><br>
+  <em>On demand: the table of contents (Ctrl+T) and the status bar (Ctrl+B).</em>
+</p>
 
 ## Not an editor
 

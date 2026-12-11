@@ -21,6 +21,11 @@
   <a href="docs/developpement.md">Développer</a>
 </p>
 
+<p align="center">
+  <img src="docs/images/minimal.png" alt="Maud affichant un document, thème clair d'un côté d'une diagonale, thème sombre de l'autre" width="720"><br>
+  <em>Mode minimal : le document, rien d'autre (thèmes clair et sombre).</em>
+</p>
+
 ---
 
 Maud ouvre un fichier `.md` et le montre comme un document soigné : typographie
@@ -40,6 +45,11 @@ latéral, ni onglets. Par défaut, la fenêtre ne contient que le document : la
 table des matières (Ctrl+T) et la barre de statut (Ctrl+B) ne paraissent que
 sur demande. Tout se fait au clavier, et le fichier de configuration est
 facultatif.
+
+<p align="center">
+  <img src="docs/images/complet.png" alt="Maud avec sa table des matières à gauche et sa barre de statut en bas, thèmes clair et sombre coupés en diagonale" width="720"><br>
+  <em>Sur demande : la table des matières (Ctrl+T) et la barre de statut (Ctrl+B).</em>
+</p>
 
 ## Pas un éditeur
 
