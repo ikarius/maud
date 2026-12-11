@@ -465,14 +465,17 @@ mod tests {
     }
 
     // C44 refusal — beyond the cap, neutral; control: just below, highlighted.
+    // An hour of budget: the cap alone decides, whatever the machine's speed.
     #[test]
     fn c44_oversized_block_stays_neutral() {
+        let ample = || Duration::from_secs(3600);
         let line = "let x = 1;\n";
         let under = line.repeat(MAX_BYTES / line.len());
         let over = format!("{under}{line}");
         assert!(under.len() <= MAX_BYTES && over.len() > MAX_BYTES);
-        assert!(highlight("rust", &under).spans.iter().any(|s| s.style.token.is_some()), "control highlighted");
-        assert_eq!(highlight("rust", &over).spans.len(), 1);
+        let control = highlight_within("rust", &under, &mut ample());
+        assert!(control.spans.iter().any(|s| s.style.token.is_some()), "control highlighted");
+        assert_eq!(highlight_within("rust", &over, &mut ample()).spans.len(), 1);
     }
 
     // C44 — the document's budget is consumed; once exhausted, nothing more is highlighted.
