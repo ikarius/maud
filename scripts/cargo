@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Lance cargo dans le conteneur de build : scripts/cargo build, scripts/cargo test…
-# L'image suit le Containerfile (reconstruite à chaque appel, gratuite grâce au
-# cache de couches) ; le cache des crates vit dans un volume.
+# Runs cargo in the build container: scripts/cargo build, scripts/cargo test…
+# The image follows the Containerfile (rebuilt on every call, free thanks to the
+# layer cache); the crate cache lives in a volume.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 image=maud-build

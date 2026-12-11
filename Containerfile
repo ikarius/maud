@@ -1,5 +1,5 @@
-# Environnement de build de Maud : Rust et les en-têtes système de GPUI.
-# Le binaire produit tourne sur l'hôte Fedora, qui a les bibliothèques d'exécution.
+# Maud's build environment: Rust and GPUI's system headers.
+# The resulting binary runs on the Fedora host, which has the runtime libraries.
 FROM registry.fedoraproject.org/fedora:45
 
 RUN dnf install -y --setopt=install_weak_deps=False \

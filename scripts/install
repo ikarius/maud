@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Installe Maud pour l'utilisateur : le binaire optimisé, son lanceur de bureau
-# (ouvrir un .md d'un double-clic une fois Maud choisi par défaut) et ses
-# icônes (charte : assets/icons/hicolor). Lieux : $XDG_BIN_HOME (à défaut
-# ~/.local/bin), $XDG_DATA_HOME (à défaut ~/.local/share). Le binaire doit être
-# construit (mise run build). Lancé depuis l'archive d'une release, il pose le
-# binaire voisin (C125) ; depuis le dépôt, target/release/maud (C126).
+# Installs Maud for the current user: the optimised binary, its desktop launcher
+# (open a .md with a double click once Maud is the default) and its icons
+# (assets/icons/hicolor). Locations: $XDG_BIN_HOME (default ~/.local/bin),
+# $XDG_DATA_HOME (default ~/.local/share). The binary must be built (mise run
+# build). Run from a release archive, it installs the binary next to it (C125);
+# from the repository, target/release/maud (C126).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 if [ -x "$here/maud" ] && [ -f "$here/packaging/maud.desktop" ]; then
@@ -20,9 +20,9 @@ bin="$bin_dir/maud"
 
 install -Dm755 "$src" "$bin"
 mkdir -p "$data_dir/applications" "$data_dir/icons"
-# Le chemin absolu : la session graphique n'a pas toujours ~/.local/bin dans
-# son PATH. Le nom du fichier vaut l'app_id de la fenêtre (maud) : sous
-# Wayland, c'est lui qui donne l'icône.
+# The absolute path: the graphical session does not always have ~/.local/bin in
+# its PATH. The file name matches the window's app_id (maud): under Wayland,
+# that is what provides the icon.
 sed "s|^Exec=maud |Exec=$bin |" "$root/packaging/maud.desktop" > "$data_dir/applications/maud.desktop"
 chmod 644 "$data_dir/applications/maud.desktop"
 cp -r "$root/assets/icons/hicolor" "$data_dir/icons/"
@@ -32,4 +32,4 @@ fi
 if command -v update-desktop-database >/dev/null; then
     update-desktop-database -q "$data_dir/applications"
 fi
-echo "maud installé : $bin, lanceur $data_dir/applications/maud.desktop"
+echo "maud installed: $bin, launcher $data_dir/applications/maud.desktop"

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# La CI de GitHub (.github/workflows/ci.yml), en local et dans le conteneur :
-# formatage vérifié, puis toute la suite. À lancer avant de proposer une modification.
-# Bridé : le poste sert pendant ce temps.
+# The GitHub CI (.github/workflows/ci.yml), locally and in the container:
+# formatting check, release packaging, then the whole suite. Run it before
+# proposing a change. Throttled: the machine is in use meanwhile.
 set -euo pipefail
 cargo="$(cd "$(dirname "$0")" && pwd)/cargo"
-echo "== Formatage"
+echo "== Formatting"
 nice -n 19 "$cargo" fmt --all --check
-echo "== Paquetage des releases"
+echo "== Release packaging"
 "$(dirname "$cargo")/test-package"
 echo "== Tests"
 nice -n 19 "$cargo" test --locked -q -j 4 -- --test-threads=4
-echo "== CI locale : vert"
+echo "== Local CI: green"

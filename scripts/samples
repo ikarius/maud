@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Génère des documents lourds pour éprouver Maud : titres en nombre,
-paragraphes balisés, listes, citations, alertes, tableaux larges et longs,
-code en plusieurs langages, diagrammes Mermaid, formules, images (PNG et SVG
-générés), notes, liens entre fichiers.
+"""Generates heavy documents to put Maud to the test: many headings, marked-up
+paragraphs, lists, quotes, alerts, wide and long tables, code in several
+languages, Mermaid diagrams, formulas, images (generated PNG and SVG),
+footnotes, links between files. The generated text is in French.
 
-Déterministe (graine fixe), sans dépendance hors de Python. Écrit dans
-`examples/lourd/` (ignoré par git) :
+Deterministic (fixed seed), with no dependency beyond Python. Writes to
+`examples/lourd/` (ignored by git):
 
-    scripts/samples                  # moyen (~300 Ko), gros (~1,5 Mo), enorme (~6 Mo)
-    scripts/samples --only moyen     # un seul
-    scripts/samples --out /tmp/x     # ailleurs
+    scripts/samples                  # moyen (~300 KB), gros (~1.5 MB), enorme (~6 MB)
+    scripts/samples --only moyen     # just one
+    scripts/samples --out /tmp/x     # elsewhere
 """
 
 import argparse
@@ -40,7 +40,7 @@ LANGS = ["rust", "python", "go", "typescript", "sql", "json", "yaml", "bash", "d
 
 
 def png(path: Path, w: int, h: int, seed: int) -> None:
-    """Un PNG RGB : dégradé, bandes et cercles, selon la graine."""
+    """An RGB PNG: gradient, stripes and circles, depending on the seed."""
     r = random.Random(seed)
     c1 = [r.randrange(40, 220) for _ in range(3)]
     c2 = [r.randrange(40, 220) for _ in range(3)]
@@ -72,7 +72,7 @@ def png(path: Path, w: int, h: int, seed: int) -> None:
 
 
 def svg_chart(path: Path, seed: int) -> None:
-    """Un SVG : histogramme et courbe, avec texte."""
+    """An SVG: bar chart and curve, with text."""
     r = random.Random(seed)
     w, h, n = 720, 360, r.randrange(8, 24)
     bars = [r.uniform(0.1, 1) for _ in range(n)]
@@ -387,8 +387,8 @@ def main() -> None:
         doc = Gen(a.seed * 100 + i, images, siblings).document(name, SIZES[name])
         path = out / f"{name}.md"
         path.write_text(doc)
-        print(f"{path} : {len(doc.encode()) / 1e6:.2f} Mo, {doc.count(chr(10)) + 1} lignes, "
-              f"{doc.count('```mermaid')} diagrammes, {doc.count('$$') // 2} formules en bloc, {doc.count('](img/')} images")
+        print(f"{path}: {len(doc.encode()) / 1e6:.2f} MB, {doc.count(chr(10)) + 1} lines, "
+              f"{doc.count('```mermaid')} diagrams, {doc.count('$$') // 2} block formulas, {doc.count('](img/')} images")
 
 
 if __name__ == "__main__":

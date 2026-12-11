@@ -1,7 +1,7 @@
-# Intégration continue : vérifier le formatage, construire et passer toute la
-# suite à chaque push et chaque pull request. Même recette que celle vérifiée dans un Ubuntu 24.04
-# neuf (docs/developpement.md) : Rust par rustup, quatre bibliothèques de
-# développement. La suite tourne sans écran (plateforme de test de gpui).
+# Continuous integration: check formatting, build and pass the whole suite on
+# every push and pull request. Same recipe as the one verified on a fresh
+# Ubuntu 24.04 (docs/development.md): Rust through rustup, four development
+# libraries. The suite runs without a display (gpui's test platform).
 name: CI
 
 on:
@@ -21,7 +21,7 @@ env:
 
 jobs:
   fmt:
-    name: Formatage
+    name: Formatting
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -29,18 +29,18 @@ jobs:
         with:
           components: rustfmt
       - run: cargo fmt --all --check
-      - name: Paquetage des releases (sur un binaire factice)
+      - name: Release packaging (on a dummy binary)
         run: scripts/test-package
 
   test:
-    name: Construire et tester
+    name: Build and test
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Bibliothèques de développement
+      - name: Development libraries
         run: |
-          # Les dépôts tiers préinstallés (Microsoft) tombent parfois (403) et
-          # font échouer apt-get update ; seuls ceux d'Ubuntu servent ici.
+          # The preinstalled third-party repositories (Microsoft) sometimes fail
+          # (403) and break apt-get update; only Ubuntu's are needed here.
           sudo rm -f /etc/apt/sources.list.d/*microsoft*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \

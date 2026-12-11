@@ -1,8 +1,7 @@
-# Release : à chaque étiquette vX.Y.Z poussée, construire la version optimisée
-# et publier l'archive téléchargeable (scripts/package) avec ses notes
-# (scripts/release-notes, tirées du CHANGELOG). Construite sur Ubuntu 22.04 :
-# sa glibc, plus ancienne, fait tourner le binaire sur les distributions
-# actuelles.
+# Release: on every pushed vX.Y.Z tag, build the optimised binary and publish
+# the downloadable archive (scripts/package) with its notes
+# (scripts/release-notes, taken from the CHANGELOG). Built on Ubuntu 22.04: its
+# older glibc lets the binary run on current distributions.
 name: Release
 
 on:
@@ -17,31 +16,31 @@ env:
 
 jobs:
   release:
-    name: Construire et publier
+    name: Build and publish
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
-      - name: Bibliothèques de développement
+      - name: Development libraries
         run: |
-          # Les dépôts tiers préinstallés (Microsoft) tombent parfois (403) et
-          # font échouer apt-get update ; seuls ceux d'Ubuntu servent ici.
+          # The preinstalled third-party repositories (Microsoft) sometimes fail
+          # (403) and break apt-get update; only Ubuntu's are needed here.
           sudo rm -f /etc/apt/sources.list.d/*microsoft*
           sudo apt-get update
-          # g++ : le freetype d'Ubuntu 22.04 (2.11) est trop ancien pour
-          # freetype-sys, qui compile alors le sien.
+          # g++: Ubuntu 22.04's freetype (2.11) is too old for freetype-sys,
+          # which then builds its own.
           sudo apt-get install -y --no-install-recommends \
             g++ pkg-config libfontconfig-dev libfreetype-dev \
             libxkbcommon-dev libxkbcommon-x11-dev
       - uses: dtolnay/rust-toolchain@stable
-      - name: Paquetage, vérifié d'abord
+      - name: Packaging, checked first
         run: scripts/test-package
-      - name: Notes de version
+      - name: Release notes
         run: scripts/release-notes "${GITHUB_REF_NAME#v}" > notes.md
-      - name: Construire
+      - name: Build
         run: cargo build --release --locked
       - name: Archive
         run: scripts/package "${GITHUB_REF_NAME#v}"
-      - name: Publier
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -18,7 +18,7 @@ toml = "1.2.3"
 serde_ignored = "0.1.14"
 notify = "9.0.0"
 futures = "0.3.34"
-# Les images que gpui affiche (`RenderImage`) : sa version, sans décodeurs.
+# The images gpui displays (`RenderImage`): its version, without decoders.
 image = { version = "0.25.10", default-features = false }
 tree-sitter = "0.27.2"
 tree-sitter-highlight = "0.27.2"
@@ -40,9 +40,9 @@ tree-sitter-html = "0.23.2"
 tree-sitter-css = "0.25.0"
 tree-sitter-md = "0.5.4"
 tree-sitter-diff = "0.1.0"
-# Mermaid : moteur Rust natif (Q2), sans sa CLI ni son PNG.
+# Mermaid: native Rust engine, without its CLI or its PNG output.
 mermaid-rs-renderer = { version = "0.3.1", default-features = false }
-# La version de gpui : une seule pile usvg/fontdb compilée.
+# gpui's version: a single usvg/fontdb stack compiled.
 resvg = { version = "0.45.1", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 mitex = "0.2.4"
 typst = "0.15.1"
@@ -51,17 +51,17 @@ typst-layout = "0.15.1"
 comemo = "0.5.1"
 typst-assets = { version = "0.15.1", features = ["fonts"] }
 
-# Les dépendances (GPUI, cosmic-text…) sont optimisées même en debug : non
-# optimisées, la première image d'une note de 30 Ko met ~9 s à paraître, contre
-# ~0,2 s ainsi. Nos crates restent en debug, rapides à recompiler.
-# Les symboles ne servent pas à l'usage : 114 → 90 Mo.
+# Dependencies (GPUI, cosmic-text…) are optimised even in debug: unoptimised,
+# the first frame of a 30 KB note takes ~9 s to appear, against ~0.2 s this
+# way. Our own crates stay in debug, quick to rebuild.
+# Symbols are useless in use: 114 → 90 MB.
 [profile.release]
 strip = true
 
 [profile.dev.package."*"]
 opt-level = 3
 
-# gpui 0.2.2 tire xattr 0.2.3, qui ne compile plus avec la libc actuelle.
-# Copie locale corrigée d'une ligne : `ENOATTR` absent de la libc sous Linux.
+# gpui 0.2.2 pulls xattr 0.2.3, which no longer builds with the current libc.
+# A local copy fixed by one line: `ENOATTR` is missing from the libc on Linux.
 [patch.crates-io]
 xattr = { path = "patches/xattr-0.2.3" }

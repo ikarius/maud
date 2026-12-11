@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# Prépare l'archive d'une release : scripts/package <version>, après
-# `cargo build --release`. Produit dist/maud-<version>-x86_64-linux.tar.gz et
-# sa somme .sha256 (C121–C124). La version doit être celle de Cargo.toml, et
-# l'avis de Typst joint celui de la version de typst-assets du Cargo.lock :
-# ses polices sont dans le binaire.
+# Builds a release archive: scripts/package <version>, after
+# `cargo build --release`. Produces dist/maud-<version>-x86_64-linux.tar.gz and
+# its .sha256 sum (C121–C124). The version must be Cargo.toml's, and the bundled
+# Typst notice must match the typst-assets version in Cargo.lock: its fonts are
+# in the binary.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-version="${1:?usage : scripts/package <version>}"
+version="${1:?usage: scripts/package <version>}"
 
 cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml" | head -1)"
 if [ "$version" != "$cargo_version" ]; then
-    echo "package : version $version, mais Cargo.toml dit $cargo_version" >&2
+    echo "package: version $version, but Cargo.toml says $cargo_version" >&2
     exit 1
 fi
 typst="$(grep -A1 '^name = "typst-assets"$' "$root/Cargo.lock" | sed -n 's/^version = "\(.*\)"$/\1/p')"
 notice="$root/packaging/third-party/typst-assets-$typst-NOTICE"
 if [ ! -f "$notice" ]; then
-    echo "package : avis de typst-assets $typst absent ($notice) ; le reprendre de la crate" >&2
+    echo "package: typst-assets $typst notice missing ($notice); copy it from the crate" >&2
     exit 1
 fi
 bin="$root/target/release/maud"
-[ -x "$bin" ] || { echo "package : $bin absent, lancer cargo build --release" >&2; exit 1; }
+[ -x "$bin" ] || { echo "package: $bin missing, run cargo build --release" >&2; exit 1; }
 
 name="maud-$version-x86_64-linux"
 stage="$(mktemp -d)"
