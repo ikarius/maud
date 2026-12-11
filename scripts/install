@@ -3,14 +3,22 @@
 # (ouvrir un .md d'un double-clic une fois Maud choisi par défaut) et ses
 # icônes (charte : assets/icons/hicolor). Lieux : $XDG_BIN_HOME (à défaut
 # ~/.local/bin), $XDG_DATA_HOME (à défaut ~/.local/share). Le binaire doit être
-# construit (mise run build).
+# construit (mise run build). Lancé depuis l'archive d'une release, il pose le
+# binaire voisin (C125) ; depuis le dépôt, target/release/maud (C126).
 set -euo pipefail
-root="$(cd "$(dirname "$0")/.." && pwd)"
+here="$(cd "$(dirname "$0")" && pwd)"
+if [ -x "$here/maud" ] && [ -f "$here/packaging/maud.desktop" ]; then
+    root="$here"
+    src="$here/maud"
+else
+    root="$(cd "$here/.." && pwd)"
+    src="$root/target/release/maud"
+fi
 bin_dir="${XDG_BIN_HOME:-$HOME/.local/bin}"
 data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
 bin="$bin_dir/maud"
 
-install -Dm755 "$root/target/release/maud" "$bin"
+install -Dm755 "$src" "$bin"
 mkdir -p "$data_dir/applications" "$data_dir/icons"
 # Le chemin absolu : la session graphique n'a pas toujours ~/.local/bin dans
 # son PATH. Le nom du fichier vaut l'app_id de la fenêtre (maud) : sous

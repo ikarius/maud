@@ -24,17 +24,19 @@ jobs:
     name: Formatage
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
       - run: cargo fmt --all --check
+      - name: Paquetage des releases (sur un binaire factice)
+        run: scripts/test-package
 
   test:
     name: Construire et tester
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Bibliothèques de développement
         run: |
           sudo apt-get update

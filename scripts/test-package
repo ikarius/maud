@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Teste le paquetage des releases de bout en bout (C121–C127), sur un binaire
+# factice : rien à compiler, quelques secondes. Lancé par scripts/ci et par la
+# CI GitHub.
+set -uo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+fails=0
+ok() { echo "  ok   $1"; }
+ko() { echo "  ÉCHEC $1"; fails=$((fails + 1)); }
+check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else ko "$name"; fi; }
+
+# Une copie du dépôt (fichiers utiles seulement), avec un binaire factice.
+repo="$work/repo"
+mkdir -p "$repo/target/release"
+cp -r "$root/scripts" "$root/packaging" "$root/assets" "$repo/"
+cp "$root/Cargo.toml" "$root/Cargo.lock" "$root/CHANGELOG.md" "$root/README.md" \
+    "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$repo/"
+mkdir -p "$repo/crates/maud-doc/assets"
+cp -r "$root/crates/maud-doc/assets/mitex" "$repo/crates/maud-doc/assets/"
+printf '#!/bin/sh\necho maud-factice\n' > "$repo/target/release/maud"
+chmod +x "$repo/target/release/maud"
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$repo/Cargo.toml" | head -1)"
+name="maud-$version-x86_64-linux"
+archive="$repo/dist/$name.tar.gz"
+
+echo "C121 — contenu de l'archive"
+(cd "$repo" && scripts/package "$version") >/dev/null 2>&1 || ko "C121 scripts/package $version"
+check "C121 archive produite" test -f "$archive"
+list="$work/list"
+tar -tzf "$archive" 2>/dev/null | sort > "$list" || true
+check "C121 un seul dossier racine" test "$(cut -d/ -f1 "$list" | sort -u)" = "$name"
+for f in maud install packaging/maud.desktop LICENSE-MIT LICENSE-APACHE assets/LICENSE README.md \
+    "THIRD-PARTY/typst-assets-NOTICE" "THIRD-PARTY/mitex-LICENSE" "THIRD-PARTY/mitex-NOTICE"; do
+    check "C121 contient $f" grep -qx "$name/$f" "$list"
+done
+icons_repo="$(cd "$repo/assets/icons" && find hicolor -type f | sort)"
+icons_arch="$(sed -n "s|^$name/assets/icons/\(hicolor/.*[^/]\)$|\1|p" "$list" | sort)"
+check "C121 mêmes icônes que le dépôt" test "$icons_repo" = "$icons_arch"
+out="$work/out"
+mkdir -p "$out"
+tar -xzf "$archive" -C "$out" 2>/dev/null || true
+check "C121 binaire exécutable" test -x "$out/$name/maud"
+check "C121 install exécutable" test -x "$out/$name/install"
+
+echo "C122 — somme de contrôle"
+check "C122 somme présente" test -f "$archive.sha256"
+check "C122 sha256sum -c" bash -c "cd '$repo/dist' && sha256sum -c '$name.tar.gz.sha256'"
+
+echo "C123 — version refusée si différente de Cargo.toml"
+rm -rf "$repo/dist"
+check "C123 version 9.9.9 refusée" bash -c "cd '$repo' && ! scripts/package 9.9.9"
+check "C123 aucune archive pour 9.9.9" bash -c "! ls '$repo'/dist/*9.9.9* 2>/dev/null"
+check "C123 témoin : la bonne version passe" bash -c "cd '$repo' && scripts/package '$version'"
+
+echo "C124 — avis de Typst à la version du Cargo.lock"
+notice="$(ls "$repo"/packaging/third-party/typst-assets-*-NOTICE)"
+mv "$notice" "$repo/packaging/third-party/typst-assets-0.0.0-NOTICE"
+rm -rf "$repo/dist"
+check "C124 avis d'une autre version refusé" bash -c "cd '$repo' && ! scripts/package '$version'"
+check "C124 aucune archive" bash -c "! ls '$repo'/dist/*.tar.gz 2>/dev/null"
+mv "$repo/packaging/third-party/typst-assets-0.0.0-NOTICE" "$notice"
+
+echo "C125 — install depuis l'archive"
+home="$work/home-archive"
+XDG_BIN_HOME="$home/bin" XDG_DATA_HOME="$home/data" "$out/$name/install" >/dev/null 2>&1 || ko "C125 install a échoué"
+check "C125 binaire de l'archive posé" cmp "$out/$name/maud" "$home/bin/maud"
+check "C125 lanceur vers ce binaire" grep -q "^Exec=$home/bin/maud " "$home/data/applications/maud.desktop"
+check "C125 icônes posées" test -f "$home/data/icons/hicolor/scalable/apps/maud.svg"
+
+echo "C126 — install depuis le dépôt"
+home="$work/home-repo"
+printf '#!/bin/sh\necho maud-du-depot\n' > "$repo/target/release/maud"
+printf '#!/bin/sh\necho leurre\n' > "$repo/scripts/maud"   # un leurre voisin, à ignorer
+chmod +x "$repo/scripts/maud"
+XDG_BIN_HOME="$home/bin" XDG_DATA_HOME="$home/data" "$repo/scripts/install" >/dev/null 2>&1 || ko "C126 install a échoué"
+rm -f "$repo/scripts/maud"
+check "C126 target/release/maud posé" cmp "$repo/target/release/maud" "$home/bin/maud"
+check "C126 lanceur posé" grep -q "^Exec=$home/bin/maud " "$home/data/applications/maud.desktop"
+
+echo "C127 — notes de version"
+cat > "$repo/CHANGELOG.md" <<'EOF'
+# Changelog
+
+## [2.0.0]
+
+Deuxième.
+
+## [1.0.0]
+
+Première.
+EOF
+notes="$(cd "$repo" && scripts/release-notes 2.0.0 2>/dev/null)"
+check "C127 section de la version" grep -qx "Deuxième." <<<"$notes"
+check "C127 sans son titre" bash -c "! grep -q '^## ' <<<'$notes'"
+check "C127 sans la section suivante" bash -c "! grep -q 'Première' <<<'$notes'"
+check "C127 version absente refusée" bash -c "cd '$repo' && ! scripts/release-notes 3.0.0"
+
+if [ "$fails" -ne 0 ]; then
+    echo "test-package : $fails échec(s)"
+    exit 1
+fi
+echo "test-package : vert"

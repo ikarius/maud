@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Prépare l'archive d'une release : scripts/package <version>, après
+# `cargo build --release`. Produit dist/maud-<version>-x86_64-linux.tar.gz et
+# sa somme .sha256 (C121–C124). La version doit être celle de Cargo.toml, et
+# l'avis de Typst joint celui de la version de typst-assets du Cargo.lock :
+# ses polices sont dans le binaire.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+version="${1:?usage : scripts/package <version>}"
+
+cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml" | head -1)"
+if [ "$version" != "$cargo_version" ]; then
+    echo "package : version $version, mais Cargo.toml dit $cargo_version" >&2
+    exit 1
+fi
+typst="$(grep -A1 '^name = "typst-assets"$' "$root/Cargo.lock" | sed -n 's/^version = "\(.*\)"$/\1/p')"
+notice="$root/packaging/third-party/typst-assets-$typst-NOTICE"
+if [ ! -f "$notice" ]; then
+    echo "package : avis de typst-assets $typst absent ($notice) ; le reprendre de la crate" >&2
+    exit 1
+fi
+bin="$root/target/release/maud"
+[ -x "$bin" ] || { echo "package : $bin absent, lancer cargo build --release" >&2; exit 1; }
+
+name="maud-$version-x86_64-linux"
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+dir="$stage/$name"
+mkdir -p "$dir/packaging" "$dir/assets/icons" "$dir/THIRD-PARTY"
+install -m755 "$bin" "$dir/maud"
+install -m755 "$root/scripts/install" "$dir/install"
+cp "$root/packaging/maud.desktop" "$dir/packaging/"
+cp -r "$root/assets/icons/hicolor" "$dir/assets/icons/"
+cp "$root/assets/LICENSE" "$dir/assets/"
+cp "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$root/README.md" "$dir/"
+cp "$notice" "$dir/THIRD-PARTY/typst-assets-NOTICE"
+cp "$root/crates/maud-doc/assets/mitex/LICENSE" "$dir/THIRD-PARTY/mitex-LICENSE"
+cp "$root/crates/maud-doc/assets/mitex/NOTICE" "$dir/THIRD-PARTY/mitex-NOTICE"
+
+mkdir -p "$root/dist"
+tar -czf "$root/dist/$name.tar.gz" -C "$stage" --owner=0 --group=0 --sort=name "$name"
+(cd "$root/dist" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+echo "dist/$name.tar.gz"

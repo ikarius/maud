@@ -1,0 +1,46 @@
+# Release : à chaque étiquette vX.Y.Z poussée, construire la version optimisée
+# et publier l'archive téléchargeable (scripts/package) avec ses notes
+# (scripts/release-notes, tirées du CHANGELOG). Construite sur Ubuntu 22.04 :
+# sa glibc, plus ancienne, fait tourner le binaire sur les distributions
+# actuelles.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Construire et publier
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bibliothèques de développement
+        run: |
+          sudo apt-get update
+          # g++ : le freetype d'Ubuntu 22.04 (2.11) est trop ancien pour
+          # freetype-sys, qui compile alors le sien.
+          sudo apt-get install -y --no-install-recommends \
+            g++ pkg-config libfontconfig-dev libfreetype-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Paquetage, vérifié d'abord
+        run: scripts/test-package
+      - name: Notes de version
+        run: scripts/release-notes "${GITHUB_REF_NAME#v}" > notes.md
+      - name: Construire
+        run: cargo build --release --locked
+      - name: Archive
+        run: scripts/package "${GITHUB_REF_NAME#v}"
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.sha256 \
+            --title "Maud ${GITHUB_REF_NAME#v}" --notes-file notes.md

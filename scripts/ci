@@ -6,6 +6,8 @@ set -euo pipefail
 cargo="$(cd "$(dirname "$0")" && pwd)/cargo"
 echo "== Formatage"
 nice -n 19 "$cargo" fmt --all --check
+echo "== Paquetage des releases"
+"$(dirname "$cargo")/test-package"
 echo "== Tests"
 nice -n 19 "$cargo" test --locked -q -j 4 -- --test-threads=4
 echo "== CI locale : vert"
