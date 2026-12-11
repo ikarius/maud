@@ -1,8 +1,8 @@
 # Maud
 
 Lecteur Markdown natif en Rust sur GPUI 0.2.2 (Linux, GNOME Wayland), sans
-technologie web. Outil personnel, sans paquet. Tout est en français :
-commentaires, tests, messages, commits.
+technologie web. Commentaires, tests, messages et documents de
+développement en français ; **messages de commit en anglais**.
 
 ## Où est quoi
 
@@ -50,7 +50,8 @@ jetable. `mise run <tâche> --dry-run` **exécute** la tâche (l'option passe
 - **Avant de proposer une modification** : `scripts/ci` (ou `mise run
   ci`), la CI de GitHub rejouée en local ; elle doit être verte.
 - Commit conditionné au vert, fichiers indexés nommément, message en
-  Conventional Commits en français, avec le contrat entre parenthèses.
+  Conventional Commits **en anglais**, avec le contrat entre parenthèses
+  (`fix: keep the view on the section being read (C104)`).
 
 ## Pièges de gpui 0.2.2
 

@@ -51,8 +51,8 @@ A few rules that tests enforce or that keep the documents honest:
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org), with the
-contract in parentheses: `fix: … (C104)`. The project writes its messages in
-French; English ones are accepted.
+contract in parentheses, written in English:
+`fix: keep the view on the section being read (C104)`.
 
 ## Platform
 

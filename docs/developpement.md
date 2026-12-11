@@ -77,7 +77,8 @@ Chaque fonctionnalité ou correction de comportement suit le même chemin :
 5. **Le formatage** : `cargo fmt` (ou `scripts/cargo fmt`), réglé par
    `rustfmt.toml` ; la CI le vérifie.
 6. **Le commit**, seulement sur une suite verte, en Conventional Commits, en
-   français, le contrat entre parenthèses : `fix: … (C104)`.
+   anglais, le contrat entre parenthèses :
+   `fix: keep the view on the section being read (C104)`.
 
 Un raccourci ajouté va dans la fiche Ctrl+H (`view/help.rs`) et dans le
 manuel ; le test `c86_every_binding_is_in_the_help` échoue sinon. Une clé de
