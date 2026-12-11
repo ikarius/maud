@@ -42,13 +42,13 @@ pub fn parse(source: &str) -> Result<Vec<Step>, String> {
         };
         steps.push(match command {
             "pause" => Step::Pause(ms(rest)?),
-            "touches" if !rest.is_empty() => Step::Keys(rest.split_whitespace().map(key).collect::<Result<_, _>>()?),
-            "tape" if !rest.is_empty() => Step::Type(rest.to_string()),
-            "répète" => {
+            "keys" if !rest.is_empty() => Step::Keys(rest.split_whitespace().map(key).collect::<Result<_, _>>()?),
+            "type" if !rest.is_empty() => Step::Type(rest.to_string()),
+            "repeat" => {
                 let parts: Vec<&str> = rest.split_whitespace().collect();
                 let [times, k, every] = parts[..] else {
                     return Err(fail(
-                        maud_doc::lang::tr("attendu : répète <n> <touche> <ms>", "expected: répète <n> <key> <ms>")
+                        maud_doc::lang::tr("attendu : repeat <n> <touche> <ms>", "expected: repeat <n> <key> <ms>")
                             .into(),
                     ));
                 };
@@ -57,19 +57,19 @@ pub fn parse(source: &str) -> Result<Vec<Step>, String> {
                     .map_err(|_| fail(maud_doc::tr!("nombre invalide « {times} »", "invalid number \"{times}\"")))?;
                 Step::Repeat { key: key(k)?, times, every: ms(every)? }
             }
-            "remplace" => {
+            "replace" => {
                 let Some((old, new)) = rest.split_once(" => ") else {
                     return Err(fail(
                         maud_doc::lang::tr(
-                            "attendu : remplace <ancien> => <nouveau>",
-                            "expected: remplace <old> => <new>",
+                            "attendu : replace <ancien> => <nouveau>",
+                            "expected: replace <old> => <new>",
                         )
                         .into(),
                     ));
                 };
                 Step::Replace { old: old.to_string(), new: new.to_string() }
             }
-            "fin" => Step::End,
+            "end" => Step::End,
             other => return Err(fail(maud_doc::tr!("commande inconnue « {other} »", "unknown command \"{other}\""))),
         });
     }
@@ -85,7 +85,7 @@ mod tests {
     #[test]
     fn c111_scenario_parses_and_refuses_by_line() {
         let ok = parse(
-            "# démo\n\npause 500\ntouches ctrl-t down\ntape licorne\nrépète 3 pagedown 200\nremplace Un => Deux\nfin\n",
+            "# démo\n\npause 500\nkeys ctrl-t down\ntype licorne\nrepeat 3 pagedown 200\nreplace Un => Deux\nend\n",
         )
         .unwrap();
         assert_eq!(
@@ -105,13 +105,34 @@ mod tests {
         );
         let refused = |s: &str| parse(s).unwrap_err();
         assert_eq!(refused("pause 1\nvole haut"), "scénario, ligne 2 : commande inconnue « vole »");
-        assert!(
-            refused("touches ctrl-").starts_with("scénario, ligne 1 : touche invalide"),
-            "{}",
-            refused("touches ctrl-")
-        );
+        assert!(refused("keys ctrl-").starts_with("scénario, ligne 1 : touche invalide"), "{}", refused("keys ctrl-"));
         assert!(refused("\n\npause bientôt").starts_with("scénario, ligne 3 : durée invalide"));
-        assert!(refused("remplace Un Deux").contains("ligne 1"));
-        assert!(refused("répète 3 down").contains("ligne 1"));
+        // The help of a malformed line names the English keyword, in French
+        // as in English.
+        assert_eq!(refused("replace Un Deux"), "scénario, ligne 1 : attendu : replace <ancien> => <nouveau>");
+        assert_eq!(refused("repeat 3 down"), "scénario, ligne 1 : attendu : repeat <n> <touche> <ms>");
+        maud_doc::lang::set_local(Some(maud_doc::lang::Lang::En));
+        let english = (refused("replace Un Deux"), refused("repeat 3 down"));
+        maud_doc::lang::set_local(None);
+        assert_eq!(english.0, "scenario, line 1: expected: replace <old> => <new>");
+        assert_eq!(english.1, "scenario, line 1: expected: repeat <n> <key> <ms>");
+        // `keys` and `type` need an argument.
+        for bare in ["keys", "type"] {
+            assert!(refused(bare).starts_with("scénario, ligne 1 : "), "{bare} accepted without argument");
+        }
+        // The former French keywords are refused, with no alias; their English
+        // equivalents parse above, in the same test.
+        for old in ["touches ctrl-t", "tape licorne", "répète 3 down 200", "remplace Un => Deux", "fin"] {
+            let word = old.split(' ').next().unwrap();
+            assert_eq!(refused(old), format!("scénario, ligne 1 : commande inconnue « {word} »"), "{old}");
+        }
+    }
+
+    // C111 — the scenario of the demo video reads without error, and edits
+    // the file once.
+    #[test]
+    fn c111_video_scenario_parses() {
+        let steps = parse(include_str!("../../../scripts/demo/scenario.txt")).unwrap();
+        assert!(steps.iter().any(|s| matches!(s, Step::Replace { .. })), "no replace in the video scenario");
     }
 }

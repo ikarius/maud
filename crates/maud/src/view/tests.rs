@@ -4089,7 +4089,7 @@ fn c110_reload_follows_the_edit(cx: &mut TestAppContext) {
 }
 
 // C111 — when played, a scenario goes through the keyboard shortcuts, and
-// `remplace` writes the open file, which reloads.
+// `replace` writes the open file, which reloads.
 #[gpui::test]
 fn c111_demo_plays_keys_and_edits(cx: &mut TestAppContext) {
     let dir = scratch("demo");
@@ -4098,7 +4098,7 @@ fn c111_demo_plays_keys_and_edits(cx: &mut TestAppContext) {
     std::fs::write(&path, "# Titre\n\nAvant.").unwrap();
     let (reader, cx) = open_doc(cx, "# Titre\n\nAvant.");
     reader.update(cx, |r, cx| r.watch_doc(path.clone(), cx));
-    let steps = crate::demo::parse("touches ctrl-t\npause 100\ntouches ctrl-b\nremplace Avant. => Après.").unwrap();
+    let steps = crate::demo::parse("keys ctrl-t\npause 100\nkeys ctrl-b\nreplace Avant. => Après.").unwrap();
     reader.update_in(cx, |r, window, cx| r.play(steps, window, cx));
     cx.run_until_parked();
     assert!(reader.read_with(cx, |r, _| r.toc), "Ctrl+T non joué");
