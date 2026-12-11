@@ -6,6 +6,8 @@ All notable changes to Maud are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 First public release. Maud reads GitHub Markdown in a native Linux window:
 
 - GitHub Markdown: tables, task lists, alerts, footnotes, local images,
