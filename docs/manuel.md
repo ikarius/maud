@@ -153,6 +153,24 @@ after-delay.enable = true
 after-delay.timeout = 1000   # millisecondes
 ```
 
+### Avec Neovim
+
+Le même raccourci (la touche *leader*, ici Espace, puis m) et le même
+aperçu sans `:w`, dans `~/.config/nvim/init.lua` :
+
+```lua
+vim.g.mapleader = " "
+-- Leader puis m : ouvrir le fichier courant dans Maud, détaché de Neovim.
+vim.keymap.set("n", "<leader>m", function()
+  vim.fn.jobstart({ "maud", vim.fn.expand("%:p") }, { detach = true })
+end, { desc = "Ouvrir dans Maud" })
+-- Aperçu sans :w : enregistrer les .md dès qu'ils changent.
+vim.api.nvim_create_autocmd({ "InsertLeave", "TextChanged" }, {
+  pattern = "*.md",
+  command = "silent! update",
+})
+```
+
 ## Ce qui s'affiche
 
 **Markdown GitHub complet** : titres, paragraphes, emphase, gras, barré, code

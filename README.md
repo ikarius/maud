@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <strong>A native Markdown reader for the Linux desktop.</strong><br>
-  No browser, no Electron: a window that shows the document and nothing else.
+  <strong>A native, minimalist Markdown reader for the Linux desktop.</strong><br>
+  Not an editor: write in Helix or Neovim, read in Maud.
 </p>
 
 <p align="center">
@@ -34,6 +34,42 @@ laid out. A 6 MB document opens in a fraction of a second and scrolls smoothly.
 
 The interface speaks English and French.
 
+## Minimalist by design
+
+No browser, no Electron, no menus, no toolbar, no sidebar, no tabs. By
+default the window holds the document and nothing else: the table of contents
+(Ctrl+T) and the status bar (Ctrl+B) only show up when asked for. Everything
+is done from the keyboard, and the configuration file is optional.
+
+## Not an editor
+
+Maud only displays. It has no editing mode and never will: it is meant to sit
+next to your editor.
+
+Maud was born from a modal editor workflow: write in
+[Helix](https://helix-editor.com) or [Neovim](https://neovim.io), with Maud
+open beside it. One key opens the current file in Maud, every save redraws it,
+and when the change is out of sight, the view jumps to it.
+
+Helix, in `~/.config/helix/config.toml` (Space then m):
+
+```toml
+[keys.normal.space]
+m = ":sh setsid -f maud %{buffer_name} >/dev/null 2>&1"
+```
+
+Neovim, in `~/.config/nvim/init.lua` (leader then m):
+
+```lua
+vim.keymap.set("n", "<leader>m", function()
+  vim.fn.jobstart({ "maud", vim.fn.expand("%:p") }, { detach = true })
+end, { desc = "Open in Maud" })
+```
+
+To see the result without `:w`, let the editor save on its own: the
+[manual](docs/manuel.md#écrire-à-côté--le-rechargement) (French) has both
+settings.
+
 ## What it does
 
 | | |
@@ -49,7 +85,25 @@ The interface speaks English and French.
 
 ## Install
 
-Maud is built from source, with Rust 1.92 or later and four development
+### From a release
+
+Download `maud-<version>-x86_64-linux.tar.gz` from the
+[releases](https://github.com/ikarius/maud/releases), then:
+
+```sh
+sha256sum -c maud-<version>-x86_64-linux.tar.gz.sha256
+tar -xzf maud-<version>-x86_64-linux.tar.gz
+maud-<version>-x86_64-linux/install
+```
+
+`install` puts `maud` in `~/.local/bin`, with its launcher and icons (details
+below). The binary runs on distributions with glibc 2.35 or later (Ubuntu
+22.04, Debian 12, Fedora 36 and newer) and needs libxcb, xkbcommon and a
+Vulkan driver, all present on a standard desktop.
+
+### From source
+
+Maud is built from source with Rust 1.92 or later and four development
 libraries (fontconfig, freetype, xkbcommon, xkbcommon-x11):
 
 | Distribution | Packages |

@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <strong>Un lecteur Markdown natif pour le bureau Linux.</strong><br>
-  Pas de navigateur, pas d'Electron : une fenêtre qui n'affiche que le document.
+  <strong>Un lecteur Markdown natif et minimaliste pour le bureau Linux.</strong><br>
+  Pas un éditeur : on écrit dans Helix ou Neovim, on lit dans Maud.
 </p>
 
 <p align="center">
@@ -33,6 +33,43 @@ l'éditeur Zed : le rendu passe par la carte graphique, et seule la partie
 visible du document est mise en page. Un document de 6 Mo s'ouvre en une
 fraction de seconde et défile sans à-coups.
 
+## Minimaliste, exprès
+
+Pas de navigateur, pas d'Electron, ni menus, ni barre d'outils, ni panneau
+latéral, ni onglets. Par défaut, la fenêtre ne contient que le document : la
+table des matières (Ctrl+T) et la barre de statut (Ctrl+B) ne paraissent que
+sur demande. Tout se fait au clavier, et le fichier de configuration est
+facultatif.
+
+## Pas un éditeur
+
+Maud ne fait qu'afficher. Il n'a pas de mode d'édition et n'en aura pas : il
+se place à côté de votre éditeur.
+
+Maud est né d'un usage avec un éditeur modal : on écrit dans
+[Helix](https://helix-editor.com) ou [Neovim](https://neovim.io), Maud ouvert
+à côté. Une touche ouvre le fichier courant dans Maud, chaque enregistrement
+le redessine, et quand la modification est hors de vue, la vue y saute.
+
+Helix, dans `~/.config/helix/config.toml` (Espace puis m) :
+
+```toml
+[keys.normal.space]
+m = ":sh setsid -f maud %{buffer_name} >/dev/null 2>&1"
+```
+
+Neovim, dans `~/.config/nvim/init.lua` (*leader* puis m) :
+
+```lua
+vim.keymap.set("n", "<leader>m", function()
+  vim.fn.jobstart({ "maud", vim.fn.expand("%:p") }, { detach = true })
+end, { desc = "Ouvrir dans Maud" })
+```
+
+Pour voir le résultat sans `:w`, laisser l'éditeur enregistrer seul : le
+[manuel](docs/manuel.md#écrire-à-côté--le-rechargement) donne les deux
+réglages.
+
 ## Ce qu'il sait faire
 
 | | |
@@ -50,7 +87,25 @@ Tout le détail, geste par geste : le **[manuel](docs/manuel.md)**.
 
 ## Installer
 
-Maud se construit depuis les sources, avec Rust 1.92 au moins et quatre
+### Depuis une release
+
+Télécharger `maud-<version>-x86_64-linux.tar.gz` depuis les
+[releases](https://github.com/ikarius/maud/releases), puis :
+
+```sh
+sha256sum -c maud-<version>-x86_64-linux.tar.gz.sha256
+tar -xzf maud-<version>-x86_64-linux.tar.gz
+maud-<version>-x86_64-linux/install
+```
+
+`install` pose `maud` dans `~/.local/bin`, avec son lanceur et ses icônes
+(détails plus bas). Le binaire tourne sur les distributions à glibc 2.35 ou
+plus récente (Ubuntu 22.04, Debian 12, Fedora 36 et suivantes) ; il demande
+libxcb, xkbcommon et un pilote Vulkan, présents sur un bureau ordinaire.
+
+### Depuis les sources
+
+Maud se construit avec Rust 1.92 au moins et quatre
 bibliothèques de développement (fontconfig, freetype, xkbcommon,
 xkbcommon-x11) : les paquets par distribution sont dans le
 [guide de développement](docs/developpement.md#construire-et-tester).
