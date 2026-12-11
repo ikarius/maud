@@ -69,3 +69,22 @@ fn c128_version_flag_prints_the_version() {
     assert_eq!(out.status.code(), Some(0), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     assert!(out.stderr.is_empty(), "something written on stderr");
 }
+
+// C128 — `--version` does not read the configuration: an invalid one writes
+// nothing on stderr.
+#[test]
+fn c128_version_ignores_the_configuration() {
+    let home = std::env::temp_dir().join(format!("maud-c128-{}", std::process::id()));
+    std::fs::create_dir_all(home.join("maud")).expect("configuration directory");
+    std::fs::write(home.join("maud/config.toml"), "zoom = [").expect("invalid configuration");
+    let out = Command::new(env!("CARGO_BIN_EXE_maud"))
+        .arg("--version")
+        .env("XDG_CONFIG_HOME", &home)
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .output()
+        .expect("lancement de maud");
+    std::fs::remove_dir_all(&home).ok();
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stderr), "", "the configuration was read");
+}

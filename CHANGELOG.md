@@ -6,6 +6,16 @@ All notable changes to Maud are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `maud --version`, and the version in the bottom right corner of the Ctrl+H
+  help sheet.
+
+### Changed
+
+- Demo scenarios use English commands: `keys`, `type`, `repeat`, `replace`,
+  `end`; the former French ones are refused.
+
 ## [0.1.0] - 2026-12-11
 
 First public release. Maud reads GitHub Markdown in a native Linux window:
