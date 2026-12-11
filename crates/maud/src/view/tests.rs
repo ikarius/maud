@@ -1,7 +1,7 @@
-//! C28, C31 — la sélection dans une vraie fenêtre GPUI, sans écran.
+//! C28, C31 — selection in a real GPUI window, without a screen.
 //!
-//! Les points de souris se calculent sur le texte réellement disposé
-//! (`position_for_index`), jamais en pixels écrits en dur.
+//! Mouse points are computed on the text as actually laid out
+//! (`position_for_index`), never in hard-coded pixels.
 
 use gpui::{
     ClipboardItem, Entity, FontWeight, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point,
@@ -15,7 +15,7 @@ use crate::look::{DARK, FontPicker, LIGHT, Look};
 use maud_doc::AlertKind;
 use maud_doc::syntax::Token;
 
-/// Toutes les polices demandées existent : l'aspect garde les familles de la configuration.
+/// All requested fonts exist: the look keeps the configuration's families.
 fn fonts() -> FontPicker {
     FontPicker::new(["Inter", "Inter Display", "JetBrains Mono", "Fira Code", "Noto Serif"].map(String::from), |_| None)
 }
@@ -44,7 +44,7 @@ fn open_doc<'a>(cx: &'a mut TestAppContext, md: &str) -> (Entity<Reader>, &'a mu
     (reader, cx)
 }
 
-/// Laisse finir les tâches, puis le délai qui montre les images prêtes
+/// Lets tasks finish, then the delay that shows the ready images
 /// (C96).
 fn show_pictures(cx: &mut VisualTestContext) {
     cx.run_until_parked();
@@ -52,8 +52,8 @@ fn show_pictures(cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-/// Un clic multiple (double, triple) au point `p`, éventuellement suivi d'un
-/// mouvement du bouton enfoncé avant le relâchement.
+/// A multiple click (double, triple) at point `p`, optionally followed by a
+/// movement with the button held before release.
 fn multi_click(cx: &mut VisualTestContext, p: Point<Pixels>, count: usize, tremble_to: Option<Point<Pixels>>) {
     cx.simulate_event(MouseDownEvent {
         button: MouseButton::Left,
@@ -73,7 +73,7 @@ fn multi_click(cx: &mut VisualTestContext, p: Point<Pixels>, count: usize, tremb
     });
 }
 
-/// Le bord droit de la dernière ligne du bloc, et le bas du bloc.
+/// The right edge of the block's last line, and the bottom of the block.
 fn block_end(reader: &Entity<Reader>, cx: &mut VisualTestContext, block: usize) -> (Pixels, Pixels) {
     reader.read_with(cx, |r, _| {
         let l = r.layouts[block].as_ref().expect("feuille dessinée");
@@ -82,8 +82,8 @@ fn block_end(reader: &Entity<Reader>, cx: &mut VisualTestContext, block: usize) 
     })
 }
 
-/// Le milieu vertical de l'octet `offset` du bloc `block`, un pixel à droite
-/// de son bord gauche : au-dessus de ce caractère.
+/// The vertical middle of byte `offset` of block `block`, one pixel to the right
+/// of its left edge: over that character.
 fn at(reader: &Entity<Reader>, cx: &mut VisualTestContext, block: usize, offset: usize) -> Point<Pixels> {
     reader.read_with(cx, |r, _| {
         let layout = r.layouts[block].as_ref().expect("feuille dessinée");
@@ -106,11 +106,11 @@ fn primary(cx: &mut VisualTestContext) -> Option<String> {
     cx.update(|_, cx| cx.read_from_primary()).and_then(|c| c.text())
 }
 
-// C31 — glisser d'un bloc à un autre, puis Ctrl+C.
+// C31 — drag from one block to another, then Ctrl+C.
 #[gpui::test]
 fn c31_drag_across_blocks_then_copy(cx: &mut TestAppContext) {
     let (reader, cx) = open(cx);
-    // Du « t » de « Titre » (octet 2) jusqu'avant « ici » (bloc 2, octet 4).
+    // From the "t" of "Titre" (byte 2) up to before "ici" (block 2, byte 4).
     let from = at(&reader, cx, 0, 2);
     let to = at(&reader, cx, 2, 4);
     drag(cx, from, to);
@@ -120,7 +120,7 @@ fn c31_drag_across_blocks_then_copy(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).as_deref(), Some(expected));
 }
 
-// C31 — Ctrl+A puis Ctrl+C copie tout le document.
+// C31 — Ctrl+A then Ctrl+C copies the whole document.
 #[gpui::test]
 fn c31_select_all_then_copy(cx: &mut TestAppContext) {
     let (_reader, cx) = open(cx);
@@ -128,7 +128,7 @@ fn c31_select_all_then_copy(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).as_deref(), Some("Titre\n\nUn deux trois.\n\nFin ici."));
 }
 
-// C28 — sans sélection, Ctrl+C n'écrit rien ; témoin : un mot double-cliqué est copié.
+// C28 — with no selection, Ctrl+C writes nothing; control: a double-clicked word is copied.
 #[gpui::test]
 fn c28_copy_without_selection_writes_nothing(cx: &mut TestAppContext) {
     let (reader, cx) = open(cx);
@@ -154,7 +154,7 @@ fn c28_copy_without_selection_writes_nothing(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).as_deref(), Some("deux"));
 }
 
-// C31 — Ctrl+A remplit la primaire ; un simple clic la laisse intacte.
+// C31 — Ctrl+A fills the primary selection; a single click leaves it untouched.
 #[gpui::test]
 fn c31_select_all_fills_primary_and_a_click_keeps_it(cx: &mut TestAppContext) {
     let (reader, cx) = open(cx);
@@ -166,7 +166,7 @@ fn c31_select_all_fills_primary_and_a_click_keeps_it(cx: &mut TestAppContext) {
     assert_eq!(primary(cx).as_deref(), Some("avant"));
 }
 
-// C29 — triple-clic : le bloc.
+// C29 — triple click: the block.
 #[gpui::test]
 fn c29_triple_click_selects_the_block(cx: &mut TestAppContext) {
     let (reader, cx) = open(cx);
@@ -176,7 +176,7 @@ fn c29_triple_click_selects_the_block(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).as_deref(), Some("Un deux trois."));
 }
 
-// C32 — glisser lâché à droite d'une ligne, sous le dernier bloc, dans un interstice.
+// C32 — drag released right of a line, below the last block, in a gap.
 #[gpui::test]
 fn c32_drag_released_outside_text_reaches_nearest_text(cx: &mut TestAppContext) {
     let (reader, cx) = open(cx);
@@ -195,7 +195,7 @@ fn c32_drag_released_outside_text_reaches_nearest_text(cx: &mut TestAppContext) 
     assert_eq!(primary(cx).as_deref(), Some("Titre\n\nUn deux trois."));
 }
 
-// C33 — un glisser qui sort de la fenêtre continue, et se termine dehors.
+// C33 — a drag that leaves the window continues, and ends outside.
 #[gpui::test]
 fn c33_drag_out_of_the_window_keeps_following(cx: &mut TestAppContext) {
     let (reader, cx) = open(cx);
@@ -209,7 +209,7 @@ fn c33_drag_out_of_the_window_keeps_following(cx: &mut TestAppContext) {
     assert_eq!(primary(cx).as_deref(), Some("Titre\n\nUn deux trois.\n\nFin"));
 }
 
-// C34 — après un double-clic, un tremblement garde le mot ; sans bouton, rien.
+// C34 — after a double click, a jitter keeps the word; without a button, nothing.
 #[gpui::test]
 fn c34_only_a_single_click_drag_moves_the_head(cx: &mut TestAppContext) {
     let (reader, cx) = open(cx);
@@ -227,8 +227,8 @@ fn c34_only_a_single_click_drag_moves_the_head(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).as_deref(), Some("deux"), "un survol sans bouton ne sélectionne rien");
 }
 
-// C34 — chaque garde seule : relâchement perdu puis survol sans bouton ;
-// relâchement reçu puis mouvement encore signalé « bouton gauche ».
+// C34 — each guard alone: release lost then hover without a button;
+// release received then movement still reported as "left button".
 #[gpui::test]
 fn c34_each_guard_alone_stops_the_head(cx: &mut TestAppContext) {
     let (reader, cx) = open(cx);
@@ -246,7 +246,7 @@ fn c34_each_guard_alone_stops_the_head(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx), None, "après le relâchement, le glisser est fini");
 }
 
-// Document vide : aucun geste ne plante, rien n'est copié.
+// Empty document: no gesture crashes, nothing is copied.
 #[gpui::test]
 fn empty_document_survives_every_gesture(cx: &mut TestAppContext) {
     let (_reader, cx) = open_doc(cx, "");
@@ -256,7 +256,7 @@ fn empty_document_survives_every_gesture(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx), None);
 }
 
-// C30 — un octet marqué se peint de la couleur de sélection.
+// C30 — a marked byte is painted in the selection color.
 #[test]
 fn c30_selected_runs_take_the_selection_color() {
     let plain = Style::default();
@@ -269,18 +269,18 @@ fn c30_selected_runs_take_the_selection_color() {
     assert_eq!(bg(&code, false), Some(rgb(LIGHT.code_background).into()));
 }
 
-// C37 — un triple-clic dans la 2e cellule sélectionne cette cellule.
+// C37 — a triple click in the 2nd cell selects that cell.
 #[gpui::test]
 fn c37_click_in_second_cell_lands_in_it(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "| un | deux |\n|---|---|\n| trois | quatre |");
-    // Feuilles : un, deux, trois, quatre.
+    // Leaves: un, deux, trois, quatre.
     let p = at(&reader, cx, 3, 1);
     multi_click(cx, p, 3, None);
     cx.simulate_keystrokes("ctrl-c");
     assert_eq!(clipboard(cx).as_deref(), Some("quatre"));
 }
 
-// Tous les blocs se dessinent dans une vraie fenêtre, et Ctrl+A copie tout.
+// All blocks are drawn in a real window, and Ctrl+A copies everything.
 #[gpui::test]
 fn every_block_kind_renders_and_copies(cx: &mut TestAppContext) {
     let md = "# T\n\n> cité\n\n> [!WARNING]\n> gare\n\n1. a\n2. b\n\n- [x] fait\n\n| x | y |\n|:-:|--:|\n| 1 | 2 |\n\n```rust\nfn f() {}\n```\n\n```mermaid\ngraph TD\n```\n\n---\n\nfin";
@@ -292,7 +292,7 @@ fn every_block_kind_renders_and_copies(cx: &mut TestAppContext) {
     );
 }
 
-/// Le milieu du premier caractère du lien `label` dans la feuille `leaf`.
+/// The middle of the first character of link `label` in leaf `leaf`.
 fn on_text(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usize, label: &str) -> Point<Pixels> {
     let offset = reader.read_with(cx, |r, _| r.doc.text(leaf).content.find(label).expect("texte présent"));
     at(reader, cx, leaf, offset + 1)
@@ -300,7 +300,7 @@ fn on_text(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usize, lab
 
 const LINKS: &str = "Voir [le site](https://x.org), [écrire](mailto:a@b.c) ou [plus bas](#suite).";
 
-// C38 — un clic simple ouvre un lien externe.
+// C38 — a single click opens an external link.
 #[gpui::test]
 fn c38_click_on_link_opens_it(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, LINKS);
@@ -312,8 +312,8 @@ fn c38_click_on_link_opens_it(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url().as_deref(), Some("mailto:a@b.c"));
 }
 
-// C38 — l'appui seul n'ouvre rien ; un glisser parti d'un lien sélectionne ;
-// un lien interne ne sort pas.
+// C38 — the press alone opens nothing; a drag started on a link selects;
+// an internal link does not go out.
 #[gpui::test]
 fn c38_drag_from_link_selects_and_internal_link_stays(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, LINKS);
@@ -331,7 +331,7 @@ fn c38_drag_from_link_selects_and_internal_link_stays(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url(), None, "un lien interne n'est pas transmis au système");
 }
 
-// C41 — chaque feuille de chaque type de bloc est dessinée et cliquable.
+// C41 — every leaf of every block type is drawn and clickable.
 #[gpui::test]
 fn c41_every_leaf_is_drawn_and_clickable(cx: &mut TestAppContext) {
     let md = "# T\n\n> cité\n\n> [!WARNING] Gare\n> corps\n\n1. a\n2. b\n\n- [x] fait\n\n| x | y |\n|:-:|--:|\n| 1 | 2 |\n\n```rust\nfn f() {}\n```\n\n```mermaid\ngraph TD\n```\n\n---\n\nfin[^n]\n\n[^n]: La note.";
@@ -350,7 +350,7 @@ fn c41_every_leaf_is_drawn_and_clickable(cx: &mut TestAppContext) {
     }
 }
 
-// C37 — sous le texte d'une cellule courte, la cellule courte.
+// C37 — below the text of a short cell, the short cell.
 #[gpui::test]
 fn c37_click_below_short_cell_stays_in_it(cx: &mut TestAppContext) {
     let long = "mot ".repeat(80);
@@ -363,7 +363,7 @@ fn c37_click_below_short_cell_stays_in_it(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).as_deref(), Some("x"));
 }
 
-// C38 — un clic à côté du texte d'un lien n'ouvre rien.
+// C38 — a click next to a link's text opens nothing.
 #[gpui::test]
 fn c38_click_beside_a_link_opens_nothing(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "[site](https://x.org) fin");
@@ -372,7 +372,7 @@ fn c38_click_beside_a_link_opens_nothing(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url(), None);
 }
 
-// C38 refus — seuls http(s) et mailto sortent ; témoin : https.
+// C38 refusal — only http(s) and mailto go out; control: https.
 #[test]
 fn c38_only_web_and_mail_schemes_leave() {
     for ok in ["https://x", "http://x", "mailto:a@b", "HTTPS://X"] {
@@ -393,7 +393,7 @@ fn markers_labels_and_alerts() {
     assert_eq!(marker(Some(false), None, 0), "☐");
     assert_eq!(alt_label("chat"), "[chat]");
     assert_eq!(alt_label(""), "[image]");
-    // C120 — les titres des encadrés suivent la langue.
+    // C120 — callout titles follow the language.
     let labels = || {
         [AlertKind::Note, AlertKind::Tip, AlertKind::Important, AlertKind::Warning, AlertKind::Caution].map(alert_label)
     };
@@ -404,7 +404,7 @@ fn markers_labels_and_alerts() {
     assert_eq!(english, ["Note", "Tip", "Important", "Warning", "Caution"]);
 }
 
-/// C10 — le texte dessiné de chaque feuille est celui du modèle, octet pour octet.
+/// C10 — the drawn text of each leaf is the model's, byte for byte.
 fn assert_drawn_is_model(reader: &Entity<Reader>, cx: &mut VisualTestContext) {
     reader.read_with(cx, |r, _| {
         for (i, l) in r.layouts.iter().enumerate() {
@@ -416,8 +416,8 @@ fn assert_drawn_is_model(reader: &Entity<Reader>, cx: &mut VisualTestContext) {
 
 const TABS: &str = "```rust\n\tlet x = 1;\n\tif x {}\n```\n\nfin";
 
-// C10 — tabulations : dessinées telles quelles, une sélection après une
-// tabulation copie exactement ses octets.
+// C10 — tabs: drawn as they are, a selection after a
+// tab copies exactly its bytes.
 #[gpui::test]
 fn c10_code_is_drawn_and_copied_exactly(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, TABS);
@@ -432,7 +432,7 @@ fn c10_code_is_drawn_and_copied_exactly(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).as_deref(), Some("\tlet x = 1;\n\tif x {}"));
 }
 
-// C42 — une ligne trop longue ne revient pas à la ligne.
+// C42 — a line that is too long does not wrap.
 #[gpui::test]
 fn c42_long_code_line_does_not_wrap(cx: &mut TestAppContext) {
     let long = "mot ".repeat(120);
@@ -444,7 +444,7 @@ fn c42_long_code_line_does_not_wrap(cx: &mut TestAppContext) {
     });
 }
 
-// C43 — numéros de ligne : hors du texte, hors de la copie, le code décalé.
+// C43 — line numbers: outside the text, outside the copy, the code shifted.
 #[gpui::test]
 fn c43_line_numbers_stay_out_of_the_text(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, TABS);
@@ -466,7 +466,7 @@ fn c43_one_number_per_source_line() {
     assert_eq!(line_numbers(""), "1");
 }
 
-// C8 — la vue donne sa couleur au jeton, prise dans la palette ; un lien garde la sienne.
+// C8 — the view gives the token its color, taken from the palette; a link keeps its own.
 #[test]
 fn c8_token_gets_its_color() {
     let kw = Style { code: true, token: Some(Token::Keyword), ..Style::default() };
@@ -479,7 +479,7 @@ fn c8_token_gets_its_color() {
     assert_eq!(r(&linked), rgb(LIGHT.link).into(), "un lien garde sa couleur");
 }
 
-// C8 — chaque catégorie a sa couleur ; un ajout et un retrait se distinguent.
+// C8 — each category has its color; an addition and a removal are told apart.
 #[test]
 fn c8_token_palette() {
     use maud_doc::syntax::Token::*;
@@ -503,7 +503,7 @@ fn c8_token_palette() {
     }
 }
 
-// C42 — une molette horizontale sur un bloc qui déborde le fait défiler.
+// C42 — a horizontal wheel over a block that overflows scrolls it.
 #[gpui::test]
 fn c42_overflowing_block_scrolls(cx: &mut TestAppContext) {
     let long = "mot_".repeat(120);
@@ -513,7 +513,7 @@ fn c42_overflowing_block_scrolls(cx: &mut TestAppContext) {
     };
     let before = left(&reader, cx);
     let p = at(&reader, cx, 0, 0);
-    // La molette va à l'élément survolé : la souris doit être sur le bloc.
+    // The wheel goes to the hovered element: the mouse must be over the block.
     cx.simulate_mouse_move(p, None, Modifiers::none());
     cx.simulate_event(gpui::ScrollWheelEvent {
         position: p,
@@ -533,8 +533,8 @@ fn text(content: &str, spans: &[(std::ops::Range<usize>, Style)]) -> maud_doc::T
     }
 }
 
-// C46 — la projection couvre le texte, police du code sur le code, police du
-// bloc ailleurs, sélection coupée au bon endroit.
+// C46 — the projection covers the text, code font on code, block font
+// elsewhere, selection split at the right place.
 #[test]
 fn c46_runs_cover_the_text_with_the_right_faces() {
     let code = Style { code: true, ..Style::default() };
@@ -561,7 +561,7 @@ fn c46_runs_cover_the_text_with_the_right_faces() {
     );
 }
 
-// C46 — `ligatures = false` coupe les ligatures du code, et seulement du code.
+// C46 — `ligatures = false` turns off ligatures in code, and only in code.
 #[test]
 fn c46_ligatures_off_disables_calt_on_code_only() {
     let code = Style { code: true, ..Style::default() };
@@ -578,9 +578,9 @@ fn c46_ligatures_off_disables_calt_on_code_only() {
     assert_eq!(calt(&off), [None, Some(false)]);
 }
 
-// C45 — un changement d'apparence redessine en `auto`, pas en mode imposé.
-// (Le contexte de test de gpui ne simule pas l'événement du système : on
-// appelle ce que l'observateur appelle ; son branchement se vérifie sur l'hôte.)
+// C45 — an appearance change redraws in `auto`, not in a forced mode.
+// (gpui's test context does not simulate the system event: we
+// call what the observer calls; its wiring is checked on the host.)
 #[gpui::test]
 fn c45_appearance_change_switches_palette_in_auto(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, DOC);
@@ -592,7 +592,7 @@ fn c45_appearance_change_switches_palette_in_auto(cx: &mut TestAppContext) {
     assert_eq!(reader.read_with(cx, |r, _| r.look.palette), &LIGHT, "mode imposé malgré l'apparence sombre");
 }
 
-/// La hauteur d'une ligne et la largeur dessinée du paragraphe `leaf`.
+/// The height of a line and the drawn width of paragraph `leaf`.
 fn line_and_width(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usize) -> (Pixels, Pixels) {
     reader.read_with(cx, |r, _| {
         let l = r.layouts[leaf].as_ref().expect("feuille dessinée");
@@ -600,14 +600,14 @@ fn line_and_width(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usi
     })
 }
 
-// C47 — appliquée à la fenêtre ouverte, une configuration change son rendu ;
-// invalide, elle laisse l'aspect en cours.
+// C47 — applied to the open window, a configuration changes its rendering;
+// invalid, it leaves the current look.
 #[gpui::test]
 fn c47_reload_applies_to_the_open_window(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Un paragraphe.\n\n```\nx\n```");
     let (line_before, _) = line_and_width(&reader, cx, 0);
-    // Le retrait du code par rapport au paragraphe : la colonne, elle, bouge
-    // avec la taille du corps.
+    // The code indent relative to the paragraph: the column, for its part, moves
+    // with the body size.
     let code_left = |reader: &Entity<Reader>, cx: &mut VisualTestContext| {
         reader.read_with(cx, |r, _| {
             let left = |i: usize| r.layouts[i].as_ref().unwrap().bounds().left();
@@ -626,7 +626,7 @@ fn c47_reload_applies_to_the_open_window(cx: &mut TestAppContext) {
     assert!(reader.read_with(cx, |r, _| r.look.line_numbers));
 }
 
-// C48 — la largeur de la colonne se compte en caractères ; l'interligne se règle.
+// C48 — the column width is counted in characters; the line spacing is adjustable.
 #[gpui::test]
 fn c48_max_width_counts_characters_and_line_height_applies(cx: &mut TestAppContext) {
     let long = "mot ".repeat(200);
@@ -635,7 +635,7 @@ fn c48_max_width_counts_characters_and_line_height_applies(cx: &mut TestAppConte
     cx.run_until_parked();
     let (line, narrow) = line_and_width(&reader, cx, 0);
     assert_eq!(line, px(16. * 1.8));
-    // La valeur elle-même : 40 caractères de la police du corps, pas 40 de n'importe quoi.
+    // The value itself: 40 characters of the body font, not 40 of just anything.
     let ch = cx.update(|window, _| {
         let ts = window.text_system();
         ts.ch_advance(ts.resolve_font(&gpui::font("Inter")), px(16.)).unwrap()
@@ -648,12 +648,12 @@ fn c48_max_width_counts_characters_and_line_height_applies(cx: &mut TestAppConte
     assert!((1.9..2.1).contains(&ratio), "{narrow:?} → {wide:?} : rapport {ratio}");
 }
 
-/// Les plages peintes de la feuille `leaf` à la dernière image.
+/// The painted ranges of leaf `leaf` in the last frame.
 fn drawn(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usize) -> Vec<gpui::TextRun> {
     reader.read_with(cx, |r, _| r.drawn[leaf].clone().expect("feuille peinte"))
 }
 
-// C45 — un changement d'apparence redessine : les plages peintes prennent l'encre sombre.
+// C45 — an appearance change redraws: the painted ranges take the dark ink.
 #[gpui::test]
 fn c45_appearance_change_redraws(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, DOC);
@@ -663,7 +663,7 @@ fn c45_appearance_change_redraws(cx: &mut TestAppContext) {
     assert_eq!(drawn(&reader, cx, 1)[0].color, rgb(DARK.ink).into(), "la fenêtre n'a pas été redessinée");
 }
 
-// C45 — apparence et configuration survivent l'une à l'autre.
+// C45 — appearance and configuration survive each other.
 #[gpui::test]
 fn c45_appearance_and_config_survive_each_other(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, DOC);
@@ -679,8 +679,8 @@ fn c45_appearance_and_config_survive_each_other(cx: &mut TestAppContext) {
     );
 }
 
-// C46 — dans la fenêtre : titre en famille et poids des titres, paragraphe en
-// famille du corps, encre de la palette.
+// C46 — in the window: heading in the headings' family and weight, paragraph in
+// the body family, ink from the palette.
 #[gpui::test]
 fn c46_window_paints_heading_and_body_faces(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, DOC);
@@ -695,8 +695,8 @@ fn c46_window_paints_heading_and_body_faces(cx: &mut TestAppContext) {
     assert_eq!(body[0].color, rgb(DARK.ink).into());
 }
 
-// C12 refus E — `nan` à chaud : la fenêtre tient, la taille reprend son défaut,
-// le reste s'applique.
+// C12 refusal E — `nan` live: the window holds, the size reverts to its default,
+// the rest applies.
 #[gpui::test]
 fn c12_non_finite_size_on_reload_does_not_crash(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, DOC);
@@ -706,8 +706,8 @@ fn c12_non_finite_size_on_reload_does_not_crash(cx: &mut TestAppContext) {
     assert_eq!(line_and_width(&reader, cx, 1).0, px(16. * 1.6));
 }
 
-// C48 — à une autre taille que 16, la colonne suit la largeur du caractère du corps ;
-// `code.size` règle la hauteur de ligne du code.
+// C48 — at a size other than 16, the column follows the body character width;
+// `code.size` sets the code line height.
 #[gpui::test]
 fn c48_width_follows_body_size_and_code_size_applies(cx: &mut TestAppContext) {
     let long = "mot ".repeat(200);
@@ -725,7 +725,7 @@ fn c48_width_follows_body_size_and_code_size_applies(cx: &mut TestAppContext) {
     assert_eq!(line_and_width(&reader, cx, 1).0, px(20. * 1.5));
 }
 
-// C47 E — de bout en bout : écrire le fichier change la fenêtre, deux fois.
+// C47 E — end to end: writing the file changes the window, twice.
 #[gpui::test]
 fn c47_writing_the_file_changes_the_open_window(cx: &mut TestAppContext) {
     let dir = std::env::temp_dir().join(format!("maud-follow-{}", std::process::id()));
@@ -735,7 +735,7 @@ fn c47_writing_the_file_changes_the_open_window(cx: &mut TestAppContext) {
     std::fs::write(&path, "").unwrap();
     let (reader, cx) = open_doc(cx, DOC);
     reader.update(cx, |r, cx| r.watch_config(path.clone(), cx));
-    // Le signal vient d'un vrai fil de notify ; l'attente de 50 ms, de l'horloge simulée.
+    // The signal comes from a real notify thread; the 50 ms wait, from the simulated clock.
     let wait_for = |cx: &mut VisualTestContext, reader: &Entity<Reader>, want: bool| {
         for _ in 0..100 {
             std::thread::sleep(std::time::Duration::from_millis(10));
@@ -754,7 +754,7 @@ fn c47_writing_the_file_changes_the_open_window(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-/// Un dossier neuf pour un test sur le vrai système de fichiers.
+/// A fresh directory for a test on the real file system.
 fn scratch(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("maud-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -762,20 +762,20 @@ fn scratch(name: &str) -> std::path::PathBuf {
     dir
 }
 
-/// Écrit `text` dans `path` comme vim : un fichier voisin renommé par-dessus.
+/// Writes `text` to `path` like vim does: a sibling file renamed over it.
 fn write_atomically(path: &std::path::Path, text: &str) {
     let tmp = path.with_extension("swp");
     std::fs::write(&tmp, text).unwrap();
     std::fs::rename(&tmp, path).unwrap();
 }
 
-/// Le texte de la feuille 0 : un titre, dans ces tests.
+/// The text of leaf 0: a heading, in these tests.
 fn first_leaf(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> String {
     reader.read_with(cx, |r, _| r.doc.leaves.first().map(|l| l.text.content.clone()).unwrap_or_default())
 }
 
-/// Attend, en vrai temps, que `ok` tienne ; rend le temps écoulé. Le signal
-/// vient d'un vrai fil de notify, l'attente de 50 ms de l'horloge simulée.
+/// Waits, in real time, until `ok` holds; returns the elapsed time. The signal
+/// comes from a real notify thread, the 50 ms wait from the simulated clock.
 fn wait_until(
     cx: &mut VisualTestContext,
     reader: &Entity<Reader>,
@@ -793,8 +793,8 @@ fn wait_until(
     None
 }
 
-// C14 E — une écriture par renommage, à travers un lien, change la fenêtre en
-// moins de 300 ms ; une seconde aussi ; le texte peint est le nouveau.
+// C14 E — a write by rename, through a symlink, changes the window in
+// under 300 ms; a second one too; the painted text is the new one.
 #[gpui::test]
 fn c14_writing_the_document_reloads_the_window(cx: &mut TestAppContext) {
     let dir = scratch("doc");
@@ -807,7 +807,7 @@ fn c14_writing_the_document_reloads_the_window(cx: &mut TestAppContext) {
     reader.update(cx, |r, cx| r.watch_doc(link.clone(), cx));
     write_atomically(&target, "# Après\n\nNouveau paragraphe.\n");
     let took = wait_until(cx, &reader, |r| r.doc.leaves[0].text.content == "Après").expect("aucun rechargement");
-    // L'attente anti-rafale court sur l'horloge simulée : elle se compte à part.
+    // The debounce wait runs on the simulated clock: it is counted separately.
     let total = took + super::DEBOUNCE;
     assert!(total < std::time::Duration::from_millis(300), "rechargé en {total:?}");
     assert_drawn_is_model(&reader, cx);
@@ -819,7 +819,7 @@ fn c14_writing_the_document_reloads_the_window(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C14 — un document illisible garde le contenu affiché ; recréé, il revient.
+// C14 — an unreadable document keeps the displayed content; recreated, it comes back.
 #[gpui::test]
 fn c14_unreadable_document_keeps_the_shown_one(cx: &mut TestAppContext) {
     let dir = scratch("illisible");
@@ -841,24 +841,24 @@ fn c14_unreadable_document_keeps_the_shown_one(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-/// Un long document : `n` sections, chacune un titre et dix paragraphes.
+/// A long document: `n` sections, each a heading and ten paragraphs.
 fn sections(n: usize, prefix: &str) -> String {
     (0..n)
         .map(|i| format!("## Section {i}\n\n{}", "Un paragraphe de texte.\n\n".repeat(10)))
         .fold(prefix.to_owned(), |a, s| a + &s)
 }
 
-/// La distance du haut de la vue au titre `anchor`.
+/// The distance from the top of the view to heading `anchor`.
 fn heading_offset(reader: &Entity<Reader>, cx: &mut VisualTestContext, anchor: &str) -> Pixels {
     let leaf = reader.read_with(cx, |r, _| r.doc.toc().into_iter().find(|e| e.anchor == anchor).expect("titre").leaf);
     top_in_view(reader, cx, leaf)
 }
 
-// C15 E — un paragraphe inséré au-dessus : le titre du haut de la vue garde son décalage.
+// C15 E — a paragraph inserted above: the heading at the top of the view keeps its offset.
 #[gpui::test]
 fn c15_reload_keeps_the_heading_at_the_top(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &sections(20, ""));
-    // Le maintien sur la section (C15), sans le suivi des modifications (C110).
+    // Holding on the section (C15), without change tracking (C110).
     reader.update(cx, |r, _| r.config.layout.follow_edits = false);
     let s5 = heading_offset(&reader, cx, "section-5");
     reader.update(cx, |r, cx| {
@@ -875,8 +875,8 @@ fn c15_reload_keeps_the_heading_at_the_top(cx: &mut TestAppContext) {
     assert!((after - before).abs() < px(1.), "titre déplacé : {before:?} → {after:?}");
 }
 
-// C49 — après rechargement : sélection vide, glisser oublié, un clic avant
-// l'image suivante sur une feuille disparue ne plante pas.
+// C49 — after reload: empty selection, drag forgotten, a click before
+// the next frame on a leaf that is gone does not crash.
 #[gpui::test]
 fn c49_reload_forgets_selection_and_old_positions(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "# Un\n\nDeux.\n\nTrois.\n\nQuatre.");
@@ -899,8 +899,8 @@ fn c49_reload_forgets_selection_and_old_positions(cx: &mut TestAppContext) {
     assert_drawn_is_model(&reader, cx);
 }
 
-// C50 — un bloc de code défilé garde son défilement quand un paragraphe
-// s'insère au-dessus (son numéro de feuille change).
+// C50 — a scrolled code block keeps its scrolling when a paragraph
+// is inserted above (its leaf number changes).
 #[gpui::test]
 fn c50_code_scroll_follows_its_content(cx: &mut TestAppContext) {
     let code = format!("```\n{}\n```", "mot_".repeat(120));
@@ -924,7 +924,7 @@ fn c50_code_scroll_follows_its_content(cx: &mut TestAppContext) {
     assert!(left(&reader, cx, 1) < start - px(100.), "le bloc est revenu au début");
 }
 
-// C50 — de même pour un tableau trop large.
+// C50 — likewise for a table that is too wide.
 #[gpui::test]
 fn c50_table_scroll_follows_its_content(cx: &mut TestAppContext) {
     let cols = 30;
@@ -950,10 +950,10 @@ fn c50_table_scroll_follows_its_content(cx: &mut TestAppContext) {
     assert!(left(&reader, cx, 1) < start - px(100.), "le tableau est revenu au début");
 }
 
-/// Défile la vue pour que le titre `anchor` soit 40 px au-dessus de son haut.
+/// Scrolls the view so that heading `anchor` is 40 px above its top.
 fn scroll_above(reader: &Entity<Reader>, cx: &mut VisualTestContext, anchor: &str) -> Pixels {
-    // Deux fois : jamais dessiné, le titre n'a d'abord qu'une position
-    // estimée, exacte une fois dessiné.
+    // Twice: never drawn, the heading at first has only an estimated
+    // position, exact once drawn.
     for _ in 0..2 {
         let y = heading_offset(reader, cx, anchor);
         reader.update(cx, |r, cx| {
@@ -973,7 +973,7 @@ fn reload(reader: &Entity<Reader>, cx: &mut VisualTestContext, md: &str) {
     cx.run_until_parked();
 }
 
-// C15 E — une édition sous le titre de la vue ne la déplace pas.
+// C15 E — an edit below the view's heading does not move it.
 #[gpui::test]
 fn c15_edit_below_the_top_heading_keeps_the_view(cx: &mut TestAppContext) {
     let md = sections(20, "");
@@ -985,12 +985,12 @@ fn c15_edit_below_the_top_heading_keeps_the_view(cx: &mut TestAppContext) {
     assert!((after - before).abs() < px(1.), "titre déplacé : {before:?} → {after:?}");
 }
 
-// C15 E — un état intermédiaire vide, puis le document plein : la vue tient.
+// C15 E — an empty intermediate state, then the full document: the view holds.
 #[gpui::test]
 fn c15_empty_intermediate_state_keeps_the_mark(cx: &mut TestAppContext) {
     let md = sections(20, "");
     let (reader, cx) = open_doc(cx, &md);
-    // Le maintien sur la section (C15), sans le suivi des modifications (C110).
+    // Holding on the section (C15), without change tracking (C110).
     reader.update(cx, |r, _| r.config.layout.follow_edits = false);
     let before = scroll_above(&reader, cx, "section-5");
     reload(&reader, cx, "");
@@ -999,12 +999,12 @@ fn c15_empty_intermediate_state_keeps_the_mark(cx: &mut TestAppContext) {
     assert!((after - before).abs() < px(1.), "position perdue : {before:?} → {after:?}");
 }
 
-// C15 E — deux rechargements avant une image : la marque d'avant vaut.
+// C15 E — two reloads before a frame: the earlier mark applies.
 #[gpui::test]
 fn c15_two_reloads_before_a_frame_keep_the_mark(cx: &mut TestAppContext) {
     let md = sections(20, "");
     let (reader, cx) = open_doc(cx, &md);
-    // Le maintien sur la section (C15), sans le suivi des modifications (C110).
+    // Holding on the section (C15), without change tracking (C110).
     reader.update(cx, |r, _| r.config.layout.follow_edits = false);
     let before = scroll_above(&reader, cx, "section-5");
     let longer = sections(20, &"Insertion en tête.\n\n".repeat(8));
@@ -1017,13 +1017,13 @@ fn c15_two_reloads_before_a_frame_keep_the_mark(cx: &mut TestAppContext) {
     assert!((after - before).abs() < px(1.), "position perdue : {before:?} → {after:?}");
 }
 
-// C15 E — un contenu qui change de taille après le rechargement (ici, la police
-// relue) : la vue reste au titre.
+// C15 E — content that changes size after the reload (here, the font
+// reread): the view stays at the heading.
 #[gpui::test]
 fn c15_later_resize_keeps_the_heading(cx: &mut TestAppContext) {
     let md = sections(20, "");
     let (reader, cx) = open_doc(cx, &md);
-    // Le maintien sur la section (C15), sans le suivi des modifications (C110).
+    // Holding on the section (C15), without change tracking (C110).
     reader.update(cx, |r, _| r.config.layout.follow_edits = false);
     let before = scroll_above(&reader, cx, "section-5");
     reload(&reader, cx, &format!("Avant.\n\n{md}"));
@@ -1033,12 +1033,12 @@ fn c15_later_resize_keeps_the_heading(cx: &mut TestAppContext) {
     assert!((after - before).abs() < px(1.), "titre déplacé : {before:?} → {after:?}");
 }
 
-// C15 E — l'utilisateur défile : la vue est à lui, la marque ne la ramène pas.
+// C15 E — the user scrolls: the view is theirs, the mark does not bring it back.
 #[gpui::test]
 fn c15_user_scroll_drops_the_mark(cx: &mut TestAppContext) {
     let md = sections(20, "");
     let (reader, cx) = open_doc(cx, &md);
-    // Le maintien sur la section (C15), sans le suivi des modifications (C110).
+    // Holding on the section (C15), without change tracking (C110).
     reader.update(cx, |r, _| r.config.layout.follow_edits = false);
     let before = scroll_above(&reader, cx, "section-5");
     reload(&reader, cx, &format!("Avant.\n\n{md}"));
@@ -1056,14 +1056,14 @@ fn c15_user_scroll_drops_the_mark(cx: &mut TestAppContext) {
         (after - (before - px(300.))).abs() < px(1.),
         "défilement de l'utilisateur annulé : {before:?} → {after:?}"
     );
-    // La mise en page change ensuite : une marque restée ramènerait la vue au titre.
+    // The layout then changes: a leftover mark would bring the view back to the heading.
     reader.update(cx, |r, cx| r.reload(parse_config("[fonts.body]\nsize = 24"), cx));
     cx.run_until_parked();
     let resized = heading_offset(&reader, cx, "section-5");
     assert!((resized - before).abs() > px(50.), "la marque a repris la vue après le défilement : {resized:?}");
 }
 
-// C49 — un glisser repris après le rechargement ne sélectionne rien.
+// C49 — a drag resumed after the reload selects nothing.
 #[gpui::test]
 fn c49_drag_across_a_reload_selects_nothing(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "# Un\n\nDeux trois quatre.\n\nCinq six.");
@@ -1078,7 +1078,7 @@ fn c49_drag_across_a_reload_selects_nothing(cx: &mut TestAppContext) {
     assert!(reader.read_with(cx, |r, _| r.selection.is_empty()), "le glisser a continué dans le nouveau document");
 }
 
-// C49 — un lien appuyé avant le rechargement ne s'ouvre pas au relâchement.
+// C49 — a link pressed before the reload does not open on release.
 #[gpui::test]
 fn c49_link_pressed_before_a_reload_does_not_open(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, LINKS);
@@ -1089,7 +1089,7 @@ fn c49_link_pressed_before_a_reload_does_not_open(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url(), None);
 }
 
-// C49 — un document identique ne change rien : la sélection reste.
+// C49 — an identical document changes nothing: the selection stays.
 #[gpui::test]
 fn c49_identical_document_keeps_the_selection(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, DOC);
@@ -1101,7 +1101,7 @@ fn c49_identical_document_keeps_the_selection(cx: &mut TestAppContext) {
     );
 }
 
-/// Fait défiler de 200 px vers la droite la feuille `leaf`, souris dessus.
+/// Scrolls leaf `leaf` 200 px to the right, mouse over it.
 fn scroll_right(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usize) {
     let p = at(reader, cx, leaf, 0);
     cx.simulate_mouse_move(p, None, Modifiers::none());
@@ -1118,7 +1118,7 @@ fn left_of(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usize) -> 
     reader.read_with(cx, |r, _| r.layouts[leaf].as_ref().unwrap().bounds().left())
 }
 
-// C50 — un bloc de code inséré au-dessus ne prend pas le défilement d'un autre.
+// C50 — a code block inserted above does not take another one's scrolling.
 #[gpui::test]
 fn c50_code_block_inserted_above_does_not_steal_the_scroll(cx: &mut TestAppContext) {
     let block = |w: &str| format!("```\n{}\n```\n\n", w.repeat(120));
@@ -1132,7 +1132,7 @@ fn c50_code_block_inserted_above_does_not_steal_the_scroll(cx: &mut TestAppConte
     assert!((left_of(&reader, cx, 1) - start).abs() < px(1.), "un autre bloc a pris le défilement");
 }
 
-// C50 — deux blocs identiques défilent chacun pour soi.
+// C50 — two identical blocks each scroll on their own.
 #[gpui::test]
 fn c50_identical_blocks_scroll_apart(cx: &mut TestAppContext) {
     let block = format!("```\n{}\n```\n\n", "x_".repeat(120));
@@ -1143,7 +1143,7 @@ fn c50_identical_blocks_scroll_apart(cx: &mut TestAppContext) {
     assert!((left_of(&reader, cx, 1) - start).abs() < px(1.), "le jumeau a défilé aussi");
 }
 
-// C50 — un tableau étroit garde la largeur de la colonne.
+// C50 — a narrow table keeps the column width.
 #[gpui::test]
 fn c50_narrow_table_fills_the_column(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &format!("{}\n\n| a | b |\n|---|---|\n| c | d |", "mot ".repeat(60)));
@@ -1156,7 +1156,7 @@ fn c50_narrow_table_fills_the_column(cx: &mut TestAppContext) {
 
 const FLOW: &str = "flowchart LR\n  A[Un] --> B[Deux]";
 
-/// La feuille du premier diagramme.
+/// The leaf of the first diagram.
 fn mermaid_leaf(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> usize {
     reader
         .read_with(cx, |r, _| {
@@ -1178,14 +1178,14 @@ fn ready_count(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> usize {
     })
 }
 
-// C51 — la première image montre la source ; le diagramme la remplace une fois prêt.
+// C51 — the first frame shows the source; the diagram replaces it once ready.
 #[gpui::test]
 fn c51_source_first_then_the_diagram(cx: &mut TestAppContext) {
     use gpui::AppContext as _;
     cx.update(bind_keys);
     let doc = maud_doc::parse(&format!("Avant.\n\n```mermaid\n{FLOW}\n```\n\nAprès."));
     let leaf = 1;
-    // Ouverte sans attendre les tâches : la première image, telle quelle.
+    // Opened without waiting for tasks: the first frame, as is.
     let window = cx.update(|cx| {
         cx.open_window(Default::default(), |window, cx| {
             cx.new(|cx| Reader::new(doc, std::path::PathBuf::from("/tmp"), Config::default(), fonts(), window, cx))
@@ -1211,8 +1211,8 @@ fn c51_source_first_then_the_diagram(cx: &mut TestAppContext) {
     assert!(ready);
 }
 
-// C51 — un rechargement qui garde le diagramme ne le refait pas ; modifié, il
-// est refait ; retiré, il quitte le cache.
+// C51 — a reload that keeps the diagram does not redo it; modified, it
+// is redone; removed, it leaves the cache.
 #[gpui::test]
 fn c51_cache_follows_the_document(cx: &mut TestAppContext) {
     let block = |src: &str| format!("```mermaid\n{src}\n```\n\n");
@@ -1228,8 +1228,8 @@ fn c51_cache_follows_the_document(cx: &mut TestAppContext) {
     assert!(reader.read_with(cx, |r, _| r.pictures.keys().is_empty()), "diagramme retiré resté en cache");
 }
 
-// C17 E — un diagramme invalide : sa source dessinée, l'erreur du moteur, le
-// reste du document intact.
+// C17 E — an invalid diagram: its source drawn, the engine's error, the
+// rest of the document intact.
 #[gpui::test]
 fn c17_invalid_diagram_shows_its_source(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Avant.\n\n```mermaid\npas un diagramme\n```\n\nAprès.");
@@ -1251,7 +1251,7 @@ fn c17_invalid_diagram_shows_its_source(cx: &mut TestAppContext) {
     assert_drawn_is_model(&reader, cx);
 }
 
-// C18 E — un changement d'apparence redonne le diagramme dans l'autre palette.
+// C18 E — an appearance change renders the diagram again in the other palette.
 #[gpui::test]
 fn c18_appearance_change_rerenders_the_diagram(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &format!("```mermaid\n{FLOW}\n```"));
@@ -1270,7 +1270,7 @@ fn c18_appearance_change_rerenders_the_diagram(cx: &mut TestAppContext) {
     assert_eq!(ready_count(&reader, cx), 1);
 }
 
-/// Une image PNG unie de `w` × `h` pixels.
+/// A plain PNG image of `w` × `h` pixels.
 fn png(w: u32, h: u32) -> Vec<u8> {
     let mut out = std::io::Cursor::new(Vec::new());
     image::RgbaImage::from_pixel(w, h, image::Rgba([200, 30, 30, 255]))
@@ -1279,7 +1279,7 @@ fn png(w: u32, h: u32) -> Vec<u8> {
     out.into_inner()
 }
 
-/// La taille de l'image que gpui garde pour `path`, une fois chargée.
+/// The image size gpui keeps for `path`, once loaded.
 fn cached_size(cx: &mut VisualTestContext, path: &std::path::Path) -> Option<(i32, i32)> {
     let resource = gpui::Resource::Path(path.into());
     cx.update(|window, cx| {
@@ -1289,8 +1289,8 @@ fn cached_size(cx: &mut VisualTestContext, path: &std::path::Path) -> Option<(i3
     })
 }
 
-// C53 — au rechargement, une image modifiée sur disque est relue, même quand le
-// document est le même.
+// C53 — on reload, an image modified on disk is reread, even when the
+// document is the same.
 #[gpui::test]
 fn c53_modified_image_is_reread_on_reload(cx: &mut TestAppContext) {
     let dir = scratch("image");
@@ -1310,7 +1310,7 @@ fn c53_modified_image_is_reread_on_reload(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-/// La taille affichée du diagramme prêt (largeur, hauteur logiques).
+/// The displayed size of the ready diagram (logical width, height).
 fn ready_size(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> (Pixels, Pixels) {
     reader.read_with(cx, |r, _| {
         r.pictures
@@ -1324,8 +1324,8 @@ fn ready_size(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> (Pixels, P
     })
 }
 
-// C52 E — un diagramme plus large que la colonne garde sa taille et défile ;
-// un diagramme étroit, à sa taille aussi, sans bandes vides.
+// C52 E — a diagram wider than the column keeps its size and scrolls;
+// a narrow diagram, at its size too, without empty bands.
 #[gpui::test]
 fn c52_wide_diagram_keeps_its_size_and_scrolls(cx: &mut TestAppContext) {
     let nodes: Vec<String> = (0..14).map(|i| format!("N{i}[Étape numéro {i}]")).collect();
@@ -1363,7 +1363,7 @@ fn c52_narrow_diagram_is_shown_at_its_size(cx: &mut TestAppContext) {
         "{:?}",
         shown.size
     );
-    // La largeur logique ne dépend pas de l'échelle 2 de la fenêtre de test.
+    // The logical width does not depend on the test window's scale of 2.
     let svg_width = {
         let look = reader.read_with(cx, |r, _| crate::pictures::look(&r.look));
         maud_doc::diagram::rasterize(&maud_doc::diagram::svg(FLOW, &look).unwrap(), 1.).unwrap().width
@@ -1371,7 +1371,7 @@ fn c52_narrow_diagram_is_shown_at_its_size(cx: &mut TestAppContext) {
     assert!((f32::from(width) - svg_width as f32).abs() <= 1., "largeur {width:?} pour un SVG de {svg_width} px");
 }
 
-// C53 — une image dans une citation, réécrite avec une date ancienne, est relue.
+// C53 — an image in a blockquote, rewritten with an old date, is reread.
 #[gpui::test]
 fn c53_nested_image_with_old_date_is_reread(cx: &mut TestAppContext) {
     let dir = scratch("image-ancienne");
@@ -1392,18 +1392,18 @@ fn c53_nested_image_with_old_date_is_reread(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C54 — chaque colonne prend la largeur de sa cellule la plus longue, bornée ;
-// alignée d'une ligne à l'autre ; une cellule trop longue se replie et agrandit
-// sa ligne, sans chevaucher la suivante.
+// C54 — each column takes the width of its longest cell, capped;
+// aligned from one row to the next; a cell that is too long wraps and grows
+// its row, without overlapping the next one.
 #[gpui::test]
 fn c54_columns_fit_their_content(cx: &mut TestAppContext) {
-    // Certains en-têtes plus longs que leurs voisins, comme à police réelle.
+    // Some headers longer than their neighbours, as with a real font.
     let head: Vec<String> =
         (1..=8).map(|i| if i % 3 == 0 { format!("Colonne {i}{i}") } else { format!("Colonne {i}") }).collect();
     let long = "mot ".repeat(30);
     let mut body = vec!["valeur".to_string(); 8];
     body[1] = long.trim().to_string();
-    // Plus longue que son en-tête, sous la borne : elle élargit sa colonne.
+    // Longer than its header, under the cap: it widens its column.
     body[0] = "valeur bien plus longue".to_string();
     let md = format!(
         "| {} |\n|{}\n| {} |\n| {} |",
@@ -1412,8 +1412,8 @@ fn c54_columns_fit_their_content(cx: &mut TestAppContext) {
         body.join(" | "),
         ["fin"; 8].join(" | ")
     );
-    // Une colonne assez large pour le tableau à ses largeurs idéales : trop
-    // étroite, il se répartit (C90, rectifié le 2026-12-09).
+    // A column wide enough for the table at its ideal widths: too
+    // narrow, it distributes itself (C90, amended on 2026-12-09).
     cx.update(bind_keys);
     let mut config = Config::default();
     config.layout.max_width = 400.;
@@ -1452,14 +1452,14 @@ fn c54_columns_fit_their_content(cx: &mut TestAppContext) {
             "colonne réglée sur l'en-tête seul : cellule repliée"
         );
         let cell = at(9).bounds();
-        // Étiré à la colonne, le tableau dépasse les 360 px de base ; sans la
-        // borne, ses trente mots tiendraient pourtant sur une ligne.
+        // Stretched to the column, the table exceeds the base 360 px; without the
+        // cap, its thirty words would still fit on one line.
         assert!(end(9) > cell.top() + at(9).line_height() * 2., "cellule longue non bornée : {cell:?}");
     });
 }
 
-// C54 — un tableau large ne pousse pas la colonne : le texte autour revient
-// à la ligne dans la fenêtre.
+// C54 — a wide table does not push the column: the surrounding text wraps
+// within the window.
 #[gpui::test]
 fn c54_wide_table_does_not_widen_the_column(cx: &mut TestAppContext) {
     let head: Vec<String> = (1..=8).map(|i| format!("Colonne {i}")).collect();
@@ -1477,8 +1477,8 @@ fn c54_wide_table_does_not_widen_the_column(cx: &mut TestAppContext) {
     assert!(para.right() <= px(600.), "paragraphe poussé jusqu'à {:?}", para.right());
 }
 
-// C55 — un mot plus long que la colonne, dans une liste ou une note, n'élargit
-// ni son bloc ni le document.
+// C55 — a word longer than the column, in a list or a footnote, widens
+// neither its block nor the document.
 #[gpui::test]
 fn c55_long_word_in_list_or_note_wraps_in_the_window(cx: &mut TestAppContext) {
     let url = format!("https://example.org/{}", "segment/".repeat(30));
@@ -1501,8 +1501,8 @@ fn c55_long_word_in_list_or_note_wraps_in_the_window(cx: &mut TestAppContext) {
     });
 }
 
-// C54 — une cellule longue dans un tableau étroit : bornée, elle se replie, et
-// le tableau tient dans la colonne.
+// C54 — a long cell in a narrow table: capped, it wraps, and
+// the table fits in the column.
 #[gpui::test]
 fn c54_long_cell_keeps_a_narrow_table_in_the_column(cx: &mut TestAppContext) {
     let md = format!("| Court | Long |\n|---|---|\n| court | {} |", "mot ".repeat(60));
@@ -1515,8 +1515,8 @@ fn c54_long_cell_keeps_a_narrow_table_in_the_column(cx: &mut TestAppContext) {
     assert!(long.right() <= px(600.), "tableau étroit poussé jusqu'à {:?}", long.right());
 }
 
-/// La clé de la formule `tex`, à l'encre `ink` (le corps sans `ink`) et à
-/// la taille `size` (le corps sans `size`).
+/// The key of formula `tex`, in ink `ink` (the body's without `ink`) and at
+/// size `size` (the body's without `size`).
 fn math_key(
     reader: &Entity<Reader>,
     cx: &mut VisualTestContext,
@@ -1533,7 +1533,7 @@ fn math_key(
     })
 }
 
-/// L'image prête de la formule inline `tex` du corps, et ce qu'elle mesure.
+/// The ready image of the body's inline formula `tex`, and what it measures.
 fn inline_ready(reader: &Entity<Reader>, cx: &mut VisualTestContext, tex: &str) -> (f32, f32, f32) {
     let key = math_key(reader, cx, tex, false, None, None);
     reader.read_with(cx, |r, _| match r.pictures.get(key) {
@@ -1544,8 +1544,8 @@ fn inline_ready(reader: &Entity<Reader>, cx: &mut VisualTestContext, tex: &str) 
     })
 }
 
-// C57 — une formule inline prête est dans la ligne, à sa largeur, sur la ligne
-// de base du texte ; le texte qui suit est décalé d'autant.
+// C57 — a ready inline formula sits in the line, at its width, on the text
+// baseline; the text that follows is shifted by as much.
 #[gpui::test]
 fn c57_inline_formula_sits_on_the_text_baseline(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, r"Avant $\frac{a}{b}$ après.");
@@ -1560,9 +1560,9 @@ fn c57_inline_formula_sits_on_the_text_baseline(cx: &mut TestAppContext) {
         (*bounds, start, end, start.y, l.line_height(), splice)
     });
     assert_eq!(splice.model, 6..19, "la source dans le modèle");
-    // À sa largeur, et le texte qui suit décalé d'autant.
+    // At its width, and the text that follows shifted by as much.
     assert!((f32::from(bounds.size.width) - width).abs() < 0.5);
-    // L'espace couvre l'image sans la rogner, à moins d'un caractère près.
+    // The space covers the image without clipping it, to within one character.
     let (room, glyph) = (
         f32::from(end.x - start.x),
         reader.read_with(cx, |r, _| {
@@ -1573,7 +1573,7 @@ fn c57_inline_formula_sits_on_the_text_baseline(cx: &mut TestAppContext) {
     assert!(bounds.left() >= start.x - px(1.) && bounds.right() <= end.x + px(1.), "formule hors de son espace");
     let (center, room_center) = ((bounds.left() + bounds.right()) / 2., (start.x + end.x) / 2.);
     assert!((center - room_center).abs() <= px(0.5), "formule décentrée : {center:?} pour {room_center:?}");
-    // Sa ligne de base sur celle du texte, tirée des métriques de la police.
+    // Its baseline on the text's, taken from the font metrics.
     let text_base = cx.update(|window, _| {
         let ts = window.text_system();
         let id = ts.resolve_font(&gpui::font("Inter"));
@@ -1588,8 +1588,8 @@ fn c57_inline_formula_sits_on_the_text_baseline(cx: &mut TestAppContext) {
     );
 }
 
-// C57 — une formule ne se coupe jamais entre deux lignes, quelle que soit sa
-// place dans la ligne ; témoin : à l'une d'elles, elle passe à la suivante.
+// C57 — a formula never breaks across two lines, whatever its
+// place in the line; control: at one of them, it moves to the next.
 #[gpui::test]
 fn c57_inline_formula_never_breaks(cx: &mut TestAppContext) {
     let tex = r"\sum_{i=1}^{n} a_i b_i c_i d_i e_i";
@@ -1602,7 +1602,7 @@ fn c57_inline_formula_never_breaks(cx: &mut TestAppContext) {
         reader.read_with(cx, |r, _| {
             let s = &r.splices[0][0];
             let l = r.layouts[0].as_ref().unwrap();
-            // Le deuxième caractère : au premier, gpui rend la fin de la ligne d'avant.
+            // The second character: at the first, gpui returns the end of the previous line.
             let (first, a, b) = (
                 l.position_for_index(0).unwrap(),
                 l.position_for_index(s.display.start + 1).unwrap(),
@@ -1610,7 +1610,7 @@ fn c57_inline_formula_never_breaks(cx: &mut TestAppContext) {
             );
             assert_eq!(a.y, b.y, "formule coupée entre deux lignes après {k} mots");
             wrapped |= k > 0 && a.y > first.y;
-            // Peinte sur sa ligne, pas en fin de la précédente : sa ligne de base y tombe.
+            // Painted on its line, not at the end of the previous one: its baseline lands there.
             let base = r.painted.borrow()[0].1.top() + px(baseline);
             assert!(base > a.y && base < a.y + l.line_height(), "formule peinte hors de sa ligne après {k} mots");
         });
@@ -1618,7 +1618,7 @@ fn c57_inline_formula_never_breaks(cx: &mut TestAppContext) {
     assert!(wrapped, "témoin : la formule n'est jamais passée à la ligne suivante");
 }
 
-// C57 — une sélection qui traverse la formule copie sa source.
+// C57 — a selection that crosses the formula copies its source.
 #[gpui::test]
 fn c57_selection_across_formula_copies_its_source(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, r"Avant $\frac{a}{b}$ après.");
@@ -1630,7 +1630,7 @@ fn c57_selection_across_formula_copies_its_source(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).as_deref(), Some(r"Avant $\frac{a}{b}$ après"));
 }
 
-// C20 — une formule invalide montre sa source, en monospace, au fil du paragraphe.
+// C20 — an invalid formula shows its source, in monospace, inline in the paragraph.
 #[gpui::test]
 fn c20_invalid_inline_formula_shows_its_source_in_monospace(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, r"Avant $\frac{a}$ après.");
@@ -1658,8 +1658,8 @@ fn c20_invalid_inline_formula_shows_its_source_in_monospace(cx: &mut TestAppCont
     });
 }
 
-// C58 — un passage clair/sombre refait les formules à l'encre de la palette ;
-// la clé distingue inline et bloc, et un bloc est composé en display.
+// C58 — a light/dark switch redoes formulas in the palette's ink;
+// the key distinguishes inline and block, and a block is typeset in display.
 #[gpui::test]
 fn c58_formulas_follow_the_theme(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Soit $x$.\n\n$$\nx\n$$");
@@ -1678,7 +1678,7 @@ fn c58_formulas_follow_the_theme(cx: &mut TestAppContext) {
     assert_eq!(ready_count(&reader, cx), 2);
 }
 
-// C58 — un bloc maths plus large que la colonne garde sa taille et défile.
+// C58 — a math block wider than the column keeps its size and scrolls.
 #[gpui::test]
 fn c58_wide_block_formula_scrolls(cx: &mut TestAppContext) {
     let terms: Vec<String> = (1..=30).map(|i| format!("a_{{{i}}}")).collect();
@@ -1690,8 +1690,8 @@ fn c58_wide_block_formula_scrolls(cx: &mut TestAppContext) {
     assert!(shown.size.width > px(600.), "bloc ramené à la colonne : {:?}", shown.size);
 }
 
-// C57 — la taille et l'encre d'une formule sont celles de son bloc : l'espace
-// réservé reste à la largeur de l'image dans un titre ou une note de bas de page.
+// C57 — a formula's size and ink are those of its block: the reserved
+// space stays at the image's width in a heading or a footnote.
 #[gpui::test]
 fn c57_formula_takes_its_block_size_and_ink(cx: &mut TestAppContext) {
     let (reader, cx) =
@@ -1731,8 +1731,8 @@ fn c57_formula_takes_its_block_size_and_ink(cx: &mut TestAppContext) {
     });
 }
 
-// C57 — une formule plus haute que la ligne agrandit l'interligne : elle ne
-// déborde pas sur les lignes voisines.
+// C57 — a formula taller than the line grows the line spacing: it does not
+// overflow onto neighbouring lines.
 #[gpui::test]
 fn c57_tall_formula_grows_the_line(cx: &mut TestAppContext) {
     let tex = r"\begin{pmatrix} a \\ b \\ c \end{pmatrix}";
@@ -1755,7 +1755,7 @@ fn c57_tall_formula_grows_the_line(cx: &mut TestAppContext) {
     });
 }
 
-// C57 — plusieurs formules dans une feuille : la copie rend la source exacte.
+// C57 — several formulas in one leaf: the copy returns the exact source.
 #[gpui::test]
 fn c57_copy_across_two_formulas(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, r"$a$ et $\frac{b}{c}$ fin.");
@@ -1768,7 +1768,7 @@ fn c57_copy_across_two_formulas(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).as_deref(), Some(r"$a$ et $\frac{b}{c}$ fin"));
 }
 
-// C57 — `to_model` cumule les écarts, et ramène un espace réservé à ses bords.
+// C57 — `to_model` accumulates the offsets, and brings a reserved space back to its edges.
 #[test]
 fn c57_to_model_accumulates_shifts() {
     use super::{Splice, to_model};
@@ -1782,7 +1782,7 @@ fn c57_to_model_accumulates_shifts() {
     assert_eq!(to_model(&splices, 20), 33, "après la seconde");
 }
 
-// C57 — un lien après une formule prête s'ouvre au clic.
+// C57 — a link after a ready formula opens on click.
 #[gpui::test]
 fn c57_link_after_formula_opens(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, r"$\frac{a}{b}$ voir [le site](https://x.org).");
@@ -1797,7 +1797,7 @@ fn c57_link_after_formula_opens(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url().as_deref(), Some("https://x.org"));
 }
 
-// C57 — une sélection qui coupe la source d'une formule en échec ne la duplique pas.
+// C57 — a selection that cuts the source of a failed formula does not duplicate it.
 #[gpui::test]
 fn c57_partial_selection_of_failed_source(cx: &mut TestAppContext) {
     let md = r"Avant $\frac{a}$ après.";
@@ -1813,9 +1813,9 @@ fn c57_partial_selection_of_failed_source(cx: &mut TestAppContext) {
     reader.read_with(cx, |r, _| assert_eq!(r.layouts[0].as_ref().unwrap().text(), md, "source dupliquée ou altérée"));
 }
 
-/// Le haut de la feuille `leaf` par rapport au haut de la vue.
-/// Dessinée, ses bornes à l'écran, indépendantes du code qui règle les
-/// sauts ; hors de la zone dessinée, sa position estimée.
+/// The top of leaf `leaf` relative to the top of the view.
+/// Drawn, its on-screen bounds, independent of the code that handles
+/// jumps; outside the drawn area, its estimated position.
 fn top_in_view(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usize) -> Pixels {
     reader.read_with(cx, |r, _| match &r.layouts[leaf] {
         Some(layout) => layout.bounds().top() - r.scroll.bounds().top(),
@@ -1823,15 +1823,15 @@ fn top_in_view(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usize)
     })
 }
 
-// C60 — la table des matières : masquée à l'ouverture, Ctrl+T l'affiche et la
-// masque, titres indentés selon leur niveau, un clic amène le titre en haut.
+// C60 — the table of contents: hidden on opening, Ctrl+T shows and
+// hides it, headings indented by level, a click brings the heading to the top.
 #[gpui::test]
 fn c60_toc_toggles_indents_and_jumps(cx: &mut TestAppContext) {
     let filler = "mot ".repeat(1500);
     let md = format!("# Un\n\n{filler}\n\n## Deux\n\n{filler}\n\n### Trois\n\n{filler}");
     let (reader, cx) = open_doc(cx, &md);
     assert!(cx.debug_bounds("toc-0").is_none(), "table visible à l'ouverture");
-    // À la largeur d'ouverture de la fenêtre, la colonne touche presque le bord.
+    // At the window's opening width, the column almost touches the edge.
     cx.simulate_resize(gpui::size(px(900.), px(700.)));
     cx.simulate_keystrokes("ctrl-t");
     let entries: Vec<_> =
@@ -1840,7 +1840,7 @@ fn c60_toc_toggles_indents_and_jumps(cx: &mut TestAppContext) {
         entries[0].left() < entries[1].left() && entries[1].left() < entries[2].left(),
         "indentation : {entries:?}"
     );
-    // À côté de la page : le texte commence après le panneau.
+    // Beside the page: the text starts after the panel.
     let text_left = reader.read_with(cx, |r, _| r.layouts[0].as_ref().unwrap().bounds().left());
     assert!(
         text_left >= entries[0].right(),
@@ -1852,10 +1852,10 @@ fn c60_toc_toggles_indents_and_jumps(cx: &mut TestAppContext) {
     cx.simulate_click(entries[2].center(), Modifiers::none());
     assert!(top_in_view(&reader, cx, leaf).abs() <= px(1.), "titre à {:?} du haut", top_in_view(&reader, cx, leaf));
     assert_eq!(reader.read_with(cx, |r, _| r.selection.is_empty()), true, "le clic a sélectionné la page");
-    // Masquée, la table ne prend plus les clics (gpui ne vide jamais ses
-    // `debug_bounds` : un clic à l'endroit de la première entrée le prouve).
-    // Masquer rend sa place à la colonne, qui se recompose : on compare la
-    // position avant et après le clic.
+    // Hidden, the table no longer takes clicks (gpui never clears its
+    // `debug_bounds`: a click where the first entry was proves it).
+    // Hiding gives its room back to the column, which is laid out again: we compare the
+    // position before and after the click.
     cx.simulate_keystrokes("ctrl-t");
     let hidden = top_in_view(&reader, cx, leaf);
     cx.simulate_click(entries[0].center(), Modifiers::none());
@@ -1865,7 +1865,7 @@ fn c60_toc_toggles_indents_and_jumps(cx: &mut TestAppContext) {
     );
 }
 
-/// Les morceaux de la feuille `leaf` surlignés par la recherche : (texte, courante).
+/// The pieces of leaf `leaf` highlighted by search: (text, current).
 fn found_runs(reader: &Entity<Reader>, cx: &mut VisualTestContext, leaf: usize) -> Vec<(String, bool)> {
     let shown = reader.read_with(cx, |r, _| r.layouts[leaf].as_ref().unwrap().text().to_string());
     let (found, current): (gpui::Hsla, gpui::Hsla) = (rgb(LIGHT.found).into(), rgb(LIGHT.current).into());
@@ -1887,7 +1887,7 @@ fn search_label(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> Option<S
     reader.read_with(cx, |r, _| r.search.as_ref().map(|s| s.label()))
 }
 
-/// L'occurrence courante est dans la vue.
+/// The current match is in the view.
 fn current_in_view(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> bool {
     reader.read_with(cx, |r, _| {
         let s = r.search.as_ref().unwrap();
@@ -1899,12 +1899,12 @@ fn current_in_view(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> bool 
     })
 }
 
-// C61 — la recherche : saisie, surlignage, courante, bouclage, mise en vue,
-// compte, Retour arrière, Échap ; fermée, les touches ne tapent rien.
+// C61 — search: typing, highlighting, current match, wrap-around, scrolling into view,
+// count, Backspace, Escape; closed, keys type nothing.
 #[gpui::test]
 fn c61_search_highlights_cycles_and_closes(cx: &mut TestAppContext) {
     let filler = "mot ".repeat(1500);
-    // La 3e juste sous la 2e : dessinées ensemble.
+    // The 3rd just below the 2nd: drawn together.
     let md = format!("Un chat.\n\n{filler}\n\nDeux CHATS.\n\nTrois chât.\n\n{filler}");
     let (reader, cx) = open_doc(cx, &md);
     cx.simulate_input("chat");
@@ -1914,7 +1914,7 @@ fn c61_search_highlights_cycles_and_closes(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("search-count").is_some(), "barre absente");
     cx.simulate_input("chax");
     assert_eq!(search_label(&reader, cx).as_deref(), Some("0/0"));
-    // Sans occurrence, Entrée ne fait rien ; Ctrl, Alt et Tab ne tapent rien.
+    // With no match, Enter does nothing; Ctrl, Alt and Tab type nothing.
     cx.simulate_keystrokes("enter shift-enter ctrl-z alt-x tab");
     assert_eq!(search_label(&reader, cx).as_deref(), Some("0/0"));
     assert_eq!(
@@ -1925,8 +1925,8 @@ fn c61_search_highlights_cycles_and_closes(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("backspace");
     cx.simulate_input("t");
     assert_eq!(search_label(&reader, cx).as_deref(), Some("1/3"));
-    // Chaque occurrence se voit une fois dessinée : seules les feuilles en
-    // vue ont une mise en page.
+    // Each match is seen once drawn: only leaves in
+    // view have a layout.
     assert_eq!(found_runs(&reader, cx, 0), [("chat".to_string(), true)]);
     cx.simulate_keystrokes("enter");
     assert_eq!(search_label(&reader, cx).as_deref(), Some("2/3"));
@@ -1940,7 +1940,7 @@ fn c61_search_highlights_cycles_and_closes(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("shift-enter");
     assert_eq!(search_label(&reader, cx).as_deref(), Some("3/3"), "pas de bouclage vers l'arrière");
     assert!(current_in_view(&reader, cx), "occurrence 3 hors de vue");
-    // Les autres, dessinées en même temps qu'une courante : pas courantes.
+    // The others, drawn at the same time as a current one: not current.
     cx.simulate_keystrokes("shift-enter");
     assert_eq!(found_runs(&reader, cx, 2), [("CHAT".to_string(), true)]);
     assert_eq!(found_runs(&reader, cx, 3), [("chât".to_string(), false)], "toutes courantes");
@@ -1952,8 +1952,8 @@ fn c61_search_highlights_cycles_and_closes(cx: &mut TestAppContext) {
     );
 }
 
-// C61 — une courante déjà visible ne fait pas défiler ; une occurrence
-// sélectionnée prend la couleur de la sélection.
+// C61 — a current match already visible does not scroll; a selected
+// match takes the selection color.
 #[gpui::test]
 fn c61_visible_match_keeps_the_view_and_selection_wins(cx: &mut TestAppContext) {
     let filler = "mot ".repeat(1500);
@@ -1973,7 +1973,7 @@ fn c61_visible_match_keeps_the_view_and_selection_wins(cx: &mut TestAppContext) 
     );
 }
 
-// C61 — un rechargement recalcule les occurrences, la courante bornée.
+// C61 — a reload recomputes the matches, the current one clamped.
 #[gpui::test]
 fn c61_reload_recomputes_matches(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Un chat.\n\nDeux chats.\n\nTrois.");
@@ -1987,7 +1987,7 @@ fn c61_reload_recomputes_matches(cx: &mut TestAppContext) {
     assert_eq!(found_runs(&reader, cx, 0), [("chat".to_string(), true)]);
 }
 
-// C61 — après une formule inline prête, l'occurrence courante est amenée en vue.
+// C61 — after a ready inline formula, the current match is brought into view.
 #[gpui::test]
 fn c61_reveal_after_a_formula(cx: &mut TestAppContext) {
     let filler = "mot ".repeat(1500);
@@ -2008,8 +2008,8 @@ fn c61_reveal_after_a_formula(cx: &mut TestAppContext) {
     assert!(top >= view.top() && bottom <= view.bottom(), "occurrence à {top:?}, vue {view:?}");
 }
 
-// C61 — `to_display`, inverse de `to_model` : un octet d'une formule tombe au
-// début de son espace réservé.
+// C61 — `to_display`, inverse of `to_model`: a byte of a formula lands at the
+// start of its reserved space.
 #[test]
 fn c61_to_display_follows_splices() {
     use super::{Splice, to_display, to_model};
@@ -2023,7 +2023,7 @@ fn c61_to_display_follows_splices() {
     }
 }
 
-// C62 — Ctrl+Q et Ctrl+W ferment la fenêtre.
+// C62 — Ctrl+Q and Ctrl+W close the window.
 #[gpui::test]
 fn c62_ctrl_q_and_ctrl_w_close_the_window(cx: &mut TestAppContext) {
     for keys in ["ctrl-q", "ctrl-w"] {
@@ -2034,8 +2034,8 @@ fn c62_ctrl_q_and_ctrl_w_close_the_window(cx: &mut TestAppContext) {
     }
 }
 
-/// Un document dans une fenêtre qui dessine ses décorations, collée à l'écran
-/// sur les côtés de `tiling`.
+/// A document in a window that draws its decorations, tiled against the screen
+/// on the sides of `tiling`.
 fn open_client(cx: &mut TestAppContext, tiling: gpui::Tiling) -> (Entity<Reader>, &mut VisualTestContext) {
     let (reader, cx) = open_doc(cx, &"Un paragraphe de texte. ".repeat(40));
     reader.update(cx, |r, cx| {
@@ -2050,8 +2050,8 @@ fn frames(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> Vec<super::Fra
     reader.update(cx, |r, _| std::mem::take(&mut r.frames))
 }
 
-// C63 — bande du haut, double-clic, bords et coins ; ailleurs, l'appui
-// sélectionne comme avant.
+// C63 — top bar, double click, edges and corners; elsewhere, the press
+// selects as before.
 #[gpui::test]
 fn c63_client_decorations_move_zoom_and_resize(cx: &mut TestAppContext) {
     use super::Frame;
@@ -2076,7 +2076,7 @@ fn c63_client_decorations_move_zoom_and_resize(cx: &mut TestAppContext) {
         ("frame-bottom-right", ResizeEdge::BottomRight),
     ] {
         let b = cx.debug_bounds(name).expect("poignée");
-        // Chaque poignée est sur son bord.
+        // Each handle is on its edge.
         let (left, right) = (name.contains("left"), name.contains("right"));
         let (top, bottom) = (name.ends_with("top") || name.contains("top-"), name.contains("bottom"));
         assert!(!left || b.left() == px(0.), "{name} : pas au bord gauche {b:?}");
@@ -2087,15 +2087,15 @@ fn c63_client_decorations_move_zoom_and_resize(cx: &mut TestAppContext) {
         cx.simulate_mouse_up(b.center(), MouseButton::Left, Modifiers::none());
         assert_eq!(frames(&reader, cx), [Frame::Resize(edge)], "{name}");
     }
-    // Ailleurs, l'appui sélectionne.
+    // Elsewhere, the press selects.
     let p = at(&reader, cx, 0, 5);
     multi_click(cx, p, 2, None);
     assert!(frames(&reader, cx).is_empty(), "le texte a déplacé la fenêtre");
     assert!(!reader.read_with(cx, |r, _| r.selection.is_empty()), "double-clic sur le texte sans sélection");
 }
 
-// C63 — un côté collé à l'écran ne se redimensionne pas ; collée en haut, la
-// bande remonte au bord.
+// C63 — a side tiled against the screen does not resize; tiled at the top, the
+// bar goes up to the edge.
 #[gpui::test]
 fn c63_tiled_side_has_no_handle(cx: &mut TestAppContext) {
     let all = [
@@ -2121,7 +2121,7 @@ fn c63_tiled_side_has_no_handle(cx: &mut TestAppContext) {
     }
 }
 
-// C63 — décorations du serveur : ni bande, ni bords.
+// C63 — server decorations: neither bar nor edges.
 #[gpui::test]
 fn c63_server_decorations_have_no_handles(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Texte.");
@@ -2133,8 +2133,8 @@ fn c63_server_decorations_have_no_handles(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("frame-move").is_none() && cx.debug_bounds("frame-top").is_none());
 }
 
-// C64 — 900 px de large au plus, 90 % de la hauteur de l'écran ; l'écran est
-// le principal, sinon le plus petit.
+// C64 — 900 px wide at most, 90 % of the screen height; the screen is
+// the primary one, otherwise the smallest.
 #[test]
 fn c64_opening_size_fits_the_screen() {
     use super::{opening_size, screen_size};
@@ -2147,8 +2147,8 @@ fn c64_opening_size_fits_the_screen() {
     assert_eq!(opening_size(gpui::size(px(800.), px(600.))), gpui::size(px(800.), px(540.)));
 }
 
-// C65 — PNG, JPEG et SVG locaux : à leur taille, réduits à la colonne si plus
-// larges, proportions gardées.
+// C65 — local PNG, JPEG and SVG: at their size, scaled down to the column if
+// wider, aspect ratio kept.
 #[gpui::test]
 fn c65_local_images_show_at_their_size(cx: &mut TestAppContext) {
     let dir = scratch("images");
@@ -2186,7 +2186,7 @@ fn c65_local_images_show_at_their_size(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C66 — un lien interne amène son titre en haut ; une ancre inconnue ne fait rien.
+// C66 — an internal link brings its heading to the top; an unknown anchor does nothing.
 #[gpui::test]
 fn c66_internal_link_jumps_to_its_heading(cx: &mut TestAppContext) {
     let filler = "mot ".repeat(1500);
@@ -2203,7 +2203,7 @@ fn c66_internal_link_jumps_to_its_heading(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url(), None, "lien interne transmis au système");
 }
 
-// C67 — une main au survol d'un lien, la flèche ailleurs ; pendant un glisser, rien ne change.
+// C67 — a hand when hovering a link, the arrow elsewhere; during a drag, nothing changes.
 #[gpui::test]
 fn c67_hand_cursor_over_links(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, LINKS);
@@ -2221,7 +2221,7 @@ fn c67_hand_cursor_over_links(cx: &mut TestAppContext) {
     cx.simulate_mouse_up(link, MouseButton::Left, Modifiers::none());
 }
 
-// C63 — GNOME : la fenêtre dessine ses décorations ; ailleurs, le serveur.
+// C63 — GNOME: the window draws its decorations; elsewhere, the server.
 #[test]
 fn c63_decorations_requested_per_desktop() {
     use super::window_decorations;
@@ -2232,7 +2232,7 @@ fn c63_decorations_requested_per_desktop() {
     assert_eq!(window_decorations(None), Server);
 }
 
-// C65 — une image illisible ou distante montre son texte alternatif.
+// C65 — an unreadable or remote image shows its alt text.
 #[gpui::test]
 fn c65_unreadable_or_remote_image_shows_its_alt(cx: &mut TestAppContext) {
     let dir = scratch("alt");
@@ -2250,8 +2250,8 @@ fn c65_unreadable_or_remote_image_shows_its_alt(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C67 — après un saut sans mouvement de la souris, le curseur suit ce qui est
-// sous elle ; une ancre inconnue ne donne pas la main.
+// C67 — after a jump without mouse movement, the cursor follows what is
+// under it; an unknown anchor does not give the hand.
 #[gpui::test]
 fn c67_cursor_follows_a_jump_and_ignores_dead_links(cx: &mut TestAppContext) {
     let filler = "mot ".repeat(1500);
@@ -2260,7 +2260,7 @@ fn c67_cursor_follows_a_jump_and_ignores_dead_links(cx: &mut TestAppContext) {
     let cursor = |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| r.cursor.get());
     let dead = on_text(&reader, cx, 0, "rien");
     cx.simulate_mouse_move(dead, None, Modifiers::none());
-    // Une image redessinée sous la souris immobile décide du curseur.
+    // An image redrawn under the still mouse decides the cursor.
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     assert_eq!(cursor(cx), gpui::CursorStyle::Arrow, "main sur une ancre inconnue");
@@ -2273,7 +2273,7 @@ fn c67_cursor_follows_a_jump_and_ignores_dead_links(cx: &mut TestAppContext) {
     assert_eq!(cursor(cx), gpui::CursorStyle::Arrow, "curseur figé après le saut");
 }
 
-// C68 — Home : le haut du document ; End : le bas.
+// C68 — Home: the top of the document; End: the bottom.
 #[gpui::test]
 fn c68_home_and_end_reach_the_ends(cx: &mut TestAppContext) {
     let filler = "mot ".repeat(1500);
@@ -2283,15 +2283,15 @@ fn c68_home_and_end_reach_the_ends(cx: &mut TestAppContext) {
     let (_, max) = state(cx);
     assert!(max > px(500.), "témoin : document plus long que la vue");
     cx.simulate_keystrokes("end");
-    // Le bas mesuré une fois atteint : l'estimation d'avant a pu changer (C100).
+    // The bottom measured once reached: the earlier estimate may have changed (C100).
     let (top, max) = state(cx);
     assert_eq!(top, -max, "End n'amène pas le bas");
     cx.simulate_keystrokes("home");
     assert_eq!(state(cx).0, px(0.), "Home n'amène pas le haut");
 }
 
-// C70 — coins arrondis d'une fenêtre flottante, carrés là où elle est collée
-// ou sous décorations du serveur.
+// C70 — rounded corners on a floating window, square where it is tiled
+// or under server decorations.
 #[test]
 fn c70_rounded_corners_when_floating() {
     use super::corners;
@@ -2307,7 +2307,7 @@ fn c70_rounded_corners_when_floating() {
     assert_eq!(c.top_left, px(0.), "serveur");
 }
 
-// C88 — un liseré sur les côtés libres d'une fenêtre flottante, aucun sinon.
+// C88 — a border on the free sides of a floating window, none otherwise.
 #[test]
 fn c88_border_on_free_sides_when_floating() {
     use super::frame::borders;
@@ -2323,7 +2323,7 @@ fn c88_border_on_free_sides_when_floating() {
     assert_eq!(borders(Decorations::Server), Edges::default(), "serveur");
 }
 
-/// Laisse passer le délai d'une rafale de zoom (C85).
+/// Lets the delay of a zoom burst pass (C85).
 fn settle(cx: &mut VisualTestContext) {
     cx.executor().advance_clock(super::ZOOM_SETTLE);
     cx.run_until_parked();
@@ -2335,12 +2335,12 @@ fn wheel(cx: &mut VisualTestContext, p: Point<Pixels>, delta: gpui::ScrollDelta,
     cx.run_until_parked();
 }
 
-// C71 — Ctrl+= / Ctrl+- / Ctrl+0 et Ctrl+molette : pas de 10 %, bornes de
-// 50 % à 300 %, corps et code ensemble, titre du haut tenu, sans défiler.
+// C71 — Ctrl+= / Ctrl+- / Ctrl+0 and Ctrl+wheel: 10 % steps, bounds of
+// 50 % to 300 %, body and code together, top heading held, without scrolling.
 #[gpui::test]
 fn c71_zoom_by_keys_and_wheel(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &sections(20, ""));
-    // Le zoom d'une rafale s'applique après son délai (C85).
+    // The zoom of a burst applies after its delay (C85).
     let sizes = |cx: &mut VisualTestContext| {
         settle(cx);
         reader.read_with(cx, |r, _| (r.look.body_size, r.look.code_size))
@@ -2362,7 +2362,7 @@ fn c71_zoom_by_keys_and_wheel(cx: &mut TestAppContext) {
     }
     assert_eq!(sizes(cx).0, body * 0.5, "borne basse");
     cx.simulate_keystrokes("ctrl-0");
-    // Le titre du haut de la vue y reste.
+    // The heading at the top of the view stays there.
     let s5 = heading_offset(&reader, cx, "section-5");
     reader.update(cx, |r, cx| {
         r.scroll.set_offset(point(px(0.), -(s5 + px(40.))));
@@ -2370,18 +2370,18 @@ fn c71_zoom_by_keys_and_wheel(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let before = heading_offset(&reader, cx, "section-5");
-    // Ctrl+molette vers le haut : plus grand, sans défiler.
+    // Ctrl+wheel up: larger, without scrolling.
     let p = reader.read_with(cx, |r, _| r.scroll.bounds().center());
     wheel(cx, p, gpui::ScrollDelta::Lines(point(0., 1.)), Modifiers::control());
     assert_eq!(sizes(cx).0, body * 1.1, "Ctrl+molette : un pas");
     let after = heading_offset(&reader, cx, "section-5");
     assert!((after - before).abs() < px(1.), "titre déplacé par le zoom : {before:?} → {after:?}");
-    // Pavé tactile : un pas tous les 40 px ; vers le bas, plus petit.
+    // Touchpad: one step every 40 px; downward, smaller.
     wheel(cx, p, gpui::ScrollDelta::Pixels(point(px(0.), px(-30.))), Modifiers::control());
     assert_eq!(sizes(cx).0, body * 1.1, "un pas avant 40 px");
     wheel(cx, p, gpui::ScrollDelta::Pixels(point(px(0.), px(-30.))), Modifiers::control());
     assert_eq!(sizes(cx).0, body, "un pas à 40 px");
-    // Sans Ctrl, la molette défile et ne zoome pas.
+    // Without Ctrl, the wheel scrolls and does not zoom.
     let offset = reader.read_with(cx, |r, _| r.scroll.offset().y);
     wheel(cx, p, gpui::ScrollDelta::Lines(point(0., -3.)), Modifiers::none());
     assert_eq!(sizes(cx).0, body, "molette sans Ctrl qui zoome");
@@ -2389,7 +2389,7 @@ fn c71_zoom_by_keys_and_wheel(cx: &mut TestAppContext) {
     assert!((now - offset).abs() > px(10.), "témoin : la molette défile ({offset:?} → {now:?})");
 }
 
-// C71 — une configuration relue garde le zoom en cours.
+// C71 — a reread configuration keeps the current zoom.
 #[gpui::test]
 fn c71_zoom_survives_config_reload(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Texte.");
@@ -2401,8 +2401,8 @@ fn c71_zoom_survives_config_reload(cx: &mut TestAppContext) {
     assert_eq!(reader.read_with(cx, |r, _| r.look.body_size), body * 1.1, "zoom perdu à la relecture");
 }
 
-// C72 — une molette verticale sur un bloc qui défile horizontalement fait
-// défiler la page, pas le bloc ; un geste horizontal défile le bloc.
+// C72 — a vertical wheel over a horizontally scrolling block
+// scrolls the page, not the block; a horizontal gesture scrolls the block.
 #[gpui::test]
 fn c72_vertical_wheel_over_wide_blocks_scrolls_the_page(cx: &mut TestAppContext) {
     let long = "mot_".repeat(120);
@@ -2410,7 +2410,7 @@ fn c72_vertical_wheel_over_wide_blocks_scrolls_the_page(cx: &mut TestAppContext)
     let cells = "| une cellule assez longue ".repeat(10) + "|";
     let md = format!("```\n{long}\n```\n\n{}|\n{}|\n{cells}\n\n{filler}", "| a ".repeat(10), "|---".repeat(10));
     let (reader, cx) = open_doc(cx, &md);
-    // Feuilles : 0 le code, 1–10 l'en-tête, 11 la première cellule.
+    // Leaves: 0 the code, 1–10 the header, 11 the first cell.
     for leaf in [0, 11] {
         let left =
             |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| r.layouts[leaf].as_ref().unwrap().bounds().left());
@@ -2421,7 +2421,7 @@ fn c72_vertical_wheel_over_wide_blocks_scrolls_the_page(cx: &mut TestAppContext)
         cx.run_until_parked();
         let (before, page) = (left(cx), reader.read_with(cx, |r, _| r.scroll.offset().y));
         let p = at(&reader, cx, leaf, 2);
-        // Un petit cran : le bloc reste en vue, donc dessiné.
+        // A small notch: the block stays in view, hence drawn.
         wheel(cx, p, gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))), Modifiers::none());
         assert_eq!(left(cx), before, "feuille {leaf} : le bloc a défilé horizontalement");
         assert!(reader.read_with(cx, |r, _| r.scroll.offset().y) < page, "feuille {leaf} : la page n'a pas défilé");
@@ -2436,8 +2436,8 @@ fn c72_vertical_wheel_over_wide_blocks_scrolls_the_page(cx: &mut TestAppContext)
     }
 }
 
-// C73 — l'en-tête <picture> d'un README : l'image claire, à la hauteur
-// demandée, puis la sombre au passage au thème sombre ; centrée si demandé.
+// C73 — a README's <picture> header: the light image, at the requested
+// height, then the dark one on switching to the dark theme; centered if requested.
 #[gpui::test]
 fn c73_html_picture_follows_the_theme(cx: &mut TestAppContext) {
     let dir = scratch("picture");
@@ -2475,7 +2475,7 @@ fn c73_html_picture_follows_the_theme(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C73 — l'image sombre est surveillée comme la claire : relue au rechargement.
+// C73 — the dark image is watched like the light one: reread on reload.
 #[test]
 fn c73_dark_source_is_watched() {
     let dir = scratch("picture-watch");
@@ -2489,8 +2489,8 @@ fn c73_dark_source_is_watched() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C74 — les images suivent le zoom : taille d'origine ou demandée, bornée à
-// la colonne ; une image remplacée est remesurée.
+// C74 — images follow the zoom: original or requested size, capped at
+// the column; a replaced image is measured again.
 #[gpui::test]
 fn c74_images_follow_the_zoom(cx: &mut TestAppContext) {
     let dir = scratch("image-zoom");
@@ -2517,13 +2517,13 @@ fn c74_images_follow_the_zoom(cx: &mut TestAppContext) {
     reader.update(cx, |r, cx| r.zoom_by(10, cx));
     settle(cx);
     draw(cx);
-    // Après le zoom : la colonne, comptée en caractères, s'élargit aussi.
+    // After the zoom: the column, counted in characters, widens too.
     let column = reader.read_with(cx, |r, _| r.layouts.iter().flatten().last().unwrap().bounds().size.width);
     close(bounds(cx, "image:a.png").size.width, 200., "a.png au zoom 200 %");
     close(bounds(cx, "image:logo.svg").size.height, 128., "logo au zoom 200 %");
     let big = bounds(cx, "image:big.png").size.width;
     assert!(big <= column + px(1.), "big.png déborde de la colonne : {big:?} > {column:?}");
-    // Remplacée par une image deux fois plus large : remesurée.
+    // Replaced by an image twice as wide: measured again.
     std::fs::write(dir.join("a.png"), png(200, 50)).unwrap();
     reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse(md)), cx));
     draw(cx);
@@ -2532,9 +2532,9 @@ fn c74_images_follow_the_zoom(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C75 — un Markdown déposé remplace le document : montré en haut, images de
-// son dossier, fenêtre à son nom, et seul surveillé ; un dépôt invalide ne
-// change rien et se dit.
+// C75 — a dropped Markdown file replaces the document: shown at the top, images from
+// its directory, window named after it, and the only one watched; an invalid drop
+// changes nothing and says so.
 #[gpui::test]
 fn c75_dropped_markdown_replaces_the_document(cx: &mut TestAppContext) {
     let dir = scratch("drop");
@@ -2543,7 +2543,7 @@ fn c75_dropped_markdown_replaces_the_document(cx: &mut TestAppContext) {
     std::fs::write(&old, sections(30, "Ancien")).unwrap();
     let new = dir.join("autre").join("Nouveau.MD");
     std::fs::write(dir.join("autre").join("i.png"), png(4, 3)).unwrap();
-    // Assez long pour défiler : la vue doit y être ramenée en haut.
+    // Long enough to scroll: the view must be brought back to the top.
     std::fs::write(&new, format!("# Nouveau\n\n![i](i.png)\n\n{}", sections(30, "Suite"))).unwrap();
     std::fs::write(dir.join("notes.txt"), "# Texte\n").unwrap();
     std::fs::write(dir.join("binaire.md"), [0xff, 0xfe, 0x00, 0x41]).unwrap();
@@ -2563,14 +2563,14 @@ fn c75_dropped_markdown_replaces_the_document(cx: &mut TestAppContext) {
         reader.update_in(cx, |r, window, cx| r.drop_files(paths, window, cx));
         cx.run_until_parked();
     };
-    // Invalides : autre extension, pas UTF-8, absent. Rien ne change, et se dit.
+    // Invalid: other extension, not UTF-8, missing. Nothing changes, and it says so.
     for paths in [vec![dir.join("notes.txt")], vec![dir.join("binaire.md")], vec![dir.join("absent.md")]] {
         let said = reader.read_with(cx, |r, _| r.said.len());
         drop(cx, paths.clone());
         assert!(first_leaf(&reader, cx).starts_with("Ancien"), "{paths:?} a remplacé le document");
         assert!(reader.read_with(cx, |r, _| r.said.len()) > said, "{paths:?} refusé sans le dire");
     }
-    // Le premier Markdown parmi plusieurs, extension en capitales.
+    // The first Markdown file among several, extension in capitals.
     drop(cx, vec![dir.join("notes.txt"), new.clone()]);
     assert_eq!(first_leaf(&reader, cx), "Nouveau");
     cx.update(|window, _| window.refresh());
@@ -2582,7 +2582,7 @@ fn c75_dropped_markdown_replaces_the_document(cx: &mut TestAppContext) {
             && reader.read_with(cx, |r, _| r.image_stamps.contains_key(&dir.join("autre").join("i.png"))),
         "image non résolue depuis le dossier du nouveau"
     );
-    // L'ancien ne recharge plus rien ; le nouveau, si.
+    // The old one no longer reloads anything; the new one does.
     write_atomically(&old, "# Ancien modifié\n");
     assert!(
         wait_until(cx, &reader, |r| r.doc.leaves[0].text.content != "Nouveau").is_none(),
@@ -2596,8 +2596,8 @@ fn c75_dropped_markdown_replaces_the_document(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C76 — un lien vers un autre Markdown l'ouvre, sur son ancre s'il en a une,
-// sinon en haut ; un lien vers un .md absent ou un autre fichier ne fait rien.
+// C76 — a link to another Markdown file opens it, on its anchor if it has one,
+// otherwise at the top; a link to a missing .md or another file does nothing.
 #[gpui::test]
 fn c76_link_to_another_markdown_opens_it(cx: &mut TestAppContext) {
     let dir = scratch("md-link");
@@ -2608,7 +2608,7 @@ fn c76_link_to_another_markdown_opens_it(cx: &mut TestAppContext) {
         sections(30, "")
     );
     std::fs::write(dir.join("doc.md"), &home).unwrap();
-    // Le lien de retour juste sous la Section 12, visible une fois l'ancre atteinte.
+    // The back link just below Section 12, visible once the anchor is reached.
     let other = format!(
         "Ici.\n\n{}## Section 12\n\nVers [retour](../doc.md).\n\n{}",
         sections(12, ""),
@@ -2641,7 +2641,7 @@ fn c76_link_to_another_markdown_opens_it(cx: &mut TestAppContext) {
     assert!(first_leaf(&reader, cx).starts_with("Ici"), "autre.md non ouvert : {}", first_leaf(&reader, cx));
     let at = heading_offset(&reader, cx, "section-12");
     assert!(at.abs() <= px(1.), "ancre : Section 12 à {at:?} du haut");
-    // Sans ancre, en haut ; `..` se résout depuis le dossier du nouveau document.
+    // Without an anchor, at the top; `..` resolves from the new document's directory.
     let back = reader.read_with(cx, |r, _| {
         r.doc.leaves.iter().position(|l| l.text.content.starts_with("Vers")).expect("lien de retour")
     });
@@ -2653,9 +2653,9 @@ fn c76_link_to_another_markdown_opens_it(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C77 — Alt+←/Alt+→ et les boutons de la souris parcourent l'historique, à
-// l'endroit où on lisait ; un nouveau document efface les suivants ; un
-// précédent illisible ne s'ouvre pas et l'historique reste.
+// C77 — Alt+←/Alt+→ and the mouse buttons walk the history, at
+// the place where we were reading; a new document clears the forward entries; an
+// unreadable previous one does not open and the history stays.
 #[gpui::test]
 fn c77_back_and_forward_through_history(cx: &mut TestAppContext) {
     let dir = scratch("history");
@@ -2698,22 +2698,22 @@ fn c77_back_and_forward_through_history(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("alt-right");
     draw(cx);
     assert!(first_leaf(&reader, cx).starts_with("Autre"), "sans suivant, le document a changé");
-    // Le bouton « précédent » de la souris.
+    // The mouse "back" button.
     let center = reader.read_with(cx, |r, _| r.scroll.bounds().center());
     cx.simulate_mouse_down(center, MouseButton::Navigate(gpui::NavigationDirection::Back), Modifiers::none());
     draw(cx);
     assert!(first_leaf(&reader, cx).starts_with("Début"), "le bouton précédent de la souris est ignoré");
-    // Ctrl+← et Ctrl+→ comme Alt (ajoutés le 2026-12-09).
+    // Ctrl+← and Ctrl+→ like Alt (added on 2026-12-09).
     cx.simulate_keystrokes("ctrl-right");
     draw(cx);
     assert!(first_leaf(&reader, cx).starts_with("Autre"), "Ctrl+→ n'a pas rouvert le suivant");
     cx.simulate_keystrokes("ctrl-left");
     draw(cx);
     assert!(first_leaf(&reader, cx).starts_with("Début"), "Ctrl+← n'a pas rouvert le précédent");
-    // Un nouveau document efface les suivants.
+    // A new document clears the forward entries.
     click_link(cx);
     assert!(reader.read_with(cx, |r, _| r.forward.is_empty()), "suivants gardés après un nouveau document");
-    // Un précédent devenu illisible ne s'ouvre pas ; l'historique reste.
+    // A previous one that became unreadable does not open; the history stays.
     std::fs::remove_file(&home_path).unwrap();
     let said = reader.read_with(cx, |r, _| r.said.len());
     cx.simulate_keystrokes("alt-left");
@@ -2727,9 +2727,9 @@ fn c77_back_and_forward_through_history(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C80 — le front matter s'affiche en tête ; Ctrl+M le cache : ni dessiné, ni
-// cherché, ni pris par Ctrl+A ; la configuration décide à l'ouverture, et une
-// relecture ne défait la bascule que si la clé change.
+// C80 — the front matter is shown at the top; Ctrl+M hides it: neither drawn, nor
+// searched, nor taken by Ctrl+A; the configuration decides at opening, and a
+// reread undoes the toggle only if the key changes.
 #[gpui::test]
 fn c80_front_matter_shows_hides_and_follows_config(cx: &mut TestAppContext) {
     let md = "---\ntype: plan\nstatut: en-cours\n---\n\n# Titre\n\nUn texte plan ici.";
@@ -2760,11 +2760,11 @@ fn c80_front_matter_shows_hides_and_follows_config(cx: &mut TestAppContext) {
     assert_eq!(found(cx), [5], "front matter caché trouvé par la recherche");
     cx.simulate_keystrokes("escape");
     assert_eq!(anchor(cx), 4, "front matter caché pris par Ctrl+A");
-    // Relue sans changement : la bascule tient.
+    // Reread without change: the toggle holds.
     reader.update(cx, |r, cx| r.reload(Ok((Config::default(), Vec::new())), cx));
     draw(cx);
     assert!(!drawn(cx), "bascule défaite par une configuration inchangée");
-    // La clé changée s'applique.
+    // The changed key applies.
     cx.simulate_keystrokes("ctrl-m");
     draw(cx);
     assert!(drawn(cx), "Ctrl+M n'a pas remontré le front matter");
@@ -2775,7 +2775,7 @@ fn c80_front_matter_shows_hides_and_follows_config(cx: &mut TestAppContext) {
     assert!(!drawn(cx), "clé hidden relue sans effet");
 }
 
-// C80 — `front_matter = "hidden"` cache le front matter dès l'ouverture.
+// C80 — `front_matter = "hidden"` hides the front matter from opening.
 #[gpui::test]
 fn c80_hidden_front_matter_at_opening(cx: &mut TestAppContext) {
     let mut hidden = Config::default();
@@ -2792,7 +2792,7 @@ fn c80_hidden_front_matter_at_opening(cx: &mut TestAppContext) {
     );
 }
 
-// C81 — la table des matières ne suit pas le zoom.
+// C81 — the table of contents does not follow the zoom.
 #[gpui::test]
 fn c81_toc_ignores_the_zoom(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &sections(5, ""));
@@ -2818,10 +2818,10 @@ fn c81_toc_ignores_the_zoom(cx: &mut TestAppContext) {
     }
 }
 
-// C83 — Ctrl+B montre la barre de statut au bas de la fenêtre, à droite de
-// la table ouverte ; elle suit la section, la position, le zoom et le fichier ;
-// la dernière ligne n'est jamais dessous ; la configuration décide à
-// l'ouverture et ne défait la bascule que si la clé change.
+// C83 — Ctrl+B shows the status bar at the bottom of the window, right of
+// the open table; it follows the section, the position, the zoom and the file;
+// the last line is never beneath it; the configuration decides at
+// opening and undoes the toggle only if the key changes.
 #[gpui::test]
 fn c83_status_bar(cx: &mut TestAppContext) {
     let dir = scratch("status");
@@ -2860,20 +2860,20 @@ fn c83_status_bar(cx: &mut TestAppContext) {
             && !right.contains("zoom"),
         "droite : {right}"
     );
-    // La section et la position suivent la vue.
+    // The section and the position follow the view.
     let target = reader.read_with(cx, |r, _| r.doc.toc().into_iter().find(|e| e.anchor == "section-10").unwrap().leaf);
     reader.update(cx, |r, cx| r.go_to(target, cx));
     draw(cx);
     let (left, _) = texts(cx);
     assert!(left.contains("Section 10") && !left.ends_with(" 0 %"), "section non suivie : {left}");
-    // Au bout, la dernière ligne au-dessus de la barre.
+    // At the end, the last line above the bar.
     cx.simulate_keystrokes("end");
     draw(cx);
     let last = reader.read_with(cx, |r, _| r.layouts.iter().flatten().last().unwrap().bounds());
     let bar = cx.debug_bounds("status").unwrap();
     assert!(last.bottom() <= bar.top(), "dernière ligne sous la barre : {last:?} / {bar:?}");
     assert!(texts(cx).0.ends_with("100 %"));
-    // Le zoom se dit ; le texte de la barre n'en change pas.
+    // The zoom is shown; the bar's text does not change with it.
     let line = cx.debug_bounds("status-left").unwrap().size.height;
     cx.simulate_keystrokes("ctrl-= ctrl-= ctrl-=");
     settle(cx);
@@ -2881,21 +2881,21 @@ fn c83_status_bar(cx: &mut TestAppContext) {
     assert!(texts(cx).1.contains("zoom 130 %"), "zoom non dit");
     assert_eq!(cx.debug_bounds("status-left").unwrap().size.height, line, "le texte de la barre suit le zoom");
     cx.simulate_keystrokes("ctrl-0");
-    // Table ouverte : la barre à sa droite, la table toute la hauteur.
+    // Table open: the bar to its right, the table full height.
     cx.simulate_keystrokes("ctrl-t");
     draw(cx);
     let bar = cx.debug_bounds("status").unwrap();
     assert_eq!(bar.left(), px(super::TOC_WIDTH), "barre sous la table");
     let toc = cx.debug_bounds("toc-0").unwrap();
     assert!(toc.right() <= bar.left());
-    // Le fichier réécrit : la barre le dit.
+    // The file rewritten: the bar says so.
     write_atomically(&path, &format!("{md}\r\nFin.\r\n"));
     assert!(
         wait_until(cx, &reader, |r| r.status_texts().1.contains("mixte")).is_some(),
         "barre non mise à jour au rechargement"
     );
-    // Montrée par Ctrl+B malgré `status_bar = false` : relue sans
-    // changement, la bascule tient ; la clé changée s'applique.
+    // Shown by Ctrl+B despite `status_bar = false`: reread without
+    // change, the toggle holds; the changed key applies.
     reader.update(cx, |r, cx| r.reload(Ok((Config::default(), Vec::new())), cx));
     assert!(reader.read_with(cx, |r, _| r.status), "bascule défaite par une configuration inchangée");
     cx.simulate_keystrokes("ctrl-b");
@@ -2906,7 +2906,7 @@ fn c83_status_bar(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C83 — `status_bar = true` montre la barre dès l'ouverture.
+// C83 — `status_bar = true` shows the bar from opening.
 #[gpui::test]
 fn c83_status_bar_at_opening(cx: &mut TestAppContext) {
     let mut on = Config::default();
@@ -2920,8 +2920,8 @@ fn c83_status_bar_at_opening(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("status").is_some(), "barre absente malgré status_bar = true");
 }
 
-// C83 — montrée, la barre se redessine d'elle-même : « il y a N min » reste
-// juste sans que rien d'autre ne bouge.
+// C83 — when shown, the bar redraws itself: "il y a N min" stays
+// accurate without anything else moving.
 #[gpui::test]
 fn c83_status_bar_refreshes_itself(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Texte.");
@@ -2944,8 +2944,8 @@ fn c83_status_bar_refreshes_itself(cx: &mut TestAppContext) {
     assert!(shown(cx).contains("il y a 1 min"), "barre non rafraîchie : {}", shown(cx));
 }
 
-// C84 — la table et la barre prennent leur taille de la configuration, relue
-// à chaud, et non celle du corps.
+// C84 — the table and the bar take their size from the configuration, reread
+// live, and not from the body's.
 #[gpui::test]
 fn c84_toc_and_status_sizes_from_config(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &sections(3, ""));
@@ -2970,13 +2970,13 @@ fn c84_toc_and_status_sizes_from_config(cx: &mut TestAppContext) {
         toc2 > toc * 1.8 && status2 > status * 1.8,
         "tailles non suivies : table {toc:?} → {toc2:?}, barre {status:?} → {status2:?}"
     );
-    // Le corps agrandi ne les change pas.
+    // The enlarged body does not change them.
     let mut c = Config::default();
     c.fonts.body.size = 32.;
     reader.update(cx, |r, cx| r.reload(Ok((c, Vec::new())), cx));
     draw(cx);
     assert_eq!(heights(cx), (toc, status), "table ou barre à la taille du corps");
-    // Une grande barre : son texte y tient, la dernière ligne reste au-dessus.
+    // A large bar: its text fits, the last line stays above it.
     let mut c = Config::default();
     c.fonts.status.size = 40.;
     reader.update(cx, |r, cx| r.reload(Ok((c, Vec::new())), cx));
@@ -2988,8 +2988,8 @@ fn c84_toc_and_status_sizes_from_config(cx: &mut TestAppContext) {
     assert!(last.bottom() <= bar.top(), "dernière ligne sous la grande barre : {last:?} / {bar:?}");
 }
 
-// C85 — une rafale de zoom ne s'applique qu'une fois, 150 ms après son
-// dernier pas ; d'ici là, un voile et le zoom visé ; Ctrl+0 est immédiat.
+// C85 — a zoom burst applies only once, 150 ms after its
+// last step; until then, a veil and the target zoom; Ctrl+0 is immediate.
 #[gpui::test]
 fn c85_zoom_burst_applies_once_settled(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &sections(5, ""));
@@ -2997,7 +2997,7 @@ fn c85_zoom_burst_applies_once_settled(cx: &mut TestAppContext) {
     let size = |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| r.look.body_size);
     let pending = |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| r.pending_zoom);
     let step = std::time::Duration::from_millis(100);
-    // Cinq pas, à 100 ms d'écart : rien ne s'applique pendant la rafale.
+    // Five steps, 100 ms apart: nothing applies during the burst.
     for _ in 0..5 {
         cx.simulate_keystrokes("ctrl-=");
         cx.executor().advance_clock(step);
@@ -3016,17 +3016,17 @@ fn c85_zoom_burst_applies_once_settled(cx: &mut TestAppContext) {
             && (label.center().y - window.height / 2.).abs() <= px(1.),
         "étiquette hors du centre : {label:?}"
     );
-    // 150 ms après le dernier pas : appliqué d'un coup, l'étiquette part.
+    // 150 ms after the last step: applied at once, the label goes away.
     cx.executor().advance_clock(super::ZOOM_SETTLE - step);
     cx.run_until_parked();
     assert_eq!(size(cx), body * 1.5, "rafale non appliquée");
     assert_eq!(pending(cx), None, "étiquette laissée");
-    // Ctrl+0 : aussitôt, et la rafale en cours tombe.
+    // Ctrl+0: immediately, and the ongoing burst is dropped.
     cx.simulate_keystrokes("ctrl-= ctrl-= ctrl-0");
     assert_eq!((size(cx), pending(cx)), (body, None), "Ctrl+0 différé");
     settle(cx);
     assert_eq!(size(cx), body, "rafale appliquée malgré Ctrl+0");
-    // Table et barre ouvertes : le voile ne couvre que la page.
+    // Table and bar open: the veil covers only the page.
     cx.simulate_keystrokes("ctrl-t ctrl-b ctrl-=");
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
@@ -3037,8 +3037,8 @@ fn c85_zoom_burst_applies_once_settled(cx: &mut TestAppContext) {
     assert!((label.center().x - veil.center().x).abs() <= px(1.), "étiquette hors du centre de la page");
 }
 
-// C86 — Ctrl+H montre la fiche des gestes ; Ctrl+H, Échap ou un clic la
-// ferment ; Échap ne ferme pas aussi la recherche ; chaque raccourci y est.
+// C86 — Ctrl+H shows the gesture sheet; Ctrl+H, Escape or a click
+// close it; Escape does not also close the search; every shortcut is in it.
 #[gpui::test]
 fn c86_help_card(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &sections(3, ""));
@@ -3059,16 +3059,16 @@ fn c86_help_card(cx: &mut TestAppContext) {
     );
     cx.simulate_keystrokes("ctrl-h");
     assert!(!shown(cx), "Ctrl+H n'a pas fermé la fiche");
-    // Échap ferme la fiche, pas la recherche ouverte dessous.
+    // Escape closes the sheet, not the search open beneath it.
     cx.simulate_keystrokes("ctrl-f ctrl-h escape");
     assert!(!shown(cx), "Échap n'a pas fermé la fiche");
     assert!(reader.read_with(cx, |r, _| r.search.is_some()), "Échap a fermé aussi la recherche");
-    // Un clic la ferme.
+    // A click closes it.
     cx.simulate_keystrokes("escape ctrl-h");
     draw(cx);
     cx.simulate_click(point(px(20.), window.height / 2.), Modifiers::none());
     assert!(!shown(cx), "un clic n'a pas fermé la fiche");
-    // Le zoom ne la change pas.
+    // The zoom does not change it.
     cx.simulate_keystrokes("ctrl-h");
     draw(cx);
     let before = cx.debug_bounds("help-card").unwrap().size;
@@ -3078,7 +3078,7 @@ fn c86_help_card(cx: &mut TestAppContext) {
     assert_eq!(cx.debug_bounds("help-card").unwrap().size, before, "la fiche suit le zoom");
 }
 
-// C86 — chaque raccourci clavier lié figure dans la fiche.
+// C86 — every bound keyboard shortcut appears in the sheet.
 #[gpui::test]
 fn c86_every_binding_is_in_the_help(cx: &mut TestAppContext) {
     cx.update(bind_keys);
@@ -3096,8 +3096,8 @@ fn c86_every_binding_is_in_the_help(cx: &mut TestAppContext) {
     }
 }
 
-// C87 — Ctrl+I inverse le thème affiché ; l'inversion tient au changement
-// d'apparence et à la relecture ; un second Ctrl+I revient au thème retenu.
+// C87 — Ctrl+I inverts the displayed theme; the inversion survives an appearance
+// change and a reread; a second Ctrl+I returns to the chosen theme.
 #[gpui::test]
 fn c87_ctrl_i_inverts_the_theme(cx: &mut TestAppContext) {
     use crate::look::{DARK, LIGHT};
@@ -3119,8 +3119,8 @@ fn c87_ctrl_i_inverts_the_theme(cx: &mut TestAppContext) {
     assert_eq!(*reader.read_with(cx, |r, _| r.look.palette), LIGHT);
 }
 
-// C89 — le bouton d'un bloc de code copie sa source exacte, sans numéros ni
-// sélection, et dit « Copié » 1,5 s ; un diagramme n'en a pas.
+// C89 — a code block's button copies its exact source, without numbers or
+// selection, and says "Copié" for 1.5 s; a diagram has none.
 #[gpui::test]
 fn c89_copy_button_on_code_blocks(cx: &mut TestAppContext) {
     let md = "Avant.\n\n```rust\n\tlet x = 1;\n\tif x {}\n```\n\n```mermaid\ngraph TD; A-->B\n```\n";
@@ -3156,9 +3156,9 @@ fn c89_copy_button_on_code_blocks(cx: &mut TestAppContext) {
     assert_eq!(label(cx), None, "« Copié » laissé");
 }
 
-// C90 — trop large, un tableau se répartit comme dans un navigateur : il
-// tient dans la colonne, chaque mot entier ; si les mots les plus longs
-// dépassent déjà, il défile, chaque colonne à son mot le plus long.
+// C90 — too wide, a table distributes itself as in a browser: it
+// fits in the column, each word whole; if the longest words
+// already overflow, it scrolls, each column at its longest word.
 #[gpui::test]
 fn c90_wide_table_shares_the_column_like_a_browser(cx: &mut TestAppContext) {
     let rows = [
@@ -3172,21 +3172,21 @@ fn c90_wide_table_shares_the_column_like_a_browser(cx: &mut TestAppContext) {
         "fin ".repeat(80)
     );
     let (reader, cx) = open_doc(cx, &md);
-    // Une fenêtre plus étroite que la colonne de texte : la page borne.
+    // A window narrower than the text column: the page caps it.
     cx.simulate_resize(gpui::size(px(640.), px(800.)));
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     let column = reader.read_with(cx, |r, _| r.layouts[0].as_ref().unwrap().bounds());
-    // Feuilles : 0 le paragraphe, 1–4 l'en-tête, puis quatre cellules par ligne.
+    // Leaves: 0 the paragraph, 1–4 the header, then four cells per row.
     let (first, last) = reader
         .read_with(cx, |r, _| (r.layouts[1].as_ref().unwrap().bounds(), r.layouts[12].as_ref().unwrap().bounds()));
     assert!(
         first.left() >= column.left() && last.right() <= column.right() + px(1.),
         "le tableau déborde : {first:?} … {last:?} dans {column:?}"
     );
-    // Réparti, il tient au pixel : rien à défiler, aucun dégradé (C91).
+    // Distributed, it fits to the pixel: nothing to scroll, no fade (C91).
     assert_eq!(reader.read_with(cx, |r, _| r.fades.clone()), [(false, false)], "le tableau réparti défile encore");
-    // Le code garde chaque identifiant sur une ligne.
+    // The code keeps each identifier on one line.
     let one_line = |cx: &mut VisualTestContext, leaf: usize, word: &str| {
         reader.read_with(cx, |r, _| {
             let content = &r.doc.text(leaf).content;
@@ -3200,7 +3200,7 @@ fn c90_wide_table_shares_the_column_like_a_browser(cx: &mut TestAppContext) {
     assert!(one_line(cx, 12, "SendOCPIHubError()"), "identifiant coupé");
 }
 
-// C90 — des mots plus longs que la colonne : il défile, chaque mot entier.
+// C90 — words longer than the column: it scrolls, each word whole.
 #[gpui::test]
 fn c90_too_long_words_scroll_each_column_at_its_minimum(cx: &mut TestAppContext) {
     let long = |i: usize| format!("`{}{i}`", "Identifiant".repeat(4));
@@ -3223,8 +3223,8 @@ fn c90_too_long_words_scroll_each_column_at_its_minimum(cx: &mut TestAppContext)
     }
 }
 
-// C91 — un tableau qui défile montre un dégradé du côté où il reste à voir ;
-// un tableau qui tient n'en montre aucun ; justes dès la première image.
+// C91 — a scrolling table shows a fade on the side where there is more to see;
+// a table that fits shows none; correct from the first frame.
 #[gpui::test]
 fn c91_scrolling_table_shows_fades(cx: &mut TestAppContext) {
     let long = |i: usize| format!("`{}{i}`", "Identifiant".repeat(4));
@@ -3237,19 +3237,19 @@ fn c91_scrolling_table_shows_fades(cx: &mut TestAppContext) {
     );
     let (reader, cx) = open_doc(cx, &md);
     let fades = |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| r.fades.clone());
-    // Sans rien d'autre que l'ouverture : la première image mesurée suffit.
+    // With nothing but the opening: the first measured frame is enough.
     assert_eq!(fades(cx), [(false, false), (false, true)], "dégradés à l'ouverture");
-    // Défilé jusqu'au bout : à gauche seulement.
+    // Scrolled to the end: on the left only.
     let p = reader.read_with(cx, |r, _| r.layouts[7].as_ref().unwrap().bounds().center());
     wheel(cx, p, gpui::ScrollDelta::Pixels(point(px(-5000.), px(0.))), Modifiers::none());
     assert_eq!(fades(cx)[1], (true, false), "dégradés au bout");
-    // À mi-chemin : des deux côtés.
+    // Halfway: on both sides.
     wheel(cx, p, gpui::ScrollDelta::Pixels(point(px(60.), px(0.))), Modifiers::none());
     assert_eq!(fades(cx)[1], (true, true), "dégradés à mi-chemin");
 }
 
-// C92 — flèches et pages : deux lignes, un écran moins une ligne ; table
-// ouverte, d'un titre à l'autre ; Espace reste une lettre dans la recherche.
+// C92 — arrows and pages: two lines, a screen minus one line; table
+// open, from one heading to the next; Space stays a letter in the search.
 #[gpui::test]
 fn c92_arrows_and_pages(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &sections(20, ""));
@@ -3271,12 +3271,12 @@ fn c92_arrows_and_pages(cx: &mut TestAppContext) {
     near(top(cx), view - line, "Maj+Espace");
     cx.simulate_keystrokes("pageup");
     near(top(cx), 0., "Page↑");
-    // Dans la recherche, Espace s'écrit.
+    // In the search, Space is typed.
     cx.simulate_keystrokes("ctrl-f a space b");
     near(top(cx), 0., "Espace a défilé pendant la recherche");
     assert_eq!(reader.read_with(cx, |r, _| r.search.as_ref().unwrap().query.clone()), "a b");
     cx.simulate_keystrokes("escape");
-    // Table ouverte : d'un titre à l'autre.
+    // Table open: from one heading to the next.
     cx.simulate_keystrokes("ctrl-t");
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
@@ -3288,8 +3288,8 @@ fn c92_arrows_and_pages(cx: &mut TestAppContext) {
     assert!(heading_offset(&reader, cx, "section-1").abs() <= px(1.), "↑ : Section 1 pas en haut");
 }
 
-// C93 — table ouverte, la section courante est marquée, suit le défilement,
-// et la table défile pour la garder en vue.
+// C93 — table open, the current section is marked, follows the scrolling,
+// and the table scrolls to keep it in view.
 #[gpui::test]
 fn c93_toc_marks_the_current_section(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &sections(80, ""));
@@ -3309,7 +3309,7 @@ fn c93_toc_marks_the_current_section(cx: &mut TestAppContext) {
     };
     go(cx, 10);
     assert_eq!(current(cx), Some(10), "marque non suivie");
-    // Un peu plus bas dans la section 10 : toujours elle.
+    // A bit further down in section 10: still that one.
     reader.update(cx, |r, cx| {
         let y = r.scroll.offset().y;
         r.scroll.set_offset(point(px(0.), y - px(40.)));
@@ -3317,7 +3317,7 @@ fn c93_toc_marks_the_current_section(cx: &mut TestAppContext) {
     });
     draw(cx);
     assert_eq!(current(cx), Some(10), "marque décalée dans la section");
-    // Loin : la table défile pour montrer l'entrée.
+    // Far away: the table scrolls to show the entry.
     go(cx, 70);
     assert_eq!(current(cx), Some(70));
     let entry = cx.debug_bounds("toc-70").expect("entrée 70 jamais dessinée");
@@ -3330,8 +3330,8 @@ fn c93_toc_marks_the_current_section(cx: &mut TestAppContext) {
     );
 }
 
-// C94 — la page bouge : un trait de position, proportionné et placé, puis
-// caché une seconde après le dernier mouvement ; rien si tout tient.
+// C94 — the page moves: a position indicator, proportioned and placed, then
+// hidden one second after the last movement; nothing if everything fits.
 #[gpui::test]
 fn c94_transient_position_bar(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, &sections(20, ""));
@@ -3361,7 +3361,7 @@ fn c94_transient_position_bar(cx: &mut TestAppContext) {
     assert!((f32::from(bar.top()) - radius - top / max * (track - height)).abs() <= 1., "position {:?}", bar.top());
     let width = cx.update(|window, _| window.viewport_size().width);
     assert!(bar.right() > width - px(10.) && bar.right() <= width, "pas sur le bord droit : {bar:?}");
-    // Un second mouvement avant la seconde : le délai repart.
+    // A second movement before the second is up: the delay restarts.
     cx.executor().advance_clock(std::time::Duration::from_millis(700));
     cx.simulate_keystrokes("pagedown");
     draw(cx);
@@ -3373,7 +3373,7 @@ fn c94_transient_position_bar(cx: &mut TestAppContext) {
     cx.executor().advance_clock(super::nav::POSITION_FOR);
     cx.run_until_parked();
     assert!(!shown(cx), "jamais caché");
-    // Aux deux bouts, il reste hors des coins arrondis.
+    // At both ends, it stays clear of the rounded corners.
     cx.simulate_keystrokes("home");
     draw(cx);
     let first = cx.debug_bounds("position-bar").unwrap();
@@ -3384,7 +3384,7 @@ fn c94_transient_position_bar(cx: &mut TestAppContext) {
     assert!((last.bottom() - px(view - radius)).abs() <= px(1.), "en bas, sous l'arrondi : {last:?}");
 }
 
-// C94 — un document qui tient dans la vue n'a pas de trait.
+// C94 — a document that fits in the view has no indicator.
 #[gpui::test]
 fn c94_no_bar_when_everything_fits(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Court.");
@@ -3397,11 +3397,11 @@ fn c94_no_bar_when_everything_fits(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("position-bar").is_none(), "trait sur un document qui tient");
 }
 
-// C95 — dans une cellule, une ligne ne se coupe qu'à une espace : chaque
-// mot, ponctuation comprise, reste sur une ligne ; le texte est inchangé.
+// C95 — in a cell, a line breaks only at a space: each
+// word, punctuation included, stays on one line; the text is unchanged.
 #[gpui::test]
 fn c95_table_cells_wrap_at_spaces_only(cx: &mut TestAppContext) {
-    // Des longueurs variées, pour qu'une fin de ligne tombe sur `msg)`.
+    // Varied lengths, so that a line end falls on `msg)`.
     let rows: Vec<String> = (0..24)
         .map(|k| {
             format!(
@@ -3434,10 +3434,10 @@ fn c95_table_cells_wrap_at_spaces_only(cx: &mut TestAppContext) {
                 if !word.is_empty() {
                     let end = at + word.len() - 1;
                     assert_eq!(y(at), y(end), "ligne {row} : « {word} » coupé dans {content:?}");
-                    // Renvoyé à la ligne : il ne tenait pas au bout de la
-                    // précédente. Les positions sont des débuts de lettre :
-                    // manquent la dernière du mot d'avant, l'espace et la
-                    // dernière du mot.
+                    // Wrapped: it did not fit at the end of the
+                    // previous line. The positions are letter starts:
+                    // missing are the last one of the previous word, the space and the
+                    // last one of the word.
                     if let Some(p) = previous_end.filter(|&p| y(p) < y(at)) {
                         let room = l.bounds().right() - x(p);
                         let letter = x(at + 1) - x(at);
@@ -3454,7 +3454,7 @@ fn c95_table_cells_wrap_at_spaces_only(cx: &mut TestAppContext) {
         }
     });
     assert!(wrapped >= 12 && checked > 100, "témoin : trop peu de cellules repliées ({wrapped})");
-    // Le texte du modèle n'a pas bougé : la copie rend des espaces.
+    // The model's text has not moved: the copy returns spaces.
     cx.simulate_keystrokes("ctrl-a ctrl-c");
     let copied = cx.read_from_clipboard().and_then(|c| c.text()).unwrap();
     assert!(
@@ -3463,7 +3463,7 @@ fn c95_table_cells_wrap_at_spaces_only(cx: &mut TestAppContext) {
     );
 }
 
-// C96 — des images prêtes en rafale : un seul rendu, au terme du délai.
+// C96 — images ready in a burst: a single render, when the delay is up.
 #[gpui::test]
 fn c96_ready_pictures_share_one_render(cx: &mut TestAppContext) {
     use gpui::AppContext as _;
@@ -3479,22 +3479,22 @@ fn c96_ready_pictures_share_one_render(cx: &mut TestAppContext) {
     });
     assert_eq!(super::PICTURES_SETTLE, std::time::Duration::from_millis(80), "le délai promis");
     let state = |cx: &mut TestAppContext| window.update(cx, |r, _, _| (r.renders, r.pictures.renders)).unwrap();
-    // Les douze formules se font en tâche de fond, sans redessiner.
+    // The twelve formulas are made in the background, without redrawing.
     cx.run_until_parked();
     let (before, made) = state(cx);
     assert_eq!(made, 12, "témoin : douze formules faites");
-    // Avant le terme du délai : rien de plus.
+    // Before the delay is up: nothing more.
     cx.executor().advance_clock(super::PICTURES_SETTLE - std::time::Duration::from_millis(1));
     cx.run_until_parked();
     assert_eq!(state(cx).0, before, "redessiné avant le terme du délai");
-    // À son terme : un rendu, et un seul, qui les montre.
+    // When it is up: one render, and only one, that shows them.
     cx.executor().advance_clock(std::time::Duration::from_millis(1));
     cx.run_until_parked();
     assert_eq!(state(cx).0, before + 1, "un rendu par image, ou aucun");
     let painted = window.update(cx, |r, _, _| r.painted.borrow().len()).unwrap();
     assert_eq!(painted, 12, "les formules ne sont pas montrées");
-    // Des images prêtes en continu : le délai court depuis la première, une
-    // suite ininterrompue ne retarde pas le rendu.
+    // Images ready continuously: the delay runs from the first, an
+    // uninterrupted series does not hold back the render.
     let ms = std::time::Duration::from_millis;
     window.update(cx, |r, _, cx| r.show_pictures(cx)).unwrap();
     cx.executor().advance_clock(ms(50));
@@ -3505,7 +3505,7 @@ fn c96_ready_pictures_share_one_render(cx: &mut TestAppContext) {
     assert_eq!(state(cx).0, before + 2, "le délai repart à chaque image prête");
 }
 
-// C98 — une image faite reste au cache hors de vue : y revenir ne la refait pas.
+// C98 — a finished image stays in the cache out of view: coming back to it does not redo it.
 #[gpui::test]
 fn c98_pictures_stay_cached_out_of_view(cx: &mut TestAppContext) {
     let md = format!("```mermaid\n{FLOW}\n```\n\n{}", sections(40, ""));
@@ -3521,8 +3521,8 @@ fn c98_pictures_stay_cached_out_of_view(cx: &mut TestAppContext) {
     assert_eq!(renders(cx), 1, "le diagramme refait en revenant");
 }
 
-// C99 — seuls les blocs en vue (et la marge) sont bâtis ; loin, ni mise en
-// page ni image lancée ; une mise en page gardée a ses bornes.
+// C99 — only blocks in view (and the margin) are built; far away, neither
+// layout nor image started; a kept layout has its bounds.
 #[gpui::test]
 fn c99_only_blocks_in_view_are_built(cx: &mut TestAppContext) {
     let md = format!("{}```mermaid\n{FLOW}\n```\n", sections(200, ""));
@@ -3534,7 +3534,7 @@ fn c99_only_blocks_in_view_are_built(cx: &mut TestAppContext) {
     assert_eq!(renders, 0, "le diagramme du bas lancé sans être en vue");
     let last = reader.read_with(cx, |r, _| r.doc.toc().last().unwrap().leaf);
     assert!(reader.read_with(cx, |r, _| r.layouts[last].is_none()), "le dernier titre mis en page");
-    // Chaque mise en page gardée a des bornes, dans la vue ou tout près.
+    // Each kept layout has bounds, in the view or very close.
     let (view, tops) = reader.read_with(cx, |r, _| {
         (r.scroll.bounds(), r.layouts.iter().flatten().map(|l| l.bounds().top()).collect::<Vec<_>>())
     });
@@ -3542,8 +3542,8 @@ fn c99_only_blocks_in_view_are_built(cx: &mut TestAppContext) {
         !tops.is_empty() && tops.iter().all(|t| *t < view.bottom() + px(super::page::OVERDRAW)),
         "mise en page loin de la vue"
     );
-    // Juste après une image qui mesure de nouveaux blocs pour la marge :
-    // les leurs, jamais peints, sont tombées (leurs bornes n'existent pas).
+    // Right after a frame that measures new blocks for the margin:
+    // theirs, never painted, are dropped (their bounds do not exist).
     cx.simulate_keystrokes("pagedown");
     let measured = reader.read_with(cx, |r, _| r.built.last.iter().any(|b| !r.built.painted.borrow().contains(b)));
     assert!(measured, "témoin : des blocs mesurés pour la marge");
@@ -3551,14 +3551,14 @@ fn c99_only_blocks_in_view_are_built(cx: &mut TestAppContext) {
     assert!(tops > 0);
 }
 
-// C100 — les positions tiennent sur des hauteurs estimées puis mesurées :
-// le milieu du document est au milieu, End atteint le bas exact.
+// C100 — positions hold on estimated then measured heights:
+// the middle of the document is in the middle, End reaches the exact bottom.
 #[gpui::test]
 fn c100_positions_from_measured_and_estimated_heights(cx: &mut TestAppContext) {
     let para = "mot ".repeat(160);
     let md: String = (0..60).map(|i| format!("## Partie {i}\n\n{para}\n\n{para}\n\n")).collect();
     let (reader, cx) = open_doc(cx, &md);
-    // Au milieu, par la position seule : la partie montrée est vers 30.
+    // In the middle, by position alone: the part shown is around 30.
     reader.update(cx, |r, cx| {
         let max = r.scroll.max_offset().height;
         r.scroll.set_offset(point(px(0.), -max / 2.));
@@ -3567,7 +3567,7 @@ fn c100_positions_from_measured_and_estimated_heights(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let current = reader.read_with(cx, |r, _| r.current_heading()).unwrap();
     assert!((20..=40).contains(&current), "au milieu, la partie {current}");
-    // End : le bas exact, le dernier paragraphe dessiné, la position au maximum.
+    // End: the exact bottom, the last paragraph drawn, the position at its maximum.
     cx.simulate_keystrokes("end");
     let (top, max, last) = reader.read_with(cx, |r, _| {
         (r.scroll.offset().y, r.scroll.max_offset().height, r.layouts[r.doc.leaves.len() - 1].is_some())
@@ -3576,13 +3576,13 @@ fn c100_positions_from_measured_and_estimated_heights(cx: &mut TestAppContext) {
     assert!((top + max).abs() <= px(0.5), "End : la position ({top:?}) n'est pas le maximum ({max:?})");
 }
 
-// C101 — sauter vers une feuille jamais dessinée la place au pixel ; la
-// section courante et le titre suivant valent hors de la zone dessinée.
+// C101 — jumping to a never-drawn leaf places it to the pixel; the
+// current section and the next heading are valid outside the drawn area.
 #[gpui::test]
 fn c101_jumps_to_never_drawn_leaves(cx: &mut TestAppContext) {
     let filler = "Un paragraphe de texte.\n\n".repeat(120);
     let mut md: String = (0..12).map(|i| format!("## Section {i}\n\n{filler}")).collect();
-    // Du texte après le bloc de code : l'occurrence peut monter au tiers.
+    // Text after the code block: the match can rise to a third.
     md.push_str(&format!(
         "> ### Cité\n>\n> Dedans.\n\n```text\n{}licorne\n```\n\n{filler}Fin.\n",
         "ligne\n".repeat(200)
@@ -3592,7 +3592,7 @@ fn c101_jumps_to_never_drawn_leaves(cx: &mut TestAppContext) {
         reader.read_with(cx, |r, _| r.doc.toc().into_iter().find(|e| e.anchor == anchor).unwrap().leaf)
     };
     let drawn = |cx: &mut VisualTestContext, leaf: usize| reader.read_with(cx, |r, _| r.layouts[leaf].is_some());
-    // Un titre imbriqué, loin : le saut le place au pixel.
+    // A nested heading, far away: the jump places it to the pixel.
     let cited = leaf_of(cx, "cité");
     assert!(!drawn(cx, cited), "témoin : jamais dessiné");
     reader.update(cx, |r, cx| r.go_to(cited, cx));
@@ -3602,7 +3602,7 @@ fn c101_jumps_to_never_drawn_leaves(cx: &mut TestAppContext) {
         "titre cité : {:?}",
         heading_offset(&reader, cx, "cité")
     );
-    // Une occurrence au fond d'un long bloc de code : au tiers de la vue.
+    // A match deep in a long code block: at a third of the view.
     cx.simulate_keystrokes("home ctrl-f");
     cx.simulate_input("licorne");
     let (y, view) = reader.read_with(cx, |r, _| {
@@ -3616,8 +3616,8 @@ fn c101_jumps_to_never_drawn_leaves(cx: &mut TestAppContext) {
         y - view.top()
     );
     cx.simulate_keystrokes("escape");
-    // Au milieu de la section 9 : son titre, loin au-dessus, est la section
-    // courante ; ↓ va à la section 10, jamais dessinée ; ↑ revient à la 9.
+    // In the middle of section 9: its heading, far above, is the current
+    // section; ↓ goes to section 10, never drawn; ↑ comes back to 9.
     cx.simulate_keystrokes("ctrl-t");
     let s9 = leaf_of(cx, "section-9");
     reader.update(cx, |r, cx| r.go_to(s9, cx));
@@ -3648,14 +3648,14 @@ fn c101_jumps_to_never_drawn_leaves(cx: &mut TestAppContext) {
     );
 }
 
-// C102 — au-dessus de blocs mal estimés, ↑ et Page↑ déplacent le contenu de
-// leur pas exact à l'écran ; une touche, la molette ou un rechargement
-// abandonnent un saut en cours.
+// C102 — above badly estimated blocks, ↑ and Page↑ move the content by
+// their exact on-screen step; a key, the wheel or a reload
+// abandon a jump in progress.
 #[gpui::test]
 fn c102_steps_are_exact_above_estimated_blocks(cx: &mut TestAppContext) {
     let filler = "Un paragraphe de texte.\n\n".repeat(150);
-    // Des images absentes : estimées 240 px, une ligne de texte alternatif ;
-    // devant, assez de texte pour que gpui ne l'ait pas tout mesuré.
+    // Missing images: estimated at 240 px, one line of alt text;
+    // before them, enough text that gpui has not measured it all.
     let md = format!("{filler}{}Repère.\n\n{filler}", "![absente](absente.png)\n\n".repeat(6));
     let (reader, cx) = open_doc(cx, &md);
     let mark =
@@ -3683,8 +3683,8 @@ fn c102_steps_are_exact_above_estimated_blocks(cx: &mut TestAppContext) {
         screen(cx),
         view - line
     );
-    // Un saut pas encore réglé, puis un défilement (ce que font Home et les
-    // touches) : la vue reste où l'utilisateur l'a mise.
+    // A jump not yet settled, then a scroll (what Home and the
+    // keys do): the view stays where the user put it.
     reader.update(cx, |r, cx| {
         r.go_to(mark, cx);
         r.scroll_to(0.);
@@ -3692,8 +3692,8 @@ fn c102_steps_are_exact_above_estimated_blocks(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(reader.read_with(cx, |r, _| r.scroll.offset().y), px(0.), "défilement défait par le saut");
-    // Un saut de recherche pas encore réglé, puis un rechargement plus court :
-    // le saut tombe avec l'ancien document.
+    // A search jump not yet settled, then a shorter reload:
+    // the jump is dropped with the old document.
     reader.update(cx, |r, cx| {
         r.aim(mark, Some(0), 1. / 3.);
         r.reload_doc(Ok(maud_doc::parse("Court.")), cx);
@@ -3702,8 +3702,8 @@ fn c102_steps_are_exact_above_estimated_blocks(cx: &mut TestAppContext) {
     assert!(reader.read_with(cx, |r, _| r.goal.is_none()), "saut gardé après le rechargement");
 }
 
-// C103 — quand la table des hauteurs repart, aucune image ne montre le haut
-// du document ; la table suit la largeur de colonne et le front matter.
+// C103 — when the height table restarts, no frame shows the top
+// of the document; the table follows the column width and the front matter.
 #[gpui::test]
 fn c103_relayout_never_shows_the_top(cx: &mut TestAppContext) {
     let para = "mot ".repeat(120);
@@ -3711,7 +3711,7 @@ fn c103_relayout_never_shows_the_top(cx: &mut TestAppContext) {
     let fm = "---\ntitre: x\nauteur: y\nlieu: z\n---\n\n";
     let md = format!("{fm}{body}");
     let (reader, cx) = open_doc(cx, &md);
-    // Le maintien sur la section (C15), sans le suivi des modifications (C110).
+    // Holding on the section (C15), without change tracking (C110).
     reader.update(cx, |r, _| r.config.layout.follow_edits = false);
     let target = reader.read_with(cx, |r, _| r.doc.toc()[20].leaf);
     reader.update(cx, |r, cx| r.go_to(target, cx));
@@ -3725,7 +3725,7 @@ fn c103_relayout_never_shows_the_top(cx: &mut TestAppContext) {
         assert!(heading_offset(&reader, cx, "partie-20").abs() <= px(1.), "{what} : partie 20 pas en haut");
     };
     let clear = |cx: &mut VisualTestContext| reader.update(cx, |r, _| r.tops.clear());
-    // Rechargement : une ligne insérée au-dessus.
+    // Reload: a line inserted above.
     clear(cx);
     reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse(&format!("{fm}Ajout.\n\n{body}"))), cx));
     cx.run_until_parked();
@@ -3736,8 +3736,8 @@ fn c103_relayout_never_shows_the_top(cx: &mut TestAppContext) {
     cx.executor().advance_clock(super::ZOOM_SETTLE);
     cx.run_until_parked();
     never_top(cx, "zoom");
-    // Fenêtre bien plus étroite : la colonne rétrécit, les paragraphes
-    // s'allongent, la hauteur totale estimée aussi.
+    // A much narrower window: the column shrinks, the paragraphs
+    // grow longer, the estimated total height too.
     let max = |cx: &mut VisualTestContext| f32::from(reader.read_with(cx, |r, _| r.scroll.max_offset().height));
     let wide = max(cx);
     clear(cx);
@@ -3745,7 +3745,7 @@ fn c103_relayout_never_shows_the_top(cx: &mut TestAppContext) {
     cx.run_until_parked();
     never_top(cx, "largeur");
     assert!(max(cx) > wide * 1.3, "table non ré-estimée pour la largeur : {wide} → {}", max(cx));
-    // Front matter caché : la hauteur totale perd la sienne.
+    // Front matter hidden: the total height loses its own.
     let shown = max(cx);
     clear(cx);
     cx.simulate_keystrokes("ctrl-m");
@@ -3753,8 +3753,8 @@ fn c103_relayout_never_shows_the_top(cx: &mut TestAppContext) {
     assert!(max(cx) < shown - 30., "front matter caché toujours compté : {shown} → {}", max(cx));
 }
 
-// C104 — un glisser qui finit sur une image en haut d'une page défilée
-// s'arrête à la feuille qui la précède, pas au début du document.
+// C104 — a drag that ends on an image at the top of a scrolled page
+// stops at the leaf before it, not at the start of the document.
 #[gpui::test]
 fn c104_drag_onto_a_picture_at_the_top_stops_before_it(cx: &mut TestAppContext) {
     let filler = "Un paragraphe de texte.\n\n".repeat(80);
@@ -3763,7 +3763,7 @@ fn c104_drag_onto_a_picture_at_the_top_stops_before_it(cx: &mut TestAppContext) 
     let below =
         reader.read_with(cx, |r, _| (0..r.doc.leaves.len()).find(|&l| r.doc.text(l).content == "Dessous.").unwrap());
     let image = reader.read_with(cx, |r, _| r.leaf_block[below] - 1);
-    // L'image en haut de la vue.
+    // The image at the top of the view.
     reader.update(cx, |r, cx| r.go_to(below, cx));
     cx.run_until_parked();
     reader.update(cx, |r, cx| {
@@ -3785,8 +3785,8 @@ fn c104_drag_onto_a_picture_at_the_top_stops_before_it(cx: &mut TestAppContext) 
     );
 }
 
-// C105 — le cumul de la table vaut la somme directe, et le bloc d'une
-// position est celui du parcours bloc à bloc, blocs vides sautés.
+// C105 — the table's running sum equals the direct sum, and the block of a
+// position is the one from the block-by-block walk, empty blocks skipped.
 #[test]
 fn c105_cumulative_table_matches_direct_sums() {
     let heights = vec![10., 0., 25., 5., 0., 40., 0.];
@@ -3798,7 +3798,7 @@ fn c105_cumulative_table_matches_direct_sums() {
         assert_eq!(page.before(ix), direct, "haut du bloc {ix}");
     }
     for y in [0., 5., 9.9, 10., 12., 35., 39.9, 40., 79.9, 80., 200.] {
-        // Le parcours d'avant : on retire les blocs entiers que `y` dépasse.
+        // The former walk: we remove the whole blocks that `y` goes past.
         let (mut rest, mut ix) = (y, 0);
         while ix < heights.len() && rest >= heights[ix] {
             rest -= heights[ix];
@@ -3811,8 +3811,8 @@ fn c105_cumulative_table_matches_direct_sums() {
     }
 }
 
-// Un autre document prend la fenêtre : sa table et sa liste
-// sont les siennes, sa fin s'affiche.
+// Another document takes the window: its table and its list
+// are its own, its end is displayed.
 #[gpui::test]
 fn c100_other_document_gets_its_own_table(cx: &mut TestAppContext) {
     let dir = scratch("autre-table");
@@ -3831,7 +3831,7 @@ fn c100_other_document_gets_its_own_table(cx: &mut TestAppContext) {
     assert!(last, "la fin du nouveau document ne s'affiche pas");
 }
 
-// Un front matter caché ne laisse pas de blanc en tête.
+// A hidden front matter leaves no blank space at the top.
 #[gpui::test]
 fn c80_hidden_front_matter_leaves_no_gap(cx: &mut TestAppContext) {
     let top = |cx: &mut TestAppContext, md: &str, hide: bool| {
@@ -3847,13 +3847,13 @@ fn c80_hidden_front_matter_leaves_no_gap(cx: &mut TestAppContext) {
     assert!((hidden - plain).abs() <= px(1.), "front matter caché : titre à {hidden:?}, {plain:?} sans");
 }
 
-// C106 — un saut vers une feuille jamais dessinée la montre à sa place dès
-// la première image peinte, même mal estimée dans son bloc et au-dessus.
+// C106 — a jump to a never-drawn leaf shows it in its place from
+// the first painted frame, even when badly estimated in its block and above.
 #[gpui::test]
 fn c106_jump_lands_in_its_first_frame(cx: &mut TestAppContext) {
     let filler = "Un paragraphe de texte.\n\n".repeat(150);
-    // Juste au-dessus, des images absentes (estimées 240 px, une ligne) ;
-    // la cible au fond d'un long paragraphe.
+    // Just above, missing images (estimated at 240 px, one line);
+    // the target deep in a long paragraph.
     let long = format!("{}licorne.", "mot ".repeat(3000));
     let images = "![absente](absente.png)\n\n".repeat(4);
     let md = format!("{filler}{images}{long}\n\n## But\n\n{filler}{images}Une gazelle.\n\n{filler}");
@@ -3868,7 +3868,7 @@ fn c106_jump_lands_in_its_first_frame(cx: &mut TestAppContext) {
         let moved = trace.windows(2).any(|w| (w[0].unwrap() - w[1].unwrap()).abs() > 0.5);
         assert!(!moved, "{what} : la vue a bougé après la première image ({trace:?})");
     };
-    // Une occurrence, au tiers de la vue.
+    // A match, at a third of the view.
     reader.update(cx, |r, cx| {
         r.jump_trace.clear();
         r.aim(leaf, Some(start), 1. / 3.);
@@ -3881,8 +3881,8 @@ fn c106_jump_lands_in_its_first_frame(cx: &mut TestAppContext) {
         (l.position_for_index(start).unwrap().y, r.scroll.bounds())
     });
     assert!((y - view.top() - view.size.height / 3.).abs() <= px(1.), "occurrence à {:?}", y - view.top());
-    // Une occurrence en tête d'un court paragraphe, sous des images
-    // surestimées : l'ancrage doit la laisser sous sa place.
+    // A match at the head of a short paragraph, below overestimated
+    // images: the anchoring must leave it below its place.
     cx.simulate_keystrokes("home");
     cx.run_until_parked();
     let short = reader
@@ -3894,7 +3894,7 @@ fn c106_jump_lands_in_its_first_frame(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     first_frame(cx, "occurrence sous des images");
-    // Un titre, en haut de la vue, depuis le début du document.
+    // A heading, at the top of the view, from the start of the document.
     cx.simulate_keystrokes("home");
     cx.run_until_parked();
     let heading = reader.read_with(cx, |r, _| r.doc.toc().into_iter().find(|e| e.anchor == "but").unwrap().leaf);
@@ -3907,8 +3907,8 @@ fn c106_jump_lands_in_its_first_frame(cx: &mut TestAppContext) {
     assert!(heading_offset(&reader, cx, "but").abs() <= px(1.), "titre à {:?}", heading_offset(&reader, cx, "but"));
 }
 
-// C107 — Maj+→, Maj+← font défiler le tableau large sous le pointeur, sinon
-// le premier en vue, d'un tiers de sa largeur, bornés ; hors de la vue, rien.
+// C107 — Shift+→, Shift+← scroll the wide table under the pointer, otherwise
+// the first in view, by a third of its width, clamped; out of view, nothing.
 #[gpui::test]
 fn c107_shift_arrows_scroll_a_wide_table(cx: &mut TestAppContext) {
     let long = |i: usize| format!("`{}{i}`", "Identifiant".repeat(6));
@@ -3927,22 +3927,22 @@ fn c107_shift_arrows_scroll_a_wide_table(cx: &mut TestAppContext) {
     let (step, max) = (f32::from(tables[1].bounds().size.width) / 3., f32::from(tables[1].max_offset().width));
     assert!(max > step, "témoin : le tableau dépasse de plus d'un pas ({max} pour {step})");
     let page = reader.read_with(cx, |r, _| r.scroll.offset().y);
-    // Le pointeur sur le second : lui seul bouge, d'un tiers.
+    // The pointer on the second: only it moves, by a third.
     cx.simulate_mouse_move(tables[1].bounds().center(), None, Modifiers::none());
     cx.simulate_keystrokes("shift-right");
     assert!((x(1) - step).abs() <= 0.5 && x(0) == 0., "sous le pointeur : {} et {}, attendu {step}", x(0), x(1));
     assert_eq!(reader.read_with(cx, |r, _| r.scroll.offset().y), page, "la page a bougé");
-    // Borné aux bouts.
+    // Clamped at the ends.
     cx.simulate_keystrokes("shift-right shift-right shift-right shift-right shift-right shift-right");
     assert!((x(1) - max).abs() <= 0.5, "au bout : {}, attendu {max}", x(1));
     cx.simulate_keystrokes("shift-left shift-left shift-left shift-left shift-left shift-left shift-left");
     assert_eq!(x(1), 0., "au début");
-    // Le pointeur sur du texte : le premier tableau en vue.
+    // The pointer on text: the first table in view.
     let text = reader.read_with(cx, |r, _| r.layouts.iter().flatten().last().unwrap().bounds().center());
     cx.simulate_mouse_move(text, None, Modifiers::none());
     cx.simulate_keystrokes("shift-right");
     assert!((x(0) - step).abs() <= 0.5 && x(1) == 0., "premier en vue : {} et {}", x(0), x(1));
-    // Le premier sorti par le haut : le second devient le premier en vue.
+    // The first gone out the top: the second becomes the first in view.
     let below = reader.read_with(cx, |r, _| f32::from(tables[0].bounds().bottom() - r.scroll.bounds().top()) + 40.);
     reader.update(cx, |r, cx| {
         r.scroll_to(below);
@@ -3955,9 +3955,9 @@ fn c107_shift_arrows_scroll_a_wide_table(cx: &mut TestAppContext) {
     assert!((x(0) - step).abs() <= 0.5 && (x(1) - step).abs() <= 0.5, "hors de la vue : {} et {}", x(0), x(1));
 }
 
-// C108 — sans fichier, l'accueil et son logo ; Ctrl+O demande un fichier ;
-// le choix s'ouvre comme un dépôt, l'annulation ne change rien, une erreur
-// se dit.
+// C108 — without a file, the welcome screen and its logo; Ctrl+O asks for a file;
+// the choice opens like a drop, cancelling changes nothing, an error
+// is reported.
 #[gpui::test]
 fn c108_welcome_and_open_file(cx: &mut TestAppContext) {
     let dir = scratch("accueil");
@@ -3978,24 +3978,24 @@ fn c108_welcome_and_open_file(cx: &mut TestAppContext) {
         reader.update_in(cx, |r, window, cx| r.chosen(a, window, cx));
         cx.run_until_parked();
     };
-    // Annulé : rien ne change, rien ne se dit.
+    // Cancelled: nothing changes, nothing is reported.
     answer(cx, Ok(None));
     assert_eq!(state(cx), (true, 0), "annulation");
-    // Le sélecteur en erreur : l'accueil reste, l'erreur se dit.
+    // The picker failing: the welcome screen stays, the error is reported.
     answer(cx, Err("portail absent".into()));
     assert_eq!(state(cx), (true, 1), "erreur du sélecteur");
-    // Un fichier qui n'est pas du Markdown : refusé, et dit.
+    // A file that is not Markdown: refused, and reported.
     answer(cx, Ok(Some(vec![dir.join("notes.txt")])));
     assert_eq!(state(cx), (true, 2), "fichier refusé");
-    // Un Markdown : il remplace l'accueil, sans retour vers lui.
+    // A Markdown file: it replaces the welcome screen, with no way back to it.
     answer(cx, Ok(Some(vec![dir.join("choisi.md")])));
     assert!(!reader.read_with(cx, |r, _| r.welcome), "accueil resté");
     assert_eq!(first_leaf(&reader, cx), "Choisi");
     assert!(reader.read_with(cx, |r, _| r.back.is_empty()), "l'accueil est dans l'historique");
 }
 
-// C109 — un message s'affiche en bandeau, 4 s après le dernier ; un
-// nouveau le remplace et relance le délai.
+// C109 — a message is shown in a banner, 4 s after the last one; a
+// new one replaces it and restarts the delay.
 #[gpui::test]
 fn c109_messages_show_in_a_banner(cx: &mut TestAppContext) {
     let dir = scratch("bandeau");
@@ -4011,8 +4011,8 @@ fn c109_messages_show_in_a_banner(cx: &mut TestAppContext) {
     drop(cx, dir.join("notes.txt"));
     assert!(notice(cx).is_some_and(|m| m.contains("aucun fichier Markdown")), "refus non affiché : {:?}", notice(cx));
     assert!(cx.debug_bounds("notice").is_some(), "bandeau non dessiné");
-    // 3 s plus tard, un autre message : il remplace le premier et relance
-    // le délai.
+    // 3 s later, another message: it replaces the first one and restarts
+    // the delay.
     cx.executor().advance_clock(std::time::Duration::from_secs(3));
     drop(cx, dir.join("absent.md"));
     assert!(notice(cx).is_some_and(|m| m.contains("absent.md")), "second message : {:?}", notice(cx));
@@ -4024,9 +4024,9 @@ fn c109_messages_show_in_a_banner(cx: &mut TestAppContext) {
     assert_eq!(notice(cx), None, "bandeau resté après 4 s");
 }
 
-// C110 — au rechargement, la vue va à la modification hors de vue, au
-// tiers, d'un saut ; elle reste pour une modification en vue, dispersée,
-// dans un front matter caché, ou suivi coupé.
+// C110 — on reload, the view goes to the change out of view, at
+// a third, in one jump; it stays for a change in view, scattered,
+// in a hidden front matter, or with tracking off.
 #[gpui::test]
 fn c110_reload_follows_the_edit(cx: &mut TestAppContext) {
     let fm = "---\ntitre: x\n---\n\n";
@@ -4056,7 +4056,7 @@ fn c110_reload_follows_the_edit(cx: &mut TestAppContext) {
     };
     let offset = |cx: &mut VisualTestContext| f32::from(reader.read_with(cx, |r, _| r.scroll.offset().y));
     let view = reader.read_with(cx, |r, _| f32::from(r.scroll.bounds().size.height));
-    // Hors de vue : la vue y va, au tiers, dès la première image.
+    // Out of view: the view goes there, at a third, from the first frame.
     reload(cx, format!("{fm}{}", body(&[60], "modifié")));
     let edited = leaf_of(cx, "Paragraphe 60 modifié");
     assert!(reader.read_with(cx, |r, _| r.layouts[edited].is_some()), "modification hors de la vue");
@@ -4069,17 +4069,17 @@ fn c110_reload_follows_the_edit(cx: &mut TestAppContext) {
         matches!(reader.read_with(cx, |r, _| r.jump_trace.first().copied()), Some(Some(_))),
         "première image sans la modification"
     );
-    // En vue : rien ne bouge.
+    // In view: nothing moves.
     let here = offset(cx);
     reload(cx, format!("{fm}{}", body(&[60, 61], "modifié")));
     assert!((offset(cx) - here).abs() <= 1., "modification en vue : la vue a bougé");
-    // Dispersées : rien ne bouge.
+    // Scattered: nothing moves.
     reload(cx, format!("{fm}{}", body(&[5, 20], "loin")));
     assert!((offset(cx) - here).abs() <= 1., "modifications dispersées : la vue a bougé");
-    // Front matter caché modifié : rien ne bouge.
+    // Hidden front matter modified: nothing moves.
     reload(cx, format!("---\ntitre: y\n---\n\n{}", body(&[5, 20], "loin")));
     assert!((offset(cx) - here).abs() <= 1., "front matter caché : la vue a bougé");
-    // Suivi coupé : rien ne bouge.
+    // Tracking off: nothing moves.
     reader.update(cx, |r, _| r.config.layout.follow_edits = false);
     reload(
         cx,
@@ -4088,8 +4088,8 @@ fn c110_reload_follows_the_edit(cx: &mut TestAppContext) {
     assert!((offset(cx) - here).abs() <= 1., "suivi coupé : la vue a bougé");
 }
 
-// C111 — joué, un scénario passe par les raccourcis du clavier, et
-// `remplace` écrit le fichier ouvert, qui se recharge.
+// C111 — when played, a scenario goes through the keyboard shortcuts, and
+// `remplace` writes the open file, which reloads.
 #[gpui::test]
 fn c111_demo_plays_keys_and_edits(cx: &mut TestAppContext) {
     let dir = scratch("demo");
@@ -4113,9 +4113,9 @@ fn c111_demo_plays_keys_and_edits(cx: &mut TestAppContext) {
     );
 }
 
-// C112 — un document installé remplace d'un coup l'état qui dépend de lui :
-// juste après un rechargement plus long, avant toute image, Entrée dans la
-// recherche va à l'occurrence ; « Copié » tombe.
+// C112 — an installed document replaces in one go the state that depends on it:
+// right after a longer reload, before any frame, Enter in the
+// search goes to the match; "Copié" is dropped.
 #[gpui::test]
 fn c112_install_replaces_everything_at_once(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Un mot.\n\n```\ncode\n```");
@@ -4124,7 +4124,7 @@ fn c112_install_replaces_everything_at_once(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-f");
     cx.simulate_input("mot");
     let longer: String = (0..200).map(|i| format!("Paragraphe {i}.\n\n")).collect::<String>() + "Le dernier mot.";
-    // Rechargement et saut dans le même tour, sans image entre les deux.
+    // Reload and jump in the same turn, with no frame in between.
     reader.update(cx, |r, cx| {
         r.reload_doc(Ok(maud_doc::parse(&longer)), cx);
         assert!(r.copied.is_none(), "« Copié » gardé au rechargement");
@@ -4141,10 +4141,10 @@ fn c112_install_replaces_everything_at_once(cx: &mut TestAppContext) {
     );
 }
 
-// C113 — la vue se tient par le bloc en haut d'elle : le titre qui le
-// précède est loin au-dessus, les blocs entre eux sont mesurés (lignes
-// forcées, que l'estimation sous-compte) ; une sauvegarde ailleurs le garde
-// en haut au pixel près, un pas de zoom à la même part de sa hauteur.
+// C113 — the view holds by the block at its top: the heading that
+// precedes it is far above, the blocks between them are measured (forced
+// line breaks, which the estimate undercounts); a save elsewhere keeps it
+// at the top to the pixel, a zoom step at the same fraction of its height.
 #[gpui::test]
 fn c113_view_holds_by_its_top_block(cx: &mut TestAppContext) {
     let para: String = (0..8).map(|i| format!("ligne {i}\\\n")).collect::<String>() + "fin.";
@@ -4156,7 +4156,7 @@ fn c113_view_holds_by_its_top_block(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("pagedown");
         cx.run_until_parked();
     }
-    // À mi-bloc, pas à un bord : le décalage dans le bloc compte.
+    // Mid-block, not at an edge: the offset within the block counts.
     reader.update(cx, |r, cx| r.scroll_by(37., cx));
     cx.run_until_parked();
     let top = |cx: &mut VisualTestContext| {
@@ -4167,12 +4167,12 @@ fn c113_view_holds_by_its_top_block(cx: &mut TestAppContext) {
     };
     let (ix, off) = top(cx);
     assert!(ix > 20 && off > 1., "témoin : vue loin dans le document, à mi-bloc ({ix}, {off})");
-    // Sauvegarde : un mot changé à la fin.
+    // Save: one word changed at the end.
     reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse(&md.replace("Dernier.", "Dernier mot."))), cx));
     cx.run_until_parked();
     let (ix2, off2) = top(cx);
     assert!(ix2 == ix && (off2 - off).abs() <= 1., "rechargement : ({ix}, {off}) devenu ({ix2}, {off2})");
-    // Zoom : même bloc, même part de sa hauteur.
+    // Zoom: same block, same fraction of its height.
     let part = reader.read_with(cx, |r, _| off / r.scroll.block_height(ix));
     cx.simulate_keystrokes("ctrl-=");
     cx.executor().advance_clock(super::ZOOM_SETTLE);
@@ -4182,9 +4182,9 @@ fn c113_view_holds_by_its_top_block(cx: &mut TestAppContext) {
     assert!(ix3 == ix && (off3 - want).abs() <= 1., "zoom : ({ix}, part {part}) devenu ({ix3}, {off3}), voulu {want}");
 }
 
-// C114 — seul le dernier chargement demandé s'applique : deux Alt+← avant
-// tout retour reculent d'un document, et le précédent reste derrière. Une
-// relecture d'un fichier quitté ne change rien.
+// C114 — only the last requested load applies: two Alt+← before
+// any return go back one document, and the previous one stays behind. A
+// reread of a file that was left changes nothing.
 #[gpui::test]
 fn c114_loads_apply_only_to_their_request(cx: &mut TestAppContext) {
     let dir = scratch("c114");
@@ -4209,16 +4209,16 @@ fn c114_loads_apply_only_to_their_request(cx: &mut TestAppContext) {
     let (shown, back, forward) = reader.read_with(cx, |r, _| (r.path.clone(), paths(&r.back), paths(&r.forward)));
     assert_eq!(shown, Some(b.clone()), "témoin : b.md affiché");
     assert_eq!((back, forward), (vec![a.clone()], vec![c.clone()]), "historique corrompu par deux pas en vol");
-    // Une relecture de c.md, quitté, arrive en retard.
+    // A reread of c.md, already left, arrives late.
     reader.update(cx, |r, cx| r.reload_at((c.clone(), Ok(maud_doc::parse("Ancien contenu."))), cx));
     assert!(first_leaf(&reader, cx).starts_with("b.md"), "la relecture d'un fichier quitté a remplacé l'affiché");
-    // Témoin : celle de b.md s'applique.
+    // Control: the one for b.md applies.
     reader.update(cx, |r, cx| r.reload_at((b.clone(), Ok(maud_doc::parse("Nouveau b."))), cx));
     cx.run_until_parked();
     assert!(first_leaf(&reader, cx).starts_with("Nouveau b"), "témoin : la relecture du fichier affiché s'applique");
 }
 
-// C12 — une configuration relue à chaud dit ses clés inconnues.
+// C12 — a configuration reread live reports its unknown keys.
 #[gpui::test]
 fn c12_hot_reload_says_unknown_keys(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Texte.");
@@ -4227,8 +4227,8 @@ fn c12_hot_reload_says_unknown_keys(cx: &mut TestAppContext) {
     assert!(said.iter().any(|m| m.contains("code.line_numbrs")), "clé inconnue tue : {said:?}");
 }
 
-// C47 — sans dossier de configuration, rien à suivre et rien à dire ;
-// témoin : un échec dans un dossier qui existe se dit.
+// C47 — without a configuration directory, nothing to watch and nothing to report;
+// control: a failure in a directory that exists is reported.
 #[gpui::test]
 fn c47_absent_config_dir_is_silent(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "Texte.");
@@ -4245,7 +4245,7 @@ fn c47_absent_config_dir_is_silent(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// C83 — un document qui tient dans la fenêtre est lu en entier : 100 %.
+// C83 — a document that fits in the window is read in full: 100 %.
 #[gpui::test]
 fn c83_short_document_reads_100(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "# Court\n\nUne ligne.");
@@ -4255,9 +4255,9 @@ fn c83_short_document_reads_100(cx: &mut TestAppContext) {
     assert!(left.ends_with("100 %"), "document court : {left}");
 }
 
-// C116, C117 — une configuration relue qui demande l'anglais : la barre de
-// statut et les messages parlent anglais, sans redémarrer ; revenue au
-// français, tout revient.
+// C116, C117 — a reread configuration that asks for English: the status
+// bar and the messages speak English, without restarting; switched back to
+// French, everything comes back.
 #[gpui::test]
 fn c116_c117_english_on_reload(cx: &mut TestAppContext) {
     let (reader, cx) = open_doc(cx, "# Titre\n\nTrois mots ici.");

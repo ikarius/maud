@@ -1,12 +1,12 @@
-//! Coloration du code par grammaire tree-sitter (C8, C9).
+//! Code highlighting by tree-sitter grammar (C8, C9).
 //!
-//! Une langue reconnue rend des plages typées par [`Token`] qui couvrent toute
-//! la source ; une langue inconnue, ou une analyse qui échoue, rend la source
-//! en une plage neutre. Le texte n'est jamais modifié : seules les plages
-//! changent.
+//! A recognized language yields ranges typed by [`Token`] that cover the whole
+//! source; an unknown language, or a failing parse, yields the source
+//! as one neutral range. The text is never modified: only the ranges
+//! change.
 //!
-//! Le document est une entrée non fiable : la coloration a un budget de temps
-//! et un plafond de taille, au-delà desquels le code reste neutre (C44).
+//! The document is untrusted input: highlighting has a time budget
+//! and a size cap, beyond which the code stays neutral (C44).
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -17,7 +17,7 @@ use tree_sitter_highlight::{HighlightConfiguration, HighlightEvent, Highlighter}
 
 use crate::{Style, Text, literal};
 
-/// La catégorie d'un jeton coloré ; la vue lui donne sa couleur.
+/// The category of a highlighted token; the view gives it its color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Token {
     Keyword,
@@ -34,9 +34,9 @@ pub enum Token {
     Removed,
 }
 
-/// Les noms de captures reconnus, et leur catégorie. tree-sitter-highlight
-/// rattache chaque capture au plus long préfixe présent ici (`function.method`
-/// → `function`) ; une capture absente reste neutre.
+/// The recognized capture names, and their category. tree-sitter-highlight
+/// maps each capture to the longest prefix present here (`function.method`
+/// → `function`); a missing capture stays neutral.
 const CAPTURES: &[(&str, Token)] = &[
     ("keyword", Token::Keyword),
     ("conditional", Token::Keyword),
@@ -74,8 +74,8 @@ const CAPTURES: &[(&str, Token)] = &[
     ("diff.meta", Token::Property),
 ];
 
-/// tree-sitter-diff marque les ajouts `@string` et les retraits `@keyword` :
-/// ses propres catégories, pour qu'un ajout soit vert et un retrait rouge.
+/// tree-sitter-diff marks additions `@string` and removals `@keyword`:
+/// its own categories, so that an addition is green and a removal red.
 const DIFF_HIGHLIGHTS: &str = "
 [(addition) (new_file)] @diff.plus
 [(deletion) (old_file)] @diff.minus
@@ -105,32 +105,32 @@ enum Grammar {
     Diff,
 }
 
-/// `Diff` est la dernière variante.
+/// `Diff` is the last variant.
 const GRAMMARS: usize = Grammar::Diff as usize + 1;
 
-/// Le temps d'analyse que la coloration d'un document peut prendre en tout,
-/// compilation des requêtes non comprise (C44).
+/// The parsing time a document's highlighting may take in total,
+/// query compilation not included (C44).
 pub const BUDGET: Duration = Duration::from_millis(250);
 
-/// Au-delà, un bloc n'est pas coloré : son analyse et ses plages coûteraient
-/// à chaque image (C44).
+/// Beyond this, a block is not highlighted: its parsing and its ranges would cost
+/// on every frame (C44).
 pub const MAX_BYTES: usize = 128 * 1024;
 
-/// Les motifs génériques de Go et de JSON, à placer en tête : leurs requêtes
-/// les écrivent après les motifs précis, pour un moteur où le premier motif
-/// l'emportait.
+/// The generic patterns of Go and JSON, to be placed first: their queries
+/// write them after the specific patterns, for an engine where the first pattern
+/// won.
 const GO_GENERIC: &str = "(type_identifier) @type\n(field_identifier) @property\n(identifier) @variable\n";
 const JSON_GENERIC: &str = "(string) @string\n";
 
-/// `query` avec `generic` déplacé en tête. Si la requête change d'écriture,
-/// elle reste telle quelle : C8 le verra.
+/// `query` with `generic` moved to the front. If the query's wording changes,
+/// it stays as is: C8 will catch it.
 fn generic_first(query: &str, generic: &str) -> String {
     if query.contains(generic) { format!("{generic}{}", query.replacen(generic, "", 1)) } else { query.into() }
 }
 
-/// L'injection de tree-sitter-md, avec `include-children` : sans lui, les
-/// ponctuations enfants du nœud `inline` ou du contenu d'un bloc sont retirées
-/// des plages injectées, et rien ne s'y colore.
+/// The tree-sitter-md injection, with `include-children`: without it, the
+/// punctuation children of the `inline` node or of a block's content are removed
+/// from the injected ranges, and nothing in them gets highlighted.
 const MD_INJECTIONS: &str = r#"
 (fenced_code_block
   (info_string (language) @injection.language)
@@ -148,9 +148,9 @@ const MD_INJECTIONS: &str = r#"
   (#set! injection.include-children))
 "#;
 
-/// Le nom d'un bloc (premier mot après ```), alias compris, sans casse. Les
-/// noms sont aussi ceux qu'emploient les requêtes d'injection (`javascript`
-/// dans une balise `<script>`, `markdown_inline` dans le Markdown).
+/// The name of a block (first word after ```), aliases included, case-insensitive. The
+/// names are also those used by injection queries (`javascript`
+/// in a `<script>` tag, `markdown_inline` in Markdown).
 fn grammar(name: &str) -> Option<Grammar> {
     use Grammar::*;
     Some(match name.to_ascii_lowercase().as_str() {
@@ -177,8 +177,8 @@ fn grammar(name: &str) -> Option<Grammar> {
     })
 }
 
-/// La configuration d'une grammaire, construite à la première demande puis
-/// gardée : compiler une requête coûte, la réutiliser non.
+/// The configuration of a grammar, built on first request then
+/// kept: compiling a query is costly, reusing it is not.
 fn config(g: Grammar) -> Option<&'static HighlightConfiguration> {
     static SLOTS: [OnceLock<Option<HighlightConfiguration>>; GRAMMARS] = [const { OnceLock::new() }; GRAMMARS];
     SLOTS[g as usize].get_or_init(|| build(g)).as_ref()
@@ -188,9 +188,9 @@ fn build(g: Grammar) -> Option<HighlightConfiguration> {
     use Grammar::*;
     let lang = |f: tree_sitter_language::LanguageFn| Language::new(f);
     let js = || format!("{}\n{}", tree_sitter_javascript::HIGHLIGHT_QUERY, tree_sitter_javascript::JSX_HIGHLIGHT_QUERY);
-    // Une requête dérivée vient après sa base : quand deux motifs capturent le
-    // même nœud, le dernier l'emporte (vérifié sur 0.27.2 : JSX placé avant
-    // JavaScript perd ses balises au profit de `(identifier) @variable`).
+    // A derived query comes after its base: when two patterns capture the
+    // same node, the last one wins (checked on 0.27.2: JSX placed before
+    // JavaScript loses its tags to `(identifier) @variable`).
     let (language, highlights, injections): (Language, String, &str) = match g {
         Rust => (
             lang(tree_sitter_rust::LANGUAGE),
@@ -242,15 +242,15 @@ fn build(g: Grammar) -> Option<HighlightConfiguration> {
     Some(c)
 }
 
-/// La source d'un bloc de code, colorée si la langue est connue (C8) ; sinon,
-/// ou si l'analyse échoue, une seule plage neutre (C9). Toujours en style code.
+/// The source of a code block, highlighted if the language is known (C8); otherwise,
+/// or if parsing fails, a single neutral range (C9). Always in code style.
 pub fn highlight(lang: &str, source: &str) -> Text {
     highlight_within(lang, source, &mut BUDGET.clone())
 }
 
-/// [`highlight`], dans le temps d'analyse qui reste au document, dont le temps
-/// passé est retranché. Budget épuisé, analyse interrompue ou bloc trop gros :
-/// une plage neutre (C44).
+/// [`highlight`], within the parsing time left to the document, from which the time
+/// spent is deducted. Budget exhausted, parse interrupted or block too large:
+/// one neutral range (C44).
 pub(crate) fn highlight_within(lang: &str, source: &str, budget: &mut Duration) -> Text {
     let cfg = (source.len() <= MAX_BYTES && !budget.is_zero()).then(|| grammar(lang).and_then(config)).flatten();
     let colored = cfg.and_then(|cfg| {
@@ -262,8 +262,8 @@ pub(crate) fn highlight_within(lang: &str, source: &str, budget: &mut Duration) 
     colored.unwrap_or_else(|| literal(source))
 }
 
-/// Lance `work` avec un drapeau d'annulation qu'un veilleur lève une fois
-/// `budget` écoulé ; tree-sitter le consulte pendant l'analyse et le parcours.
+/// Runs `work` with a cancellation flag that a watchdog raises once
+/// `budget` has elapsed; tree-sitter checks it during parsing and traversal.
 fn within<T>(budget: Duration, work: impl FnOnce(&AtomicUsize) -> T) -> T {
     let cancel = AtomicUsize::new(0);
     let done = AtomicBool::new(false);
@@ -305,7 +305,7 @@ fn tokens(cfg: &'static HighlightConfiguration, source: &str, cancel: &AtomicUsi
             }
         }
     }
-    // Une analyse qui ne rend pas toute la source ne s'affiche pas.
+    // A parse that does not yield the whole source is not shown.
     (text.content == source).then_some(text)
 }
 
@@ -313,17 +313,17 @@ fn tokens(cfg: &'static HighlightConfiguration, source: &str, cancel: &AtomicUsi
 mod tests {
     use super::*;
 
-    /// Les plages se suivent sans trou ni chevauchement, couvrent la source et
-    /// sont toutes en style code.
+    /// The ranges follow one another with no gap or overlap, cover the source and
+    /// are all in code style.
     fn assert_covers(text: &Text, source: &str) {
         assert_eq!(text.content, source);
         let mut at = 0;
         for s in &text.spans {
-            assert_eq!(s.range.start, at, "trou ou chevauchement à {at}");
-            assert!(s.style.code, "plage hors style code : {:?}", s.range);
+            assert_eq!(s.range.start, at, "gap or overlap at {at}");
+            assert!(s.style.code, "range outside code style: {:?}", s.range);
             at = s.range.end;
         }
-        assert_eq!(at, source.len(), "la source n'est pas couverte jusqu'au bout");
+        assert_eq!(at, source.len(), "the source is not covered to the end");
     }
 
     fn colored(lang: &str, source: &str) -> Vec<(String, Token)> {
@@ -332,7 +332,7 @@ mod tests {
         text.spans.iter().filter_map(|s| s.style.token.map(|t| (text.content[s.range.clone()].to_owned(), t))).collect()
     }
 
-    // C8 — chaque langue de la liste colore un jeton attendu d'un extrait typique.
+    // C8 — each listed language highlights an expected token of a typical snippet.
     #[test]
     fn c8_every_listed_language_colors_a_typical_token() {
         let cases: &[(&str, &str, &str, Token)] = &[
@@ -355,7 +355,7 @@ mod tests {
             ("css", "a { color: red; }", "color", Token::Property),
             ("markdown", "# Titre\n\ntexte", "Titre", Token::Heading),
             ("diff", "-old\n+new\n", "+new", Token::Added),
-            // Fonctions, bases des requêtes composées, catégories distinctes.
+            // Functions, bases of composed queries, distinct categories.
             ("rust", "fn main() { let x = 1; }", "main", Token::Function),
             ("go", "func main() { foo(); fmt.Println(x) }", "foo", Token::Function),
             ("go", "func main() { foo(); fmt.Println(x) }", "Println", Token::Function),
@@ -368,7 +368,7 @@ mod tests {
             ("html", "<p class=\"x\">a</p>", "class", Token::Property),
             ("json", "{\"a\": 1}", "\"a\"", Token::Property),
             ("sql", "SELECT CASE WHEN a THEN 1 END FROM t;", "CASE", Token::Keyword),
-            // Markdown : code inline, lien, bloc imbriqué.
+            // Markdown: inline code, link, nested block.
             ("markdown", "Un `code` et [lien](http://x).", "code", Token::String),
             ("markdown", "Un `code` et [lien](http://x).", "http://x", Token::Link),
             ("markdown", "```rust\n// note\nfn foo() {}\n```", "// note", Token::Comment),
@@ -379,13 +379,13 @@ mod tests {
             .filter_map(|(lang, source, word, token)| {
                 let tokens = colored(lang, source);
                 let ok = tokens.iter().any(|(w, t)| w.contains(word) && t == token);
-                (!ok).then(|| format!("{lang} : « {word} » attendu en {token:?}, obtenu {tokens:?}"))
+                (!ok).then(|| format!("{lang}: \"{word}\" expected as {token:?}, got {tokens:?}"))
             })
             .collect();
         assert!(failed.is_empty(), "{}", failed.join("\n"));
     }
 
-    // C8 — les alias mènent à la même grammaire, sans casse.
+    // C8 — aliases lead to the same grammar, case-insensitive.
     #[test]
     fn c8_aliases_reach_their_grammar() {
         for (alias, canonical) in [
@@ -423,20 +423,20 @@ mod tests {
         }
     }
 
-    // C8 — une langue injectée se colore aussi (script dans du HTML).
+    // C8 — an injected language is highlighted too (script in HTML).
     #[test]
     fn c8_injected_language_is_colored() {
         let tokens = colored("html", "<script>const a = 1;</script>");
         assert!(tokens.iter().any(|(w, t)| w == "const" && *t == Token::Keyword), "{tokens:?}");
     }
 
-    // C8 — plusieurs octets par caractère : bornes justes.
+    // C8 — several bytes per character: correct bounds.
     #[test]
     fn c8_multibyte_source_is_covered() {
         colored("rust", "let é = \"ça\"; // ½ 😀");
     }
 
-    // C9 — langue inconnue : une plage neutre ; bloc vide : aucune plage.
+    // C9 — unknown language: one neutral range; empty block: no range.
     #[test]
     fn c9_unknown_language_is_one_neutral_span() {
         let t = highlight("klingon", "fn x");
@@ -449,38 +449,38 @@ mod tests {
         format!("fn f() {{ {}{} }}", "a!(".repeat(depth), ")".repeat(depth))
     }
 
-    // C44 refus — un bloc pathologique reste neutre et ne bloque pas ;
-    // témoin : le même motif, petit, se colore.
+    // C44 refusal — a pathological block stays neutral and does not hang;
+    // control: the same pattern, small, gets highlighted.
     #[test]
     fn c44_pathological_block_is_cut_short() {
-        assert!(colored("rust", &nested_macros(3)).iter().any(|(_, t)| *t == Token::Keyword), "témoin coloré");
+        assert!(colored("rust", &nested_macros(3)).iter().any(|(_, t)| *t == Token::Keyword), "control highlighted");
         config(Grammar::Rust);
         let source = nested_macros(1000);
         let start = Instant::now();
         let text = highlight("rust", &source);
         let took = start.elapsed();
-        assert!(took < Duration::from_secs(1), "coloration de {} o en {took:?}", source.len());
-        assert_eq!(text.spans.len(), 1, "un bloc interrompu reste neutre");
+        assert!(took < Duration::from_secs(1), "highlighting {} B in {took:?}", source.len());
+        assert_eq!(text.spans.len(), 1, "an interrupted block stays neutral");
         assert_eq!(text.content, source);
     }
 
-    // C44 refus — au-delà du plafond, neutre ; témoin : juste en dessous, coloré.
+    // C44 refusal — beyond the cap, neutral; control: just below, highlighted.
     #[test]
     fn c44_oversized_block_stays_neutral() {
         let line = "let x = 1;\n";
         let under = line.repeat(MAX_BYTES / line.len());
         let over = format!("{under}{line}");
         assert!(under.len() <= MAX_BYTES && over.len() > MAX_BYTES);
-        assert!(highlight("rust", &under).spans.iter().any(|s| s.style.token.is_some()), "témoin coloré");
+        assert!(highlight("rust", &under).spans.iter().any(|s| s.style.token.is_some()), "control highlighted");
         assert_eq!(highlight("rust", &over).spans.len(), 1);
     }
 
-    // C44 — le budget du document se consume ; épuisé, plus rien ne se colore.
+    // C44 — the document's budget is consumed; once exhausted, nothing more is highlighted.
     #[test]
     fn c44_spent_budget_leaves_code_neutral() {
         let mut budget = BUDGET;
         assert!(highlight_within("rust", "fn f() {}", &mut budget).spans.len() > 1);
-        assert!(budget < BUDGET, "le temps passé est retranché");
+        assert!(budget < BUDGET, "the time spent is deducted");
         let mut none = Duration::ZERO;
         assert_eq!(highlight_within("rust", "fn f() {}", &mut none).spans.len(), 1);
     }

@@ -1,5 +1,5 @@
-//! L'aspect résolu : la configuration, ses polices vérifiées (C13) et la
-//! palette du thème (C45).
+//! The resolved look: the configuration, its checked fonts (C13) and the
+//! theme palette (C45).
 
 use std::collections::{HashMap, HashSet};
 
@@ -9,8 +9,8 @@ use maud_doc::syntax::Token;
 
 use crate::config::{Config, HeadingFont, Mode};
 
-/// Les noms que gpui 0.2.2 ajoute à ses polices connues sans qu'ils soient
-/// installés : sa pile de repli et ses noms virtuels (`text_system.rs`).
+/// The names gpui 0.2.2 adds to its known fonts without them being
+/// installed: its fallback stack and its virtual names (`text_system.rs`).
 const GPUI_PHANTOMS: &[&str] = &[
     ".ZedMono",
     ".ZedSans",
@@ -25,8 +25,8 @@ const GPUI_PHANTOMS: &[&str] = &[
     "Arial",
 ];
 
-/// Les polices vraiment présentes : celles de gpui, moins ses noms fantômes
-/// que fontconfig ne connaît pas (`installed`) ; sans fontconfig, moins tous.
+/// The fonts actually present: those of gpui, minus its phantom names that
+/// fontconfig does not know (`installed`); without fontconfig, minus all of them.
 pub fn real_fonts(gpui: impl IntoIterator<Item = String>, installed: Option<&HashSet<String>>) -> Vec<String> {
     gpui.into_iter()
         .filter(|n| !GPUI_PHANTOMS.contains(&n.as_str()) || installed.is_some_and(|i| i.contains(n)))
@@ -36,7 +36,7 @@ pub fn real_fonts(gpui: impl IntoIterator<Item = String>, installed: Option<&Has
 #[cfg(test)]
 mod tests;
 
-/// Les couleurs d'un thème, en `0xRRGGBB` (palettes de GitHub).
+/// The colours of a theme, as `0xRRGGBB` (GitHub palettes).
 #[derive(Debug, PartialEq)]
 pub struct Palette {
     pub background: u32,
@@ -45,7 +45,7 @@ pub struct Palette {
     pub link: u32,
     pub code_background: u32,
     pub selection: u32,
-    /// Les occurrences d'une recherche, et la courante (C61).
+    /// The matches of a search, and the current one (C61).
     pub found: u32,
     pub current: u32,
     pub rule: u32,
@@ -107,7 +107,7 @@ pub const DARK: Palette = Palette {
 };
 
 impl Palette {
-    /// La couleur d'un jeton de code.
+    /// The colour of a code token.
     pub fn token(&self, token: Token) -> u32 {
         match token {
             Token::Keyword => self.keyword,
@@ -127,7 +127,7 @@ impl Palette {
     }
 }
 
-/// La palette d'un mode : `auto` suit l'apparence du système (C45).
+/// The palette of a mode: `auto` follows the system appearance (C45).
 pub fn palette(mode: Mode, appearance: WindowAppearance) -> &'static Palette {
     match (mode, appearance) {
         (Mode::Light, _) => &LIGHT,
@@ -139,19 +139,19 @@ pub fn palette(mode: Mode, appearance: WindowAppearance) -> &'static Palette {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Category {
-    /// Corps et titres.
+    /// Body and headings.
     Sans,
     /// Code.
     Mono,
 }
 
-/// Le choix des polices : une famille absente retombe sur la police système
-/// de sa catégorie, et ne le dit qu'une fois (C13).
+/// The choice of fonts: a missing family falls back on the system font of
+/// its category, and says so only once (C13).
 pub struct FontPicker {
     available: HashSet<String>,
     system: Box<dyn Fn(Category) -> Option<String>>,
-    /// La réponse du système par catégorie : elle ne change pas d'une
-    /// relecture à l'autre, et `fc-match` coûte des dizaines de ms.
+    /// The system's answer per category: it does not change from one
+    /// reload to the next, and `fc-match` costs tens of ms.
     asked: HashMap<Category, Option<String>>,
     warned: HashSet<String>,
 }
@@ -169,8 +169,8 @@ impl FontPicker {
         }
     }
 
-    /// Les polices que gpui connaît, vérifiées par fontconfig, et fontconfig
-    /// pour la police système.
+    /// The fonts gpui knows, checked by fontconfig, and fontconfig for the
+    /// system font.
     pub fn from_system(gpui: impl IntoIterator<Item = String>) -> Self {
         FontPicker::new(real_fonts(gpui, fc_families().as_ref()), fontconfig)
     }
@@ -187,8 +187,8 @@ impl FontPicker {
         self.asked[&category].clone()
     }
 
-    /// La famille à employer pour `requested`, et l'avertissement à écrire la
-    /// première fois qu'elle manque.
+    /// The family to use for `requested`, and the warning to write the
+    /// first time it is missing.
     pub fn pick(&mut self, requested: &str, category: Category) -> (String, Option<String>) {
         if self.available.contains(requested) {
             return (requested.to_owned(), None);
@@ -219,8 +219,8 @@ impl FontPicker {
     }
 }
 
-/// Le motif fontconfig d'une catégorie : jamais une police proportionnelle
-/// pour le code.
+/// The fontconfig pattern of a category: never a proportional font
+/// for code.
 fn fc_pattern(category: Category) -> &'static str {
     match category {
         Category::Sans => "sans-serif",
@@ -228,14 +228,14 @@ fn fc_pattern(category: Category) -> &'static str {
     }
 }
 
-/// Les familles installées, selon fontconfig (`fc-list`, ~16 ms).
+/// The installed families, according to fontconfig (`fc-list`, ~16 ms).
 fn fc_families() -> Option<HashSet<String>> {
     let out = std::process::Command::new("fc-list").args([":", "family"]).output().ok()?;
     let text = String::from_utf8(out.stdout).ok()?;
     out.status.success().then(|| text.lines().flat_map(|l| l.split(',')).map(|f| f.trim().to_owned()).collect())
 }
 
-/// La police système d'une catégorie, selon fontconfig.
+/// The system font of a category, according to fontconfig.
 fn fontconfig(category: Category) -> Option<String> {
     let out =
         std::process::Command::new("fc-match").args(["-f", "%{family[0]}", fc_pattern(category)]).output().ok()?;
@@ -243,7 +243,7 @@ fn fontconfig(category: Category) -> Option<String> {
     (out.status.success() && !family.is_empty()).then_some(family)
 }
 
-/// L'aspect que la vue applique.
+/// The look the view applies.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Look {
     pub body: SharedString,
@@ -252,11 +252,11 @@ pub struct Look {
     pub heading_weight: f32,
     pub code: SharedString,
     pub code_size: f32,
-    /// La table des matières et la barre de statut, sans zoom (C84).
+    /// The table of contents and the status bar, without zoom (C84).
     pub toc_size: f32,
     pub status_size: f32,
     pub ligatures: bool,
-    /// En caractères de la police du corps.
+    /// In characters of the body font.
     pub max_width: f32,
     pub line_height: f32,
     pub line_numbers: bool,
@@ -264,13 +264,13 @@ pub struct Look {
 }
 
 impl Look {
-    /// L'aspect agrandi de `zoom` : tailles du corps et du code (C71).
+    /// The look enlarged by `zoom`: body and code sizes (C71).
     pub fn zoomed(&self, zoom: f32) -> Look {
         Look { body_size: self.body_size * zoom, code_size: self.code_size * zoom, ..self.clone() }
     }
 
-    /// Résout `config` : polices vérifiées, valeurs non finies ou hors bornes
-    /// ramenées (C12), palette du thème. Rend aussi les avertissements.
+    /// Resolves `config`: checked fonts, non-finite or out-of-bounds values
+    /// brought back (C12), theme palette. Also returns the warnings.
     pub fn new(config: &Config, fonts: &mut FontPicker, appearance: WindowAppearance) -> (Look, Vec<String>) {
         let f = &config.fonts;
         let defaults = Config::default();
@@ -295,8 +295,8 @@ impl Look {
         };
         let body = pick(&f.body.family, Category::Sans);
         let code = pick(&f.code.family, Category::Mono);
-        // Un titre sans sa police prend celle du corps : une variante optique
-        // absente ne doit pas dépareiller les titres du texte (C13).
+        // A heading without its font takes the body one: a missing optical
+        // variant must not make the headings clash with the text (C13).
         let heading = if fonts.has(&f.heading.family) {
             SharedString::from(f.heading.family.clone())
         } else {
@@ -328,8 +328,8 @@ impl Look {
     }
 }
 
-/// `value` si elle est finie et dans `lo..=hi` ; sinon le défaut ou la borne,
-/// avec un avertissement (C12). `nan` passe `f32::clamp` : il faut le filtrer.
+/// `value` if it is finite and within `lo..=hi`; otherwise the default or the
+/// bound, with a warning (C12). `nan` gets through `f32::clamp`: it must be filtered.
 fn bounded(key: &str, value: f32, default: f32, lo: f32, hi: f32) -> (f32, Option<String>) {
     if !value.is_finite() {
         return (

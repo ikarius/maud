@@ -1,16 +1,16 @@
-//! Rattacher un point de la fenêtre au texte le plus proche (C32, C37).
+//! Attaching a point of the window to the nearest text (C32, C37).
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Hit {
-    /// Au-dessus de tout texte : le début du document.
+    /// Above all text: the start of the document.
     Start,
-    /// Sur la bande verticale d'une feuille : à elle de dire quel octet.
+    /// On the vertical band of a leaf: up to it to say which byte.
     Inside(usize),
-    /// Sous une feuille, avant la suivante (ou après la dernière) : sa fin.
+    /// Below a leaf, before the next one (or after the last one): its end.
     EndOf(usize),
 }
 
-/// Le rectangle d'une feuille dans la fenêtre.
+/// The rectangle of a leaf in the window.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rect {
     pub top: f32,
@@ -19,10 +19,10 @@ pub struct Rect {
     pub right: f32,
 }
 
-/// `leaves` : le rectangle de chaque feuille, dans l'ordre de lecture, `None`
-/// pour une feuille non dessinée (ignorée). Parmi les feuilles dont la bande
-/// verticale contient `y`, la plus proche en x. Les cellules d'une même ligne
-/// partagent une bande : celle de la plus haute (C37).
+/// `leaves`: the rectangle of each leaf, in reading order, `None` for a
+/// leaf not drawn (ignored). Among the leaves whose vertical band contains
+/// `y`, the nearest in x. The cells of a same row share a band: that of the
+/// tallest one (C37).
 pub fn locate(leaves: &[Option<Rect>], x: f32, y: f32) -> Hit {
     let bands = row_bands(leaves);
     let drawn = || bands.iter().enumerate().filter_map(|(i, r)| r.map(|r| (i, r)));
@@ -36,8 +36,8 @@ pub fn locate(leaves: &[Option<Rect>], x: f32, y: f32) -> Hit {
     }
 }
 
-/// Des feuilles consécutives au même haut forment une ligne (les cellules d'une
-/// ligne de tableau) : chacune prend le bas de la plus haute.
+/// Consecutive leaves with the same top form a row (the cells of a table
+/// row): each one takes the bottom of the tallest one.
 fn row_bands(leaves: &[Option<Rect>]) -> Vec<Option<Rect>> {
     let mut out = leaves.to_vec();
     let mut start = 0;
@@ -57,7 +57,7 @@ fn row_bands(leaves: &[Option<Rect>]) -> Vec<Option<Rect>> {
     out
 }
 
-/// La distance horizontale de `x` au rectangle, nulle dedans.
+/// The horizontal distance from `x` to the rectangle, zero inside it.
 fn gap(r: &Rect, x: f32) -> f32 {
     (r.left - x).max(x - r.right).max(0.)
 }
@@ -74,7 +74,7 @@ mod tests {
         Some(Rect { top, bottom, left, right })
     }
 
-    // C32 — hors du texte, le texte le plus proche.
+    // C32 — outside the text, the nearest text.
     #[test]
     fn c32_points_outside_text_snap_to_nearest_text() {
         let blocks = [band(10., 30.), band(50., 70.)];
@@ -84,14 +84,14 @@ mod tests {
         assert_eq!(locate(&blocks, 5., 60.), Hit::Inside(1));
         assert_eq!(locate(&blocks, 5., 99.), Hit::EndOf(1));
         assert_eq!(locate(&[], 5., 5.), Hit::Start);
-        // Bords exacts.
+        // Exact edges.
         assert_eq!(locate(&blocks, 5., 9.9), Hit::Start);
         assert_eq!(locate(&blocks, 5., 10.), Hit::Inside(0));
         assert_eq!(locate(&blocks, 5., 30.), Hit::Inside(0));
         assert_eq!(locate(&blocks, 5., 30.1), Hit::EndOf(0));
     }
 
-    // C37 — des cellules sur la même bande : la plus proche en x.
+    // C37 — cells on the same band: the nearest in x.
     #[test]
     fn c37_cells_sharing_a_band_are_chosen_by_x() {
         let row = [cell(0., 20., 0., 100.), cell(0., 20., 100., 200.), cell(30., 50., 0., 100.)];
@@ -99,21 +99,21 @@ mod tests {
         assert_eq!(locate(&row, 50., 10.), Hit::Inside(0));
         assert_eq!(locate(&row, 900., 10.), Hit::Inside(1));
         assert_eq!(locate(&row, -5., 10.), Hit::Inside(0));
-        // Sous la ligne : la fin de sa dernière cellule.
+        // Below the row: the end of its last cell.
         assert_eq!(locate(&row, 150., 25.), Hit::EndOf(1));
     }
 
-    // C37 — sous le texte d'une cellule courte, à côté d'une cellule haute.
+    // C37 — below the text of a short cell, next to a tall cell.
     #[test]
     fn c37_short_cell_owns_its_whole_row_band() {
-        // Des hauts à une fraction de pixel près : la même ligne.
+        // Tops within a fraction of a pixel: the same row.
         let row = [cell(0., 20., 0., 100.), cell(0.3, 60., 100., 200.), cell(70., 90., 0., 100.)];
         assert_eq!(locate(&row, 50., 40.), Hit::Inside(0));
         assert_eq!(locate(&row, 150., 40.), Hit::Inside(1));
         assert_eq!(locate(&row, 50., 65.), Hit::EndOf(1));
     }
 
-    // C41 — une feuille non dessinée est ignorée.
+    // C41 — a leaf not drawn is skipped.
     #[test]
     fn c41_undrawn_leaf_is_skipped() {
         let leaves = [band(10., 30.), None, band(50., 70.)];

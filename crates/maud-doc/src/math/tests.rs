@@ -4,19 +4,19 @@ fn look() -> Look {
     Look { ink: 0x1f2328, size: 16. }
 }
 
-/// La dernière rangée qui porte un pixel dessiné, en pixels logiques.
+/// The last row that holds a drawn pixel, in logical pixels.
 fn ink_bottom(r: &Raster) -> f32 {
     let w = r.width as usize;
     let rows = r.rgba.chunks_exact(4 * w).enumerate().filter(|(_, row)| row.chunks_exact(4).any(|p| p[3] > 64));
     (rows.last().unwrap().0 + 1) as f32 / r.scale
 }
 
-/// Le nombre de pixels dessinés (alpha non nul) : le fond est transparent.
+/// The number of drawn pixels (non-zero alpha): the background is transparent.
 fn drawn(r: &Raster) -> usize {
     r.rgba.chunks_exact(4).filter(|p| p[3] > 0).count()
 }
 
-// C19 — inline et bloc donnent une image dessinée ; l'inline sa ligne de base.
+// C19 — inline and block give a drawn image; inline also gives its baseline.
 #[test]
 fn c19_inline_and_block_are_drawn_with_a_baseline() {
     let x = render("x", false, &look(), 1.).unwrap();
@@ -29,26 +29,26 @@ fn c19_inline_and_block_are_drawn_with_a_baseline() {
             f.baseline
         );
     }
-    // `x` n'a pas de jambage : son encre s'arrête sur la ligne de base.
+    // `x` has no descender: its ink stops on the baseline.
     assert!(
         (ink_bottom(&x.raster) - x.baseline).abs() < 1.5,
         "x : encre jusqu'à {}, base à {}",
         ink_bottom(&x.raster),
         x.baseline
     );
-    // Le dénominateur descend nettement sous la ligne.
+    // The denominator goes well below the line.
     assert!(
         ink_bottom(&frac.raster) - frac.baseline > 4.,
         "fraction : encre jusqu'à {}, base à {}",
         ink_bottom(&frac.raster),
         frac.baseline
     );
-    // Un bloc est en style display : la même fraction, plus haute.
+    // A block is in display style: the same fraction, taller.
     let block = render(r"\frac{a}{b}", true, &look(), 1.).unwrap();
     assert!(block.raster.height > frac.raster.height, "bloc composé comme l'inline");
 }
 
-// C19 — l'encre est celle demandée.
+// C19 — the ink is the requested one.
 #[test]
 fn c19_ink_is_the_reader_ink() {
     let f = render("x", false, &Look { ink: 0xff0000, size: 16. }, 1.).unwrap();
@@ -56,19 +56,19 @@ fn c19_ink_is_the_reader_ink() {
     assert_eq!(&solid[..3], [0xff, 0, 0]);
 }
 
-// C20 — une formule invalide est une erreur, pas une panique ni une image vide.
+// C20 — an invalid formula is an error, neither a panic nor an empty image.
 #[test]
 fn c20_invalid_formula_is_an_error() {
-    // (Un environnement non fermé passe : mitex le referme.)
+    // (An unclosed environment passes: mitex closes it.)
     for bad in [r"\frac{a}", r"\nimporte{x}"] {
         assert!(render(bad, false, &look(), 1.).is_err(), "{bad} accepté");
     }
     assert!(render("", false, &look(), 1.).is_err(), "formule vide acceptée");
-    // Une formule qui ne dessine rien (une espace) n'est pas une image.
+    // A formula that draws nothing (a space) is not an image.
     assert!(render(r"\,", false, &look(), 1.).is_err(), "image vide acceptée");
 }
 
-// C59 — les commandes courantes se composent.
+// C59 — common commands are typeset.
 #[test]
 fn c59_common_latex_compiles() {
     let corpus = [
@@ -92,7 +92,7 @@ fn c59_common_latex_compiles() {
         let f = render(tex, true, &look(), 1.).unwrap_or_else(|e| panic!("{tex} : {e}"));
         assert!(drawn(&f.raster) > 20, "{tex} non dessinée");
     }
-    // Dans `cases`, un cadratin sépare la valeur de sa condition, comme en LaTeX.
+    // In `cases`, an em space separates the value from its condition, as in LaTeX.
     let apart = render(r"\begin{cases} 1 & x \end{cases}", true, &look(), 1.).unwrap();
     let close = render(r"\begin{cases} 1 x \end{cases}", true, &look(), 1.).unwrap();
     assert!(
@@ -101,7 +101,7 @@ fn c59_common_latex_compiles() {
         apart.raster.width,
         close.raster.width
     );
-    // La flèche s'étire sous son étiquette.
+    // The arrow stretches under its label.
     let short = render(r"A \xrightarrow{f} B", true, &look(), 1.).unwrap();
     let long = render(r"A \xrightarrow{une longue étiquette} B", true, &look(), 1.).unwrap();
     assert!(long.raster.width > short.raster.width + 40, "flèche non étirée");

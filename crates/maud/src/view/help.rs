@@ -1,4 +1,4 @@
-//! La fiche des gestes, que montre Ctrl+H (C86).
+//! The sheet of gestures, shown by Ctrl+H (C86).
 
 use gpui::{Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Styled, div, px, rgb};
 
@@ -6,8 +6,8 @@ use maud_doc::lang::tr;
 
 use super::{Reader, TOC_WIDTH, status};
 
-/// Les gestes : les raccourcis clavier qu'ils couvrent (chacun doit y être,
-/// C86), leur nom affiché, ce qu'ils font ; en français puis en anglais.
+/// The gestures: the keyboard shortcuts they cover (each one must be there,
+/// C86), their displayed name, what they do; in French then in English.
 pub(super) const HELP: &[(&[&str], (&str, &str), (&str, &str))] = &[
     (
         &["ctrl-o"],
@@ -87,7 +87,7 @@ pub(super) const HELP: &[(&[&str], (&str, &str), (&str, &str))] = &[
 ];
 
 impl Reader {
-    /// La fiche, au centre de la page ; un clic n'importe où la ferme.
+    /// The sheet, in the centre of the page; a click anywhere closes it.
     pub(super) fn help_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let p = self.base.palette;
         let size = self.base.toc_size;

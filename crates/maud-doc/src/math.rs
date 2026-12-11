@@ -1,10 +1,10 @@
-//! Les formules LaTeX : source → Typst (mitex) → SVG (typst-svg) → image.
+//! LaTeX formulas: source → Typst (mitex) → SVG (typst-svg) → image.
 //!
-//! mitex traduit le LaTeX en code Typst, que ses définitions (le paquet
-//! `@preview/mitex`, copié sous `assets/mitex`) rendent compilable. Typst
-//! compose avec ses polices embarquées (New Computer Modern Math), sans
-//! réseau ni paquet externe. Rien ici ne dépend d'une fenêtre : la vue appelle
-//! [`render`] hors du fil de l'interface et met le résultat en cache.
+//! mitex translates LaTeX into Typst code, which its definitions (the
+//! `@preview/mitex` package, copied under `assets/mitex`) make compilable. Typst
+//! typesets with its embedded fonts (New Computer Modern Math), with no
+//! network or external package. Nothing here depends on a window: the view calls
+//! [`render`] off the interface thread and caches the result.
 
 use std::sync::LazyLock;
 
@@ -20,8 +20,8 @@ use typst_layout::PagedDocument;
 
 use crate::raster::{Raster, guarded, rasterize};
 
-/// L'aspect d'une formule : l'encre du texte (`0xRRGGBB`) et la taille du
-/// corps, en pixels logiques.
+/// The look of a formula: the text ink (`0xRRGGBB`) and the body
+/// size, in logical pixels.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Look {
     pub ink: u32,
@@ -36,15 +36,15 @@ impl std::hash::Hash for Look {
     }
 }
 
-/// Une formule prête : son image, et sa ligne de base en pixels logiques
-/// depuis le haut (C19), pour la poser sur celle du texte.
+/// A ready formula: its image, and its baseline in logical pixels
+/// from the top (C19), to align it on the text's baseline.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Formula {
     pub raster: Raster,
     pub baseline: f32,
 }
 
-/// Les définitions de mitex, par chemin virtuel.
+/// The mitex definitions, by virtual path.
 const MITEX: [(&str, &str); 3] = [
     ("/mitex/specs/mod.typ", include_str!("../assets/mitex/specs/mod.typ")),
     ("/mitex/specs/prelude.typ", include_str!("../assets/mitex/specs/prelude.typ")),
@@ -52,15 +52,15 @@ const MITEX: [(&str, &str); 3] = [
 ];
 
 const MAIN: &str = "/main.typ";
-/// Typst écrit le SVG en points, que resvg lit à 96 ppp : 1 pt = 4/3 px.
+/// Typst writes the SVG in points, which resvg reads at 96 dpi: 1 pt = 4/3 px.
 const PX_PER_PT: f32 = 4. / 3.;
-/// Le marqueur de ligne de base : un caractère transparent, dans une boîte de
-/// largeur nulle, que Typst pose sur la ligne de base comme tout texte (un
-/// caractère sans glyphe ne laisserait rien dans le cadre).
+/// The baseline marker: a transparent character, in a zero-width
+/// box, that Typst sets on the baseline like any text (a
+/// character without a glyph would leave nothing in the frame).
 const MARK: &str = r#"#box(width: 0pt, text(fill: rgb(0, 0, 0, 0), "x"))"#;
 const FORMULA: &str = "/formula.typ";
 
-/// La bibliothèque, les polices : chargées une fois pour toutes les formules.
+/// The library, the fonts: loaded once for all formulas.
 struct Shared {
     library: LazyHash<Library>,
     book: LazyHash<FontBook>,
@@ -73,10 +73,10 @@ static SHARED: LazyLock<Shared> = LazyLock::new(|| {
 });
 
 fn id(path: &str) -> FileId {
-    RootedPath::new(VirtualRoot::Project, VirtualPath::new(path).expect("chemin virtuel")).intern()
+    RootedPath::new(VirtualRoot::Project, VirtualPath::new(path).expect("virtual path")).intern()
 }
 
-/// Un monde Typst d'un seul document : la formule, et les définitions mitex.
+/// A single-document Typst world: the formula, and the mitex definitions.
 struct Single {
     main: Source,
     formula: String,
@@ -123,9 +123,9 @@ impl World for Single {
     }
 }
 
-/// Le document Typst d'une formule déjà traduite : page à sa taille, sans
-/// marge ni fond, bornée aux glyphes. La traduction est lue comme un fichier,
-/// jamais insérée dans le code : rien à échapper.
+/// The Typst document of an already translated formula: page at its size, with no
+/// margin or background, bounded to the glyphs. The translation is read as a file,
+/// never inserted into the code: nothing to escape.
 fn document(display: bool, look: &Look) -> String {
     format!(
         r##"#import "/mitex/specs/mod.typ": mitex-scope
@@ -134,14 +134,14 @@ fn document(display: bool, look: &Look) -> String {
 #math.equation(block: {display}, eval("$" + read("{FORMULA}") + "$", scope: mitex-scope)){mark}
 "##,
         size = look.size / PX_PER_PT,
-        // Après un bloc, il passerait à la ligne : un bloc n'a pas de ligne de base.
+        // After a block, it would wrap to a new line: a block has no baseline.
         mark = if display { "" } else { MARK },
         ink = look.ink,
     )
 }
 
-/// La ligne de base de la formule, depuis le haut de la page : la position du
-/// marqueur posé derrière elle, sur la même ligne.
+/// The formula's baseline, from the top of the page: the position of the
+/// marker placed after it, on the same line.
 fn baseline(frame: &Frame, at: Point) -> Option<Abs> {
     frame.items().find_map(|(pos, item)| match item {
         FrameItem::Text(t) if matches!(&t.fill, Paint::Solid(c) if c.alpha() == Some(0.)) => Some(at.y + pos.y),
@@ -150,8 +150,8 @@ fn baseline(frame: &Frame, at: Point) -> Option<Abs> {
     })
 }
 
-/// Le SVG de la formule LaTeX `tex`, et sa ligne de base ; l'erreur de mitex
-/// ou de Typst sinon (C20).
+/// The SVG of the LaTeX formula `tex`, and its baseline; the mitex
+/// or Typst error otherwise (C20).
 pub fn svg(tex: &str, display: bool, look: &Look) -> Result<(String, f32), String> {
     if tex.trim().is_empty() {
         return Err(crate::lang::tr("formule vide", "empty formula").into());
@@ -160,7 +160,7 @@ pub fn svg(tex: &str, display: bool, look: &Look) -> Result<(String, f32), Strin
         mitex::convert_math(tex, None).map_err(|e| crate::tr!("LaTeX illisible : {e}", "unreadable LaTeX: {e}"))?;
     let world = Single { main: Source::new(id(MAIN), document(display, look)), formula };
     let compiled = typst::compile::<PagedDocument>(&world).output;
-    // Les compilations ne se ressemblent pas : leur mémoire n'a pas à durer.
+    // Compilations do not resemble each other: their memory need not last.
     comemo::evict(10);
     let doc = compiled.map_err(|errors| {
         let messages: Vec<String> = errors.iter().map(|e| e.message.to_string()).collect();
@@ -176,12 +176,12 @@ pub fn svg(tex: &str, display: bool, look: &Look) -> Result<(String, f32), Strin
     Ok((typst_svg::svg(page, &Default::default()), base.to_pt() as f32 * PX_PER_PT))
 }
 
-/// La formule `tex`, prête à afficher à l'échelle `scale` (C19, C20).
+/// The formula `tex`, ready to display at scale `scale` (C19, C20).
 pub fn render(tex: &str, display: bool, look: &Look, scale: f32) -> Result<Formula, String> {
     guarded("Typst", || {
         let (svg, baseline) = svg(tex, display, look)?;
         let raster = rasterize(&svg, scale)?;
-        // Une formule sans un pixel dessiné n'est pas une formule (C20).
+        // A formula without a single drawn pixel is not a formula (C20).
         if raster.rgba.chunks_exact(4).all(|p| p[3] == 0) {
             return Err(crate::lang::tr("formule vide", "empty formula").into());
         }

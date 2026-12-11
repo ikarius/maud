@@ -1,6 +1,6 @@
-//! Le cadre de la fenêtre quand elle dessine ses propres décorations (GNOME) :
-//! une bande invisible en haut pour la déplacer, des bords et des coins pour
-//! la redimensionner (C63) ; sa taille d'ouverture (C64).
+//! The window frame when it draws its own decorations (GNOME): an invisible
+//! strip at the top to move it, edges and corners to resize it (C63); its
+//! opening size (C64).
 
 use gpui::{
     AnyElement, Context, Corners, CursorStyle, Decorations, InteractiveElement, IntoElement, MouseButton,
@@ -9,12 +9,12 @@ use gpui::{
 
 use super::Reader;
 
-/// L'épaisseur des bords à saisir pour redimensionner, et de la bande du haut
-/// qui déplace la fenêtre, quand elle dessine ses propres décorations (C63).
+/// The thickness of the edges to grab for resizing, and of the top strip
+/// that moves the window, when it draws its own decorations (C63).
 pub(super) const EDGE: f32 = 6.;
 pub(super) const STRIP: f32 = 10.;
 
-/// Ce que la fenêtre demande au système de fenêtrage (C63).
+/// What the window asks of the windowing system (C63).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Frame {
     Move,
@@ -22,25 +22,26 @@ pub(super) enum Frame {
     Resize(ResizeEdge),
 }
 
-/// La taille d'ouverture : 900 px de large au plus, 90 % de la hauteur de
-/// l'écran (C64).
+/// The opening size: 900 px wide at most, 90% of the screen
+/// height (C64).
 pub(super) fn opening_size(screen: Size<Pixels>) -> Size<Pixels> {
     size(px(900.).min(screen.width), screen.height * 0.9)
 }
 
-/// L'écran sur lequel s'ouvrir : le principal, sinon le plus petit des écrans
-/// connus (il ne fait jamais déborder), sinon une taille de repli (C64).
+/// The screen to open on: the primary one, otherwise the smallest of the
+/// known screens (it never makes the window overflow), otherwise a fallback
+/// size (C64).
 pub(super) fn screen_size(primary: Option<Size<Pixels>>, screens: &[Size<Pixels>]) -> Size<Pixels> {
     primary
         .or_else(|| screens.iter().copied().min_by(|a, b| f32::from(a.height).total_cmp(&f32::from(b.height))))
         .unwrap_or(size(px(900.), px(1000.) / 0.9))
 }
 
-/// L'arrondi des coins d'une fenêtre flottante, comme libadwaita (C70).
+/// The corner rounding of a floating window, like libadwaita (C70).
 pub(super) const RADIUS: f32 = 12.;
 
-/// Les rayons des coins : arrondis quand la fenêtre dessine ses décorations,
-/// carrés là où un côté est collé à l'écran, ou sous décorations du serveur.
+/// The corner radii: rounded when the window draws its decorations, square
+/// where a side is stuck to the screen, or under server decorations.
 pub(super) fn corners(decorations: Decorations) -> Corners<Pixels> {
     let Decorations::Client { tiling } = decorations else { return Corners::default() };
     let round = |a: bool, b: bool| if a || b { px(0.) } else { px(RADIUS) };
@@ -52,15 +53,15 @@ pub(super) fn corners(decorations: Decorations) -> Corners<Pixels> {
     }
 }
 
-/// Les côtés qui portent un liseré : ceux d'une fenêtre flottante qui ne
-/// sont pas collés à l'écran, pour qu'on voie où elle s'arrête (C88).
+/// The sides that carry a border line: those of a floating window that are
+/// not stuck to the screen, so that one sees where it ends (C88).
 pub(super) fn borders(decorations: Decorations) -> gpui::Edges<bool> {
     let Decorations::Client { tiling } = decorations else { return gpui::Edges::default() };
     gpui::Edges { top: !tiling.top, right: !tiling.right, bottom: !tiling.bottom, left: !tiling.left }
 }
 
-/// Les décorations à demander : GNOME n'en dessine pas, la fenêtre s'en
-/// charge ; ailleurs, le serveur les dessine (C63).
+/// The decorations to request: GNOME draws none, the window takes care of
+/// them; elsewhere, the server draws them (C63).
 pub(super) fn window_decorations(desktop: Option<&str>) -> WindowDecorations {
     let gnome = desktop.is_some_and(|d| d.split(':').any(|d| d.eq_ignore_ascii_case("gnome")));
     if gnome { WindowDecorations::Client } else { WindowDecorations::Server }
@@ -75,8 +76,8 @@ impl Reader {
         window.window_decorations()
     }
 
-    /// Une demande au système de fenêtrage ; en test, elle est retenue (la
-    /// fenêtre de test n'en sait rien faire).
+    /// A request to the windowing system; in tests, it is recorded (the
+    /// test window cannot do anything with it).
     pub(super) fn frame(&mut self, frame: Frame, window: &mut Window) {
         #[cfg(test)]
         {
@@ -91,8 +92,8 @@ impl Reader {
         }
     }
 
-    /// Les poignées invisibles d'une fenêtre qui dessine ses décorations : la
-    /// bande du haut, les bords et les coins non collés à l'écran (C63).
+    /// The invisible handles of a window that draws its decorations: the top
+    /// strip, the edges and the corners not stuck to the screen (C63).
     pub(super) fn frame_handles(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Decorations::Client { tiling } = self.decorations(window) else { return Vec::new() };
         let mut out = Vec::new();

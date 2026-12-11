@@ -1,17 +1,17 @@
-//! Jouer un scénario de démo dans la fenêtre (C111).
+//! Playing a demo scenario in the window (C111).
 
 use gpui::{Context, Window};
 
 use super::Reader;
 use crate::demo::Step;
 
-/// Entre deux lettres tapées.
+/// Between two typed letters.
 const TYPING: std::time::Duration = std::time::Duration::from_millis(90);
 
 impl Reader {
-    /// Joue `steps`, chaque touche par les raccourcis de la fenêtre, comme
-    /// le clavier ; `remplace` écrit dans le fichier ouvert, comme un
-    /// éditeur.
+    /// Plays `steps`, each key through the window's shortcuts, like the
+    /// keyboard; `remplace` writes into the open file, like an
+    /// editor.
     pub(crate) fn play(&mut self, steps: Vec<Step>, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.path.clone();
         cx.spawn_in(window, async move |_, cx| {

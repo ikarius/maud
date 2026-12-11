@@ -1,6 +1,6 @@
 [package]
 name = "maud-doc"
-description = "Modèle de document de Maud : Markdown vers blocs typés, sans interface."
+description = "Maud's document model: Markdown to typed blocks, without UI."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,9 +1,9 @@
-//! Les diagrammes Mermaid : source → SVG aux couleurs du lecteur → image.
+//! Mermaid diagrams: source → SVG in the reader's colors → image.
 //!
-//! Le moteur est `mermaid-rs-renderer` (Rust pur) ; la
-//! rastérisation est celle de [`crate::raster`]. Rien ici ne
-//! dépend d'une fenêtre : la vue appelle [`render`] hors du fil de
-//! l'interface et met le résultat en cache.
+//! The engine is `mermaid-rs-renderer` (pure Rust); the
+//! rasterization is that of [`crate::raster`]. Nothing here
+//! depends on a window: the view calls [`render`] off the
+//! interface thread and caches the result.
 
 use mermaid_rs_renderer::{LayoutConfig, RenderOptions, Theme};
 
@@ -12,19 +12,19 @@ use crate::raster::fit;
 use crate::raster::guarded;
 pub use crate::raster::{MAX_SIDE, Raster, rasterize};
 
-/// Les couleurs du lecteur, en `0xRRGGBB`, et la police du texte (C18).
+/// The reader's colors, as `0xRRGGBB`, and the text font (C18).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Look {
     pub font: String,
     pub background: u32,
     pub ink: u32,
     pub muted: u32,
-    /// Le fond des nœuds.
+    /// The background of nodes.
     pub node: u32,
-    /// Le fond des groupes, des notes, des en-têtes.
+    /// The background of groups, notes, headers.
     pub panel: u32,
     pub rule: u32,
-    /// Les couleurs des séries (camemberts, branches git).
+    /// The series colors (pie charts, git branches).
     pub series: [u32; 8],
 }
 
@@ -32,13 +32,13 @@ fn hex(c: u32) -> String {
     format!("#{c:06x}")
 }
 
-/// Le thème du moteur, aux couleurs de `look`.
+/// The engine's theme, in the colors of `look`.
 fn theme(look: &Look) -> Theme {
     let (bg, ink, muted, node, panel, rule) =
         (hex(look.background), hex(look.ink), hex(look.muted), hex(look.node), hex(look.panel), hex(look.rule));
     let series = look.series.map(hex);
     let mut t = Theme::modern();
-    // Inséré tel quel dans un attribut du SVG : rien qui le ferme ou l'échappe.
+    // Inserted as is into an SVG attribute: nothing that closes or escapes it.
     let font: String = look.font.chars().filter(|c| !matches!(c, '"' | '\'' | '&' | '<' | '>')).collect();
     t.font_family = format!("\"{font}\", sans-serif");
     t.primary_color = node.clone();
@@ -76,8 +76,8 @@ fn theme(look: &Look) -> Theme {
     t
 }
 
-/// La mise en page du moteur ; la carte mentale y porte ses couleurs, que le
-/// thème ne règle pas : les séries de la palette, étiquettes sur le fond.
+/// The engine's layout; the mind map carries its colors there, which the
+/// theme does not set: the palette's series, labels on the background.
 fn layout(look: &Look) -> LayoutConfig {
     let mut l = LayoutConfig::default();
     let series: Vec<String> = look.series.iter().map(|&c| hex(c)).collect();
@@ -89,10 +89,10 @@ fn layout(look: &Look) -> LayoutConfig {
     l
 }
 
-/// `source` complété là où le moteur manque (Q2) : mermaid-rs-renderer 0.3.1
-/// refuse toute annotation de classe (`<<interface>>`, `<<enumeration>>`),
-/// même l'exemple de la documentation de Mermaid. Ses lignes sont retirées :
-/// le diagramme s'affiche, sans la mention.
+/// `source` patched where the engine falls short (Q2): mermaid-rs-renderer 0.3.1
+/// rejects any class annotation (`<<interface>>`, `<<enumeration>>`),
+/// even the example from Mermaid's documentation. Their lines are removed:
+/// the diagram is shown, without the annotation.
 fn adapt(source: &str) -> std::borrow::Cow<'_, str> {
     let header = header(source);
     let annotation = |l: &str| {
@@ -106,8 +106,8 @@ fn adapt(source: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// La ligne qui nomme le type du diagramme : la première qui n'est ni vide, ni
-/// un commentaire `%%`, ni dans le front-matter `---` de tête.
+/// The line naming the diagram type: the first one that is neither empty, nor
+/// a `%%` comment, nor inside the leading `---` front-matter.
 fn header(source: &str) -> Option<&str> {
     let mut lines = source.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("%%")).peekable();
     if lines.peek() == Some(&"---") {
@@ -117,12 +117,12 @@ fn header(source: &str) -> Option<&str> {
     lines.next()
 }
 
-/// Le SVG du diagramme `source`, aux couleurs de `look` ; l'erreur du moteur sinon.
+/// The SVG of the diagram `source`, in the colors of `look`; the engine's error otherwise.
 pub fn svg(source: &str, look: &Look) -> Result<String, String> {
     svg_with(source, look, |s, o| mermaid_rs_renderer::render_with_options(s, o).map_err(|e| e.to_string()))
 }
 
-/// [`svg`], avec le moteur en paramètre : un test y fait paniquer le sien (C17).
+/// [`svg`], with the engine as a parameter: a test makes its own panic there (C17).
 fn svg_with(
     source: &str,
     look: &Look,
@@ -133,7 +133,7 @@ fn svg_with(
     guarded(crate::lang::tr("le moteur Mermaid", "the Mermaid engine"), || engine(&source, options))
 }
 
-/// Le diagramme `source`, prêt à afficher : SVG puis image.
+/// The diagram `source`, ready to display: SVG then image.
 pub fn render(source: &str, look: &Look, scale: f32) -> Result<Raster, String> {
     let svg = svg(source, look)?;
     guarded(crate::lang::tr("le moteur Mermaid", "the Mermaid engine"), || rasterize(&svg, scale))

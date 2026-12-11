@@ -1,24 +1,24 @@
-//! Se déplacer au clavier (C92) et savoir où l'on est (C93) : la section
-//! courante sert à la barre de statut, à la table des matières et aux
-//! flèches.
+//! Moving with the keyboard (C92) and knowing where one is (C93): the
+//! current section serves the status bar, the table of contents and the
+//! arrows.
 
 use gpui::{Context, Div, InteractiveElement, Styled, Window, div, px, rgb};
 
 use super::{Down, PageDown, PageUp, Reader, TableLeft, TableRight, Up, frame::RADIUS, status};
 
-/// Le temps où la barre de position reste après le dernier mouvement (C94).
+/// How long the position bar stays after the last movement (C94).
 pub(super) const POSITION_FOR: std::time::Duration = std::time::Duration::from_secs(1);
 
 impl Reader {
-    /// Les titres : leur rang dans la table, leur feuille, leur haut dans le
-    /// document, dessinés ou non (C101).
+    /// The headings: their rank in the table, their leaf, their top in the
+    /// document, drawn or not (C101).
     fn heading_tops(&self) -> Vec<(usize, maud_doc::LeafId, f32)> {
         self.doc.toc().into_iter().enumerate().map(|(i, e)| (i, e.leaf, self.leaf_y(e.leaf, None))).collect()
     }
 
-    /// La section courante, par son rang dans la table : le dernier titre dont
-    /// le haut a passé le haut de la vue ; avant le premier, celui-ci s'il
-    /// est en vue (C83, C93). À lire après le dessin.
+    /// The current section, by its rank in the table: the last heading whose
+    /// top has passed the top of the view; before the first one, that one if
+    /// it is in view (C83, C93). To be read after drawing.
     pub(super) fn current_heading(&self) -> Option<usize> {
         let top = -f32::from(self.scroll.offset().y);
         let bottom = top + f32::from(self.scroll.bounds().size.height);
@@ -29,9 +29,9 @@ impl Reader {
             .map(|(i, _, _)| *i)
     }
 
-    /// Défile de `dy` (vers le bas si positif), borné au document. Le pas
-    /// se compte sur les hauteurs que gpui a mesurées, pas sur la table : au
-    /// bord d'un bloc seulement estimé, elle se tromperait (C102).
+    /// Scrolls by `dy` (downwards if positive), bounded to the document. The
+    /// step is counted on the heights gpui measured, not on the table: at the
+    /// edge of a block that is only estimated, the table would be wrong (C102).
     pub(super) fn scroll_by(&mut self, dy: f32, cx: &mut Context<Self>) {
         self.restore = None;
         self.goal = None;
@@ -39,8 +39,8 @@ impl Reader {
         cx.notify();
     }
 
-    /// Un pas au plus de la marge, que gpui a mesurée ; le reste attend
-    /// l'image suivante, qui aura mesuré la suite (C102).
+    /// A step of at most the margin, which gpui has measured; the rest waits
+    /// for the next frame, which will have measured what follows (C102).
     pub(super) fn step_scroll(&mut self, dy: f32) {
         let reach = super::page::OVERDRAW * 0.9;
         let now = dy.clamp(-reach, reach);
@@ -48,19 +48,19 @@ impl Reader {
         self.pending_scroll = dy - now;
     }
 
-    /// Deux lignes de texte, au zoom courant.
+    /// Two lines of text, at the current zoom.
     fn line_step(&self) -> f32 {
         2. * self.look.body_size * self.look.line_height
     }
 
-    /// Une hauteur de vue, moins une ligne pour garder le fil.
+    /// One view height, minus one line to keep the thread.
     fn page_step(&self) -> f32 {
         (f32::from(self.scroll.bounds().size.height) - self.look.body_size * self.look.line_height)
             .max(self.line_step())
     }
 
-    /// Table ouverte : le titre suivant (ou précédent) amené en haut ; sinon
-    /// deux lignes (C92).
+    /// Table open: the next (or previous) heading brought to the top; otherwise
+    /// two lines (C92).
     fn step_lines(&mut self, down: bool, cx: &mut Context<Self>) {
         if !self.toc {
             let step = self.line_step();
@@ -100,8 +100,8 @@ impl Reader {
         self.page(false, cx);
     }
 
-    /// Une image : si la page a bougé depuis la précédente, la barre de
-    /// position se montre et le délai repart (C94).
+    /// A frame: if the page has moved since the previous one, the position
+    /// bar shows and the delay restarts (C94).
     pub(super) fn note_movement(&mut self, cx: &mut Context<Self>) {
         let offset = self.scroll.offset().y;
         let moved = self.last_offset.is_some_and(|last| last != offset);
@@ -120,8 +120,8 @@ impl Reader {
         }));
     }
 
-    /// Le trait : sa hauteur dit la part du document en vue, sa position où
-    /// l'on est ; rien si le document tient dans la vue (C94).
+    /// The stroke: its height tells the share of the document in view, its
+    /// position where one is; nothing if the document fits in the view (C94).
     pub(super) fn position_bar(&self) -> Option<Div> {
         let max = f32::from(self.scroll.max_offset().height);
         if !self.position || max <= 0.5 {
@@ -129,8 +129,8 @@ impl Reader {
         }
         let bottom = if self.status { status::status_height(self.base.status_size) } else { 0. };
         let view = f32::from(self.scroll.bounds().size.height) - bottom;
-        // Le rail, rentré du rayon des coins : le trait ne passe pas sous
-        // l'arrondi de la fenêtre.
+        // The track, inset by the corner radius: the stroke does not pass under
+        // the rounding of the window.
         let track = (view - 2. * RADIUS).max(24.);
         let height = (track * view / (view + max)).max(24.).min(track);
         let ratio = (f32::from(-self.scroll.offset().y) / max).clamp(0., 1.);
@@ -158,8 +158,8 @@ impl Reader {
         self.shift_table(1., window, cx);
     }
 
-    /// Un tiers de sa largeur visible, borné à ses bouts : le tableau large
-    /// sous le pointeur, sinon le premier en vue (C107).
+    /// A third of its visible width, bounded at its ends: the wide table
+    /// under the pointer, otherwise the first in view (C107).
     fn shift_table(&mut self, sign: f32, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.scroll.bounds();
         let painted = self.built.painted.borrow();

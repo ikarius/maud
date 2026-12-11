@@ -1,9 +1,9 @@
-//! C25 — refus de la ligne de commande, sans fenêtre ; C108 — sans
-//! argument, plus de refus : l'accueil.
+//! C25 — command-line refusals, without a window; C108 — without an
+//! argument, no more refusal: the welcome screen.
 //!
-//! Le binaire tourne sans session graphique (WAYLAND_DISPLAY et DISPLAY
-//! retirés) : s'il tentait d'ouvrir une fenêtre avant de refuser, il
-//! échouerait autrement qu'avec le code 2 et le message attendu.
+//! The binary runs without a graphical session (WAYLAND_DISPLAY and DISPLAY
+//! removed): if it tried to open a window before refusing, it would
+//! fail some other way than with code 2 and the expected message.
 
 use std::process::{Command, Output};
 
@@ -16,8 +16,8 @@ fn maud(args: &[&str]) -> Output {
         .expect("lancement de maud")
 }
 
-// Sans session graphique, l'accueil ne peut s'ouvrir : l'échec vient de la
-// fenêtre, plus du refus d'avant (code 2, « usage »).
+// Without a graphical session, the welcome screen cannot open: the failure comes
+// from the window, no longer from the former refusal (code 2, "usage").
 #[test]
 fn c108_without_argument_opens_the_welcome() {
     let out = maud(&[]);

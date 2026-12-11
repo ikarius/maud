@@ -1,4 +1,4 @@
-//! C13 — repli des polices ; C45 — palette du thème.
+//! C13 — font fallback; C45 — theme palette.
 
 use gpui::WindowAppearance;
 use maud_doc::AlertKind;
@@ -17,13 +17,13 @@ fn picker() -> FontPicker {
     })
 }
 
-// C13 — une police présente n'est pas remplacée.
+// C13 — an installed font is not replaced.
 #[test]
 fn c13_installed_font_is_kept() {
     assert_eq!(picker().pick("Fira Code", Category::Mono), ("Fira Code".into(), None));
 }
 
-// C13 — absente : la police système de la même catégorie, avertie une fois.
+// C13 — missing: the system font of the same category, warned about once.
 #[test]
 fn c13_missing_font_falls_back_by_category_and_warns_once() {
     let mut p = picker();
@@ -37,7 +37,7 @@ fn c13_missing_font_falls_back_by_category_and_warns_once() {
     assert_eq!(p.pick("Inter Display", Category::Sans).0, "Noto Sans");
 }
 
-// C13 — sans police système connue, la famille demandée reste, avec un avertissement.
+// C13 — with no known system font, the requested family stays, with a warning.
 #[test]
 fn c13_no_system_font_keeps_request_and_warns() {
     let mut p = FontPicker::new(["Inter".to_string()], |_| Some("Absente Mono".into()));
@@ -46,7 +46,7 @@ fn c13_no_system_font_keeps_request_and_warns() {
     assert!(warning.is_some_and(|w| w.contains("aucune police monospace")));
 }
 
-// C13 — la configuration résolue : code en chasse fixe, corps et titres en sans.
+// C13 — the resolved configuration: code in monospace, body and headings in sans.
 #[test]
 fn c13_look_resolves_each_face_in_its_category() {
     let (look, warnings) = Look::new(&Config::default(), &mut picker(), WindowAppearance::Light);
@@ -56,7 +56,7 @@ fn c13_look_resolves_each_face_in_its_category() {
     assert_eq!(warnings.len(), 1, "le titre par défaut absent ne se signale pas : {warnings:?}");
 }
 
-// C45 — light et dark imposent leur palette ; auto suit le système.
+// C45 — light and dark force their palette; auto follows the system.
 #[test]
 fn c45_mode_picks_its_palette() {
     for appearance in [WindowAppearance::Light, WindowAppearance::Dark] {
@@ -69,8 +69,8 @@ fn c45_mode_picks_its_palette() {
     assert_eq!(palette(Mode::Auto, WindowAppearance::VibrantDark), &DARK);
 }
 
-// C45 — la palette sombre est bien sombre : fond foncé, texte clair, et chaque
-// jeton, lien et alerte se distingue du fond.
+// C45 — the dark palette really is dark: dark background, light text, and every
+// token, link and alert stands out from the background.
 #[test]
 fn c45_dark_palette_is_dark_and_readable() {
     let lum = |c: u32| 0.299 * ((c >> 16) & 0xff) as f32 + 0.587 * ((c >> 8) & 0xff) as f32 + 0.114 * (c & 0xff) as f32;
@@ -102,7 +102,7 @@ fn c45_dark_palette_is_dark_and_readable() {
     assert_ne!(DARK.token(Token::Added), DARK.token(Token::Removed));
 }
 
-// Valeurs hors bornes ramenées à des valeurs lisibles.
+// Out-of-range values brought back to readable ones.
 #[test]
 fn look_clamps_unreadable_values() {
     let cases: [(fn(&mut Config, f32), fn(&Look) -> f32, f32, f32); 14] = [
@@ -130,7 +130,7 @@ fn look_clamps_unreadable_values() {
     }
 }
 
-// C12 refus — une valeur non finie prend son défaut et le dit ; témoin : une valeur ordinaire s'applique.
+// C12 refusal — a non-finite value takes its default and says so; control: an ordinary value applies.
 #[test]
 fn c12_non_finite_values_take_their_default() {
     let cases: [(fn(&mut Config, f32), fn(&Look) -> f32, f32); 7] = [
@@ -160,7 +160,7 @@ fn c12_non_finite_values_take_their_default() {
     assert!(warnings.iter().all(|w| !w.contains("fini") && !w.contains("hors")));
 }
 
-// C13 — les noms que gpui annonce sans les avoir ne comptent pas comme présents.
+// C13 — names that gpui advertises without having them do not count as installed.
 #[test]
 fn c13_gpui_phantoms_are_not_installed_fonts() {
     let gpui = ["Inter", "Helvetica", "Arial", ".ZedMono", "Noto Sans"].map(String::from);
@@ -169,7 +169,7 @@ fn c13_gpui_phantoms_are_not_installed_fonts() {
     assert_eq!(real_fonts(gpui, None), ["Inter"], "sans fontconfig, aucun nom de repli n'est sûr");
 }
 
-// C13 — un titre explicitement demandé et absent prend le corps, et le dit.
+// C13 — a heading font explicitly requested but missing takes the body font, and says so.
 #[test]
 fn c13_missing_custom_heading_font_takes_body_and_warns() {
     let mut c = Config::default();
@@ -179,14 +179,14 @@ fn c13_missing_custom_heading_font_takes_body_and_warns() {
     assert!(warnings.iter().any(|w| w.contains("Absente Serif")), "{warnings:?}");
 }
 
-// C13 — le code demande `monospace` à fontconfig, le corps `sans-serif`.
+// C13 — code asks fontconfig for `monospace`, the body for `sans-serif`.
 #[test]
 fn c13_fontconfig_patterns_keep_code_monospace() {
     assert_eq!(fc_pattern(Category::Mono), "monospace");
     assert_eq!(fc_pattern(Category::Sans), "sans-serif");
 }
 
-// C13 — fontconfig n'est interrogé qu'une fois par catégorie.
+// C13 — fontconfig is queried only once per category.
 #[test]
 fn c13_system_answer_is_cached() {
     let calls = std::rc::Rc::new(std::cell::Cell::new(0));
@@ -201,7 +201,7 @@ fn c13_system_answer_is_cached() {
     assert_eq!(calls.get(), 1);
 }
 
-// C45 — chaque type d'alerte a sa couleur, dans chaque palette.
+// C45 — each alert kind has its own color, in each palette.
 #[test]
 fn c45_alert_colors_by_kind() {
     let kinds = [AlertKind::Note, AlertKind::Tip, AlertKind::Important, AlertKind::Warning, AlertKind::Caution];

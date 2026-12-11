@@ -1,12 +1,12 @@
-//! Le modèle de document de Maud.
+//! Maud's document model.
 //!
-//! Le Markdown devient un arbre de blocs typés, indépendant de toute
-//! interface : la vue n'en est qu'une projection, et tout ce qui se décide sur
-//! le contenu se teste ici, sans fenêtre.
+//! Markdown becomes a tree of typed blocks, independent of any
+//! interface: the view is only a projection of it, and everything decided about
+//! the content is tested here, without a window.
 //!
-//! Le texte vit dans les **feuilles** du document, une suite plate dans l'ordre
-//! de lecture ; les blocs les désignent par leur numéro. La sélection, la copie
-//! et plus tard la recherche lisent les feuilles, sans parcourir l'arbre.
+//! Text lives in the document's **leaves**, a flat sequence in reading
+//! order; blocks refer to them by their number. Selection, copy
+//! and later search read the leaves, without walking the tree.
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -24,20 +24,20 @@ pub mod syntax;
 #[cfg(test)]
 mod tests;
 
-/// L'indice d'une feuille dans `Document::leaves`.
+/// The index of a leaf in `Document::leaves`.
 pub type LeafId = usize;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Document {
     pub blocks: Vec<Block>,
     pub leaves: Vec<Leaf>,
-    /// Le nombre de feuilles du front matter, les premières (C79).
+    /// The number of front matter leaves, which come first (C79).
     pub front_matter: usize,
 }
 
-/// Un texte du document, et ce qui le sépare du précédent quand on copie :
-/// `\n\n` entre blocs, `\n` entre items de liste ou lignes de tableau, `\t`
-/// entre cellules.
+/// A text of the document, and what separates it from the previous one when copying:
+/// `\n\n` between blocks, `\n` between list items or table rows, `\t`
+/// between cells.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Leaf {
     pub text: Text,
@@ -56,22 +56,22 @@ pub enum Block {
         lang: Option<String>,
         leaf: LeafId,
     },
-    /// Un diagramme ; la feuille est sa source (C51).
+    /// A diagram; the leaf is its source (C51).
     Mermaid {
         leaf: LeafId,
     },
-    /// Une formule en bloc ; la feuille est sa source, délimiteurs `$$` compris (C56).
+    /// A block formula; the leaf is its source, `$$` delimiters included (C56).
     Math {
         leaf: LeafId,
     },
     Quote(Vec<Block>),
-    /// `title` : le titre écrit par l'auteur, s'il y en a un.
+    /// `title`: the title written by the author, if there is one.
     Alert {
         kind: AlertKind,
         title: Option<LeafId>,
         body: Vec<Block>,
     },
-    /// `start` : `None` pour une liste à puces, le premier numéro sinon.
+    /// `start`: `None` for a bulleted list, the first number otherwise.
     List {
         start: Option<u64>,
         items: Vec<Item>,
@@ -81,9 +81,9 @@ pub enum Block {
         rows: Vec<Row>,
     },
     Rule,
-    /// Une image seule dans son paragraphe ; `src` tel qu'écrit (voir
-    /// `resolve`). D'un bloc HTML (C73) : `dark`, la source en thème sombre ;
-    /// `width` et `height` en px ; `center`, centrée.
+    /// An image alone in its paragraph; `src` as written (see
+    /// `resolve`). From an HTML block (C73): `dark`, the source in dark theme;
+    /// `width` and `height` in px; `center`, centered.
     Image {
         src: String,
         alt: String,
@@ -92,15 +92,15 @@ pub enum Block {
         height: Option<f32>,
         center: bool,
     },
-    /// Une note de bas de page, numérotée dans l'ordre de première citation ;
-    /// `name` est son nom dans la source, que vise l'appel `#fn-nom`.
+    /// A footnote, numbered in order of first reference;
+    /// `name` is its name in the source, targeted by the `#fn-name` reference.
     Footnote {
         number: u32,
         name: String,
         body: Vec<Block>,
     },
-    /// Le front matter (C79) : un tableau clé / valeur, ou son YAML en bloc
-    /// de code quand il ne tient pas dans un tableau.
+    /// The front matter (C79): a key / value table, or its YAML as a code
+    /// block when it does not fit in a table.
     FrontMatter(Box<Block>),
 }
 
@@ -115,7 +115,7 @@ pub enum AlertKind {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
-    /// `Some(coché)` pour un item de tâche.
+    /// `Some(checked)` for a task item.
     pub task: Option<bool>,
     pub body: Vec<Block>,
 }
@@ -134,7 +134,7 @@ pub struct Row {
     pub cells: Vec<LeafId>,
 }
 
-/// Du texte à plat, découpé en plages contiguës qui le couvrent entièrement.
+/// Flat text, split into contiguous ranges that cover it entirely.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Text {
     pub content: String,
@@ -154,13 +154,13 @@ pub struct Style {
     pub strike: bool,
     pub code: bool,
     pub link: Option<String>,
-    /// La catégorie syntaxique, dans un bloc de code coloré (C8).
+    /// The syntax category, in a highlighted code block (C8).
     pub token: Option<syntax::Token>,
-    /// Une formule inline : la plage est sa source, délimiteurs `$` compris (C56).
+    /// An inline formula: the range is its source, `$` delimiters included (C56).
     pub math: bool,
 }
 
-/// La source LaTeX d'une formule, sans ses délimiteurs `$` ou `$$` (C56).
+/// The LaTeX source of a formula, without its `$` or `$$` delimiters (C56).
 pub fn math_source(content: &str) -> &str {
     let inner = content.strip_prefix("$$").and_then(|s| s.strip_suffix("$$"));
     let inner = inner.or_else(|| content.strip_prefix('$').and_then(|s| s.strip_suffix('$')));
@@ -176,7 +176,7 @@ impl Text {
         self.content.push_str(s);
         let end = self.content.len();
         match self.spans.last_mut() {
-            // Deux formules accolées restent deux formules (C56).
+            // Two adjacent formulas stay two formulas (C56).
             Some(last) if last.style == *style && !style.math => last.range.end = end,
             _ => self.spans.push(Span { range: start..end, style: style.clone() }),
         }
@@ -217,11 +217,11 @@ struct Builder {
     leaves: Vec<Leaf>,
     front_matter: usize,
     anchors: Anchorizer,
-    /// Le séparateur de la prochaine feuille, quand un conteneur l'impose.
+    /// The separator of the next leaf, when a container imposes it.
     next_sep: Option<&'static str>,
     list_depth: usize,
     footnotes: u32,
-    /// Le temps d'analyse qui reste à la coloration du document (C44).
+    /// The parsing time left for the document's highlighting (C44).
     budget: std::time::Duration,
 }
 
@@ -246,7 +246,7 @@ impl Builder {
         match value {
             NodeValue::Heading(h) => {
                 let text = inline_text(node);
-                // Comme sur GitHub, l'ancre ignore les balises HTML.
+                // As on GitHub, the anchor ignores HTML tags.
                 let anchor = self.anchors.anchorize(&plain_text(node));
                 let leaf = self.leaf(text);
                 out.push(Block::Heading { level: h.level, leaf, anchor });
@@ -255,7 +255,7 @@ impl Builder {
                 Some((src, alt)) => {
                     out.push(Block::Image { src, alt, dark: None, width: None, height: None, center: false })
                 }
-                // `$$x$$` seul dans son paragraphe : une formule en bloc.
+                // `$$x$$` alone in its paragraph: a block formula.
                 None if let Some(tex) = lone_display_math(node) => {
                     let leaf = self.leaf(math_block(&tex));
                     out.push(Block::Math { leaf });
@@ -303,7 +303,7 @@ impl Builder {
                     AlertType::Important => AlertKind::Important,
                     AlertType::Warning => AlertKind::Warning,
                     AlertType::Caution => AlertKind::Caution,
-                    // Type ajouté par une version future de comrak : une note.
+                    // Type added by a future comrak version: a note.
                     _ => AlertKind::Note,
                 };
                 let title = a.title.as_deref().map(|t| {
@@ -323,7 +323,7 @@ impl Builder {
                 }
                 self.front_matter = self.leaves.len() - start;
             }
-            // Conteneur inconnu : son contenu reste dans le document.
+            // Unknown container: its content stays in the document.
             _ => out.extend(self.blocks(node)),
         }
     }
@@ -337,21 +337,21 @@ impl Builder {
                 NodeValue::TaskItem(t) => Some(t.symbol.is_some()),
                 _ => None,
             };
-            // Deux items se copient sur deux lignes ; une sous-liste aussi.
+            // Two items copy onto two lines; so does a sublist.
             if i > 0 || self.list_depth > 1 {
                 self.next_sep = Some("\n");
             }
             items.push(Item { task, body: self.blocks(item) });
         }
         self.list_depth -= 1;
-        // Un item vide n'a pas consommé son séparateur : il ne passe pas au bloc
-        // suivant, même dans l'item parent.
+        // An empty item has not consumed its separator: it does not carry over to the next
+        // block, even in the parent item.
         self.next_sep = None;
         Block::List { start, items }
     }
 
-    /// Le front matter, délimiteurs `---` compris : un tableau si chaque
-    /// valeur est un scalaire ou une liste de scalaires, sinon son YAML (C79).
+    /// The front matter, `---` delimiters included: a table if each
+    /// value is a scalar or a list of scalars, its YAML otherwise (C79).
     fn front_matter_block(&mut self, raw: &str) -> Option<Block> {
         let mut lines: Vec<&str> = raw.trim_end().lines().collect();
         if lines.len() < 2 {
@@ -416,7 +416,7 @@ impl Builder {
     }
 }
 
-/// Le texte brut d'un nœud, sans balises HTML : celui dont on tire l'ancre.
+/// The plain text of a node, without HTML tags: the one the anchor is derived from.
 fn plain_text<'a>(node: &'a AstNode<'a>) -> String {
     let mut out = String::new();
     for child in node.descendants().skip(1) {
@@ -431,7 +431,7 @@ fn plain_text<'a>(node: &'a AstNode<'a>) -> String {
     out
 }
 
-/// L'image d'un paragraphe qui ne contient qu'elle : (source, texte alternatif).
+/// The image of a paragraph that contains only it: (source, alt text).
 fn lone_image<'a>(paragraph: &'a AstNode<'a>) -> Option<(String, String)> {
     let mut children = paragraph.children();
     let (only, None) = (children.next()?, children.next()) else {
@@ -443,17 +443,17 @@ fn lone_image<'a>(paragraph: &'a AstNode<'a>) -> Option<(String, String)> {
     Some((link.url.clone(), plain_text(only)))
 }
 
-/// Où trouver une image.
+/// Where to find an image.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImageSrc {
     Local(PathBuf),
-    /// Pas chargée : son texte alternatif s'affiche à la place.
+    /// Not loaded: its alt text is shown instead.
     Remote(String),
 }
 
-/// Résout la source d'une image écrite dans un document du dossier `dir` :
-/// relative → depuis `dir`, absolue → telle quelle, `%20` et consorts décodés ;
-/// `http(s)://` → distante.
+/// Resolves the source of an image written in a document of the `dir` folder:
+/// relative → from `dir`, absolute → as is, `%20` and the like decoded;
+/// `http(s)://` → remote.
 pub fn resolve(src: &str, dir: &Path) -> ImageSrc {
     let lower = src.to_ascii_lowercase();
     if lower.starts_with("http://") || lower.starts_with("https://") {
@@ -463,13 +463,13 @@ pub fn resolve(src: &str, dir: &Path) -> ImageSrc {
     ImageSrc::Local(if path.is_absolute() { path } else { dir.join(path) })
 }
 
-/// Au-delà, une image locale n'est pas lue : gpui lit le fichier entier.
+/// Beyond this, a local image is not read: gpui reads the whole file.
 pub const MAX_IMAGE_BYTES: u64 = 20 * 1024 * 1024;
 
 impl ImageSrc {
-    /// Le chemin à charger, si l'image peut l'être sans danger : un fichier
-    /// ordinaire, local, d'au plus `MAX_IMAGE_BYTES`. `/dev/zero`, un dossier,
-    /// une FIFO ou un fichier énorme ne se lisent pas.
+    /// The path to load, if the image can be loaded safely: a regular,
+    /// local file of at most `MAX_IMAGE_BYTES`. `/dev/zero`, a folder,
+    /// a FIFO or a huge file are not read.
     pub fn loadable(&self) -> Option<&Path> {
         let ImageSrc::Local(path) = self else {
             return None;
@@ -479,8 +479,8 @@ impl ImageSrc {
     }
 }
 
-/// Les URL `http://` et `https://` d'un texte, sans la ponctuation qui les
-/// suit (C69).
+/// The `http://` and `https://` URLs of a text, without the punctuation that
+/// follows them (C69).
 fn urls(s: &str) -> Vec<Range<usize>> {
     let mut out = Vec::new();
     let mut from = 0;
@@ -517,10 +517,10 @@ pub(crate) fn percent_decode(s: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| s.to_owned())
 }
 
-/// Un commentaire seul, rien autour : `<!-- a --> texte <!-- b -->` n'en est pas un.
-/// Un bloc HTML qui n'est qu'une image (C73) : une `<img>`, éventuellement
-/// dans un `<picture>` (dont une `<source>` pour le thème sombre) et un `<p>`
-/// ou un `<div>` (`align="center"`). Autre chose, et le bloc reste littéral.
+/// A lone comment, nothing around it: `<!-- a --> text <!-- b -->` is not one.
+/// An HTML block that is only an image (C73): an `<img>`, possibly
+/// inside a `<picture>` (with a `<source>` for the dark theme) and a `<p>`
+/// or a `<div>` (`align="center"`). Anything else, and the block stays literal.
 fn html_image(html: &str) -> Option<Block> {
     let mut rest = html.trim();
     let (mut img, mut dark, mut center) = (None, None, false);
@@ -528,7 +528,7 @@ fn html_image(html: &str) -> Option<Block> {
         let tag = rest.strip_prefix('<')?;
         let end = tag.find('>')?;
         let (body, after) = (&tag[..end], &tag[end + 1..]);
-        // Entre deux balises, rien que des blancs.
+        // Between two tags, only whitespace.
         rest = after.trim_start();
         let body = body.trim_end_matches('/').trim();
         let name = body.split_whitespace().next()?.to_ascii_lowercase();
@@ -557,7 +557,7 @@ fn html_image(html: &str) -> Option<Block> {
     Some(Block::Image { src, alt, dark, width, height, center })
 }
 
-/// La valeur d'un attribut, entre guillemets doubles ou simples.
+/// The value of an attribute, in double or single quotes.
 fn attribute(tag: &str, key: &str) -> Option<String> {
     let lower = tag.to_ascii_lowercase();
     let mut from = 0;
@@ -577,7 +577,7 @@ fn attribute(tag: &str, key: &str) -> Option<String> {
     None
 }
 
-/// `64` ou `64px` ; un pourcentage n'est pas une taille en px.
+/// `64` or `64px`; a percentage is not a size in px.
 fn px_value(value: Option<String>) -> Option<f32> {
     let v = value?;
     v.trim().trim_end_matches("px").parse().ok().filter(|v: &f32| v.is_finite() && *v > 0.)
@@ -588,16 +588,16 @@ fn is_comment(html: &str) -> bool {
     body.is_some_and(|b| !b.contains("-->"))
 }
 
-/// Ce que Maud fait d'une balise HTML inline.
+/// What Maud does with an inline HTML tag.
 #[derive(Debug, PartialEq)]
 enum Tag {
-    /// `<br>` : un saut de ligne.
+    /// `<br>`: a line break.
     Break,
-    /// `<kbd>` / `</kbd>` : du texte en style code entre les deux.
+    /// `<kbd>` / `</kbd>`: code-styled text between the two.
     Kbd { open: bool },
-    /// Balise retirée, son texte gardé (`<sub>`, `<sup>`), ou commentaire.
+    /// Tag removed, its text kept (`<sub>`, `<sup>`), or comment.
     Drop,
-    /// Tout le reste : affiché tel quel.
+    /// Everything else: shown as is.
     Literal,
 }
 
@@ -611,7 +611,7 @@ fn tag(html: &str) -> Tag {
         None => (true, inner),
     };
     let name: String = inner.chars().take_while(char::is_ascii_alphanumeric).collect();
-    // Le nom finit à une espace, un `/` ou la fin : `<br-x>` n'est pas `<br>`.
+    // The name ends at a space, a `/` or the end: `<br-x>` is not `<br>`.
     let rest = &inner[name.len()..];
     if !(rest.is_empty() || rest.starts_with(|c: char| c.is_whitespace() || c == '/')) {
         return Tag::Literal;
@@ -624,14 +624,14 @@ fn tag(html: &str) -> Tag {
     }
 }
 
-/// La feuille d'une formule en bloc : sa source entre deux lignes `$$`.
+/// The leaf of a block formula: its source between two `$$` lines.
 fn math_block(tex: &str) -> Text {
     let mut t = Text::default();
     t.push(&format!("$$\n{}\n$$", tex.trim()), &Style { code: true, ..Style::default() });
     t
 }
 
-/// La source d'une formule `$$…$$` seule dans son paragraphe.
+/// The source of a `$$…$$` formula alone in its paragraph.
 fn lone_display_math<'a>(node: &'a AstNode<'a>) -> Option<String> {
     let mut children = node.children();
     let only = children.next()?;
@@ -644,8 +644,8 @@ fn lone_display_math<'a>(node: &'a AstNode<'a>) -> Option<String> {
     }
 }
 
-/// Les lignes clé / valeur d'un front matter, si chaque valeur est un
-/// scalaire ou une liste de scalaires (jointe par « , ») ; sinon `None` (C79).
+/// The key / value rows of a front matter, if each value is a
+/// scalar or a list of scalars (joined by ", "); `None` otherwise (C79).
 fn front_matter_rows(yaml: &str) -> Option<Vec<(String, String)>> {
     use yaml_rust2::{Yaml, YamlLoader};
     fn scalar(y: &Yaml) -> Option<String> {
@@ -658,7 +658,7 @@ fn front_matter_rows(yaml: &str) -> Option<Vec<(String, String)>> {
         }
     }
     let docs = YamlLoader::load_from_str(yaml).ok()?;
-    // Rien que des commentaires : aucune ligne.
+    // Only comments: no rows.
     if docs.is_empty() {
         return Some(Vec::new());
     }
@@ -674,7 +674,7 @@ fn front_matter_rows(yaml: &str) -> Option<Vec<(String, String)>> {
         .collect()
 }
 
-/// Un texte sans style.
+/// An unstyled text.
 fn plain(s: &str) -> Text {
     let mut t = Text::default();
     t.push(s, &Style::default());
@@ -694,7 +694,7 @@ fn inline_text<'a>(node: &'a AstNode<'a>) -> Text {
 }
 
 fn collect_inlines<'a>(node: &'a AstNode<'a>, outer: &Style, out: &mut Text) {
-    // `<kbd>` et `</kbd>` sont deux nœuds frères : l'état vit le temps de la fratrie.
+    // `<kbd>` and `</kbd>` are two sibling nodes: the state lives as long as the siblings.
     let mut kbd = 0usize;
     for child in node.children() {
         let style = &Style { code: outer.code || kbd > 0, ..outer.clone() };
@@ -706,7 +706,7 @@ fn collect_inlines<'a>(node: &'a AstNode<'a>, outer: &Style, out: &mut Text) {
                 if code.link.is_some() {
                     out.push(&c.literal, &code);
                 } else {
-                    // Une URL dans du code inline se suit d'un clic (C69).
+                    // A URL in inline code is followed with a click (C69).
                     let mut at = 0;
                     for url in urls(&c.literal) {
                         out.push(&c.literal[at..url.start], &code);

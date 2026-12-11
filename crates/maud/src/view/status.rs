@@ -1,4 +1,4 @@
-//! La barre de statut (C82, C83) : le fichier lu, et ce qu'on y lit.
+//! The status bar (C82, C83): the file being read, and what one reads in it.
 
 use maud_doc::lang::{Lang, tr};
 use std::path::Path;
@@ -12,17 +12,17 @@ use maud_doc::{Block, Document};
 
 use super::{Reader, TOC_WIDTH};
 
-/// La hauteur de la barre, deux fois celle de son texte (C83, C84) ; la page
-/// réserve au moins autant en bas, pour qu'elle ne couvre pas la dernière
-/// ligne.
+/// The height of the bar, twice that of its text (C83, C84); the page
+/// reserves at least as much at the bottom, so that it does not cover the
+/// last line.
 pub(super) fn status_height(size: f32) -> f32 {
     (size * 2.).round()
 }
 
-/// La date de modification se redit toutes les 30 s (C83).
+/// The modification date is restated every 30 s (C83).
 pub(super) const STATUS_TICK: Duration = Duration::from_secs(30);
 
-/// Ce que la barre dit du fichier, relevé à chaque lecture (C82).
+/// What the bar says about the file, taken at each read (C82).
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct FileInfo {
     pub size: u64,
@@ -42,7 +42,7 @@ pub(super) fn file_info(path: &Path) -> Option<FileInfo> {
     })
 }
 
-/// `LF`, `CRLF`, ou `mixte` s'il y a des deux ; sans fin de ligne, `LF`.
+/// `LF`, `CRLF`, or `mixte` (`mixed`) if there are both; without a line ending, `LF`.
 fn endings(bytes: &[u8]) -> &'static str {
     let crlf = bytes.windows(2).filter(|w| w == b"\r\n").count();
     let lf = bytes.iter().filter(|&&b| b == b'\n').count() - crlf;
@@ -53,7 +53,7 @@ fn endings(bytes: &[u8]) -> &'static str {
     }
 }
 
-/// En puissances de 1000, comme Fichiers : `512 o`, `7,5 Ko`, `1,2 Mo`.
+/// In powers of 1000, like Files: `512 o`, `7,5 Ko`, `1,2 Mo` (`512 B`, `7.5 KB`, `1.2 MB`).
 fn size_label(n: u64) -> String {
     let fr = maud_doc::lang::current() == Lang::Fr;
     let one =
@@ -65,7 +65,7 @@ fn size_label(n: u64) -> String {
     }
 }
 
-/// Les mots lus : hors front matter, code, diagrammes et formules.
+/// The words read: excluding front matter, code, diagrams and formulas.
 fn words(doc: &Document) -> usize {
     let skipped: Vec<usize> = doc
         .flat()
@@ -84,8 +84,8 @@ fn words(doc: &Document) -> usize {
         .sum()
 }
 
-/// `2 140` : les milliers séparés d'une espace fine insécable ; en anglais,
-/// d'une virgule (C118).
+/// `2 140`: thousands separated by a narrow no-break space; in English,
+/// by a comma (C118).
 fn thousands(n: usize) -> String {
     let sep = tr("\u{202f}", ",");
     let digits = n.to_string();
@@ -99,7 +99,7 @@ fn thousands(n: usize) -> String {
     out
 }
 
-/// `2 140 mots · ~10 min`, à 230 mots par minute, arrondi au-dessus.
+/// `2 140 mots · ~10 min` (`2,140 words · ~10 min`), at 230 words per minute, rounded up.
 fn reading(words: usize) -> String {
     match words {
         0 => String::new(),
@@ -108,7 +108,7 @@ fn reading(words: usize) -> String {
     }
 }
 
-/// « à l'instant », puis « il y a N min / h / j / mois / ans ».
+/// "just now", then "N min / h / days / months / years ago".
 fn ago(modified: SystemTime, now: SystemTime) -> String {
     let s = now.duration_since(modified).unwrap_or_default().as_secs();
     let (n, unit) = match s {
@@ -122,7 +122,7 @@ fn ago(modified: SystemTime, now: SystemTime) -> String {
     maud_doc::tr!("modifié il y a {n} {unit}", "modified {n} {unit} ago")
 }
 
-/// Le chemin, `~/` pour le dossier personnel.
+/// The path, `~/` for the home folder.
 fn home_relative(path: &Path, home: Option<&Path>) -> String {
     match home.and_then(|h| path.strip_prefix(h).ok()) {
         Some(rest) => format!("~/{}", rest.display()),
@@ -131,8 +131,8 @@ fn home_relative(path: &Path, home: Option<&Path>) -> String {
 }
 
 impl Reader {
-    /// Le texte de la barre : à gauche le fichier et ce qu'on y lit, à
-    /// droite ce qu'on sait de lui (C82, C83).
+    /// The text of the bar: on the left the file and what one reads in it, on
+    /// the right what is known about it (C82, C83).
     pub(super) fn status_texts(&self) -> (String, String) {
         let mut left = Vec::new();
         if let Some(path) = &self.path {
@@ -168,7 +168,7 @@ impl Reader {
         (left.join("  ·  "), right.join("  ·  "))
     }
 
-    /// La barre, collée au bas ; table ouverte, à sa droite (C83).
+    /// The bar, stuck to the bottom; with the table open, to its right (C83).
     pub(super) fn status_bar(&self, round: Corners<Pixels>, _: &mut Context<Self>) -> impl IntoElement {
         let p = self.base.palette;
         let (left, right) = self.status_text.clone();
@@ -187,13 +187,13 @@ impl Reader {
             .gap(px(24.))
             .border_t_1()
             .border_color(rgb(p.rule))
-            // Un gris léger, celui des blocs de code, dans les deux thèmes.
+            // A light grey, that of code blocks, in both themes.
             .bg(rgb(p.code_background))
-            // Les coins de la fenêtre : celui de gauche est à la table quand
-            // elle est ouverte.
+            // The corners of the window: the left one belongs to the table when
+            // it is open.
             .rounded_br(round.bottom_right)
             .when(!self.toc, |d| d.rounded_bl(round.bottom_left))
-            // La taille configurée, pas celle du zoom.
+            // The configured size, not the zoomed one.
             .text_size(px(self.base.status_size))
             .text_color(rgb(p.muted))
             .child(div().debug_selector(|| "status-left".into()).flex_1().min_w(px(0.)).truncate().child(left))
@@ -205,13 +205,13 @@ impl Reader {
 mod tests {
     use super::*;
 
-    // C82 — ce que la barre dit du fichier.
+    // C82 — what the bar says about the file.
     #[test]
     fn c82_file_labels() {
         assert_eq!(home_relative(Path::new("/home/x/notes/a.md"), Some(Path::new("/home/x"))), "~/notes/a.md");
         assert_eq!(home_relative(Path::new("/srv/a.md"), Some(Path::new("/home/x"))), "/srv/a.md");
         assert_eq!([size_label(512), size_label(7_480), size_label(1_234_567)], ["512 o", "7,5 Ko", "1,2 Mo"]);
-        assert_eq!([size_label(999), size_label(1000)], ["999 o", "1,0 Ko"], "borne des 1000 octets");
+        assert_eq!([size_label(999), size_label(1000)], ["999 o", "1,0 Ko"], "1000-byte boundary");
         assert_eq!(
             [endings(b"a\nb\n"), endings(b"a\r\nb\r\n"), endings(b"a\r\nb\n"), endings(b"a")],
             ["LF", "CRLF", "mixte", "LF"]
@@ -223,7 +223,7 @@ mod tests {
         let info = file_info(&bom).unwrap();
         assert_eq!((info.size, info.bom, info.endings), (8, true, "CRLF"));
         std::fs::write(&bom, b"# T\n").unwrap();
-        assert!(!file_info(&bom).unwrap().bom, "BOM vu sans BOM");
+        assert!(!file_info(&bom).unwrap().bom, "BOM seen without a BOM");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -232,12 +232,12 @@ mod tests {
         let doc = maud_doc::parse(
             "---\ntitre: un deux\n---\n\nUn deux trois, quatre !\n\n```rust\nfn code() {}\n```\n\n$$x + y$$\n\n```mermaid\ngraph TD\nA --> B\n```\n\n- cinq",
         );
-        assert_eq!(words(&doc), 5, "front matter, code, formule ou diagramme comptés");
+        assert_eq!(words(&doc), 5, "front matter, code, formula or diagram counted");
         assert_eq!(
             [reading(0), reading(1), reading(230), reading(231), reading(2140)],
             ["", "1 mot · ~1 min", "230 mots · ~1 min", "231 mots · ~2 min", "2\u{202f}140 mots · ~10 min"]
         );
-        assert_eq!(reading(1_234_567), "1\u{202f}234\u{202f}567 mots · ~5368 min", "chaque millier séparé");
+        assert_eq!(reading(1_234_567), "1\u{202f}234\u{202f}567 mots · ~5368 min", "each thousand separated");
     }
 
     #[test]
@@ -258,7 +258,7 @@ mod tests {
         );
     }
 
-    // C118 — en anglais, les nombres et les unités suivent la langue.
+    // C118 — in English, numbers and units follow the language.
     #[test]
     fn c118_english_numbers() {
         maud_doc::lang::set_local(Some(Lang::En));

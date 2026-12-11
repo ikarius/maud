@@ -1,4 +1,4 @@
-//! C11, C12 — lecture de la configuration.
+//! C11, C12 — reading the configuration.
 
 use std::path::Path;
 
@@ -8,7 +8,7 @@ fn ok(text: &str) -> (Config, Vec<String>) {
     parse(Path::new("/c/config.toml"), text).expect("configuration valide")
 }
 
-// C11 — le chemin suit XDG, puis HOME.
+// C11 — the path follows XDG, then HOME.
 #[test]
 fn c11_path_follows_xdg_then_home() {
     assert_eq!(path(Some("/x".into()), Some("/h".into())), Some("/x/maud/config.toml".into()));
@@ -18,14 +18,14 @@ fn c11_path_follows_xdg_then_home() {
     assert_eq!(path(None, Some("".into())), None, "HOME vide : pas de chemin relatif");
 }
 
-// C11 — absente : les défauts, sans message.
+// C11 — missing: the defaults, with no message.
 #[test]
 fn c11_missing_file_gives_defaults_silently() {
     let loaded = load(Path::new("/nulle/part/config.toml"));
     assert_eq!(loaded, Ok((Config::default(), Vec::new())));
 }
 
-// C11 — partielle : chaque clé absente garde son défaut, dans chaque section.
+// C11 — partial: each missing key keeps its default, in each section.
 #[test]
 fn c11_partial_file_keeps_defaults_per_key() {
     let (c, ignored) = ok(
@@ -73,7 +73,7 @@ mode = "dark"
     assert_eq!(c.theme.mode, Mode::Dark);
 }
 
-// C12 — invalide : erreur avec chemin, ligne et colonne.
+// C12 — invalid: error with path, line and column.
 #[test]
 fn c12_invalid_file_reports_line_and_column() {
     let err = parse(Path::new("/c/config.toml"), "[layout]\nmax_width = \"large\"\n").unwrap_err();
@@ -84,7 +84,7 @@ fn c12_invalid_file_reports_line_and_column() {
     assert!(err.starts_with("/c/config.toml:1:"), "{err}");
 }
 
-// C12 — une clé inconnue est nommée ; les autres valeurs s'appliquent.
+// C12 — an unknown key is named; the other values apply.
 #[test]
 fn c12_unknown_key_is_named_and_the_rest_applies() {
     let (c, ignored) = ok("[code]\ntab_width = 2\nline_numbers = true\n\n[layout]\nmax_widht = 60\n");
@@ -99,7 +99,7 @@ fn c12_unknown_key_is_named_and_the_rest_applies() {
     );
 }
 
-// C11 — sections vides : les défauts, sans clé ignorée.
+// C11 — empty sections: the defaults, with no ignored key.
 #[test]
 fn c11_empty_sections_keep_defaults() {
     assert_eq!(
@@ -108,7 +108,7 @@ fn c11_empty_sections_keep_defaults() {
     );
 }
 
-// C11 — illisible : l'erreur est dite, avec le chemin.
+// C11 — unreadable: the error is reported, with the path.
 #[test]
 fn c11_unreadable_file_is_an_error() {
     let dir = std::env::temp_dir();
@@ -116,15 +116,15 @@ fn c11_unreadable_file_is_an_error() {
     assert!(err.starts_with(&dir.display().to_string()), "{err}");
 }
 
-// C12 — la colonne se compte en caractères, pas en octets.
+// C12 — the column is counted in characters, not bytes.
 #[test]
 fn c12_column_counts_characters() {
     let err = parse(Path::new("/c"), "[fonts.body]\nfamily = \"é\"; size = 1\n").unwrap_err();
     assert!(err.starts_with("/c:2:13 : "), "{err}");
 }
 
-// C115 — la clé `language` l'emporte ; une valeur inconnue se signale et
-// laisse la langue de l'environnement.
+// C115 — the `language` key wins; an unknown value is reported and
+// leaves the environment's language.
 #[test]
 fn c115_language_key() {
     use maud_doc::lang::Lang;
@@ -140,8 +140,8 @@ fn c115_language_key() {
         "valeur inconnue : la langue de la session"
     );
     assert_eq!(lang("language = \"fr\"\n").0.resolve(Lang::En), Lang::Fr, "la clé passe avant la session");
-    // Relue après une configuration anglaise, une configuration sans clé
-    // parle la langue de la session (le français en test), pas l'ancienne.
+    // Read after an English configuration, a configuration without the key
+    // speaks the session's language (French in tests), not the previous one.
     maud_doc::lang::set_local(Some(Lang::En));
     let (_, said_after) = lang("[code]\nline_numbrs = true\n");
     maud_doc::lang::set_local(None);
@@ -150,7 +150,7 @@ fn c115_language_key() {
         "messages dans la langue précédente : {said_after:?}"
     );
     assert!(said.iter().any(|m| m.contains("langue inconnue « de »")), "valeur inconnue tue : {said:?}");
-    // Les messages parlent la langue demandée.
+    // The messages speak the requested language.
     let (_, said) = lang("language = \"en\"\n[code]\nline_numbrs = true\n");
     assert!(
         said.iter().any(|m| m.contains("unknown key `code.line_numbrs`")),

@@ -1,6 +1,6 @@
-//! `maud <fichier.md>` : ouvre le document dans une fenêtre ; `maud` seul,
-//! l'accueil (C108) ; `maud --demo <scénario> <fichier.md>`, une démo
-//! jouée seule, à filmer (C111).
+//! `maud <file.md>`: opens the document in a window; `maud` alone, the
+//! welcome page (C108); `maud --demo <scenario> <file.md>`, a demo that
+//! plays by itself, to be filmed (C111).
 
 mod config;
 mod demo;
@@ -17,7 +17,7 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let config = user_config();
     let mut args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
-    // La démo : son scénario, lu et vérifié avant toute fenêtre (C111).
+    // The demo: its scenario, read and checked before any window (C111).
     let demo = if args.first().is_some_and(|a| a.as_os_str() == "--demo") {
         let Some(scenario) = args.get(1).cloned() else {
             eprintln!(
@@ -48,7 +48,7 @@ fn main() -> ExitCode {
         view::open("Maud".into(), || maud_doc::parse(""), None, home, config.0, config.1, demo);
         return ExitCode::SUCCESS;
     };
-    // Lu avant toute fenêtre : un fichier illisible n'ouvre rien.
+    // Read before any window: an unreadable file opens nothing.
     let source = match std::fs::read_to_string(&path) {
         Ok(source) => source,
         Err(err) => {
@@ -58,15 +58,15 @@ fn main() -> ExitCode {
     };
     let title = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
     let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
-    // L'analyse (coloration comprise) tourne pendant que la fenêtre s'initialise.
+    // Parsing (highlighting included) runs while the window initializes.
     let parsing = std::thread::spawn(move || maud_doc::parse(&source));
-    view::open(title, move || parsing.join().expect("analyse du document"), Some(path), dir, config.0, config.1, demo);
+    view::open(title, move || parsing.join().expect("document parsing"), Some(path), dir, config.0, config.1, demo);
     ExitCode::SUCCESS
 }
 
-/// Une configuration illisible ou invalide n'empêche pas d'ouvrir (C12).
+/// An unreadable or invalid configuration does not prevent opening (C12).
 fn user_config() -> (config::Config, Option<PathBuf>) {
-    // La langue de l'environnement, le temps de lire la configuration (C115).
+    // The language of the environment, while the configuration is being read (C115).
     maud_doc::lang::set(maud_doc::lang::Lang::of_env());
     let config_path = config::user_path();
     let config = match config_path.as_deref().map(config::load) {

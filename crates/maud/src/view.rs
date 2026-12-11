@@ -1,7 +1,7 @@
-//! La fenêtre : une colonne de texte centrée, rien autour.
+//! The window: a centred column of text, nothing around it.
 //!
-//! Polices, tailles et couleurs viennent de l'aspect résolu (`look`), lui-même
-//! tiré de la configuration, relue à chaud (C47).
+//! Fonts, sizes and colours come from the resolved look (`look`), itself
+//! drawn from the configuration, reloaded live (C47).
 
 use gpui::{
     AnyElement, App, Application, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase, ElementId, FocusHandle,
@@ -42,7 +42,7 @@ use frame::{borders, corners, opening_size, screen_size, window_decorations};
 use page::{Built, Goal, Page, Sheet};
 
 const GAP: f32 = 16.;
-/// Marge horizontale de la colonne, de chaque côté.
+/// Horizontal margin of the column, on each side.
 const SIDE: f32 = 32.;
 
 const CONTEXT: &str = "Reader";
@@ -76,39 +76,39 @@ actions!(
     ]
 );
 
-/// Un document de l'historique, et où on le lisait (C77).
+/// A document of the history, and where it was being read (C77).
 #[derive(Debug, Clone)]
 struct Place {
     path: PathBuf,
     mark: Mark,
 }
 
-/// Ce qu'on fait d'un document chargé : un nouveau, ouvert sur une ancre, ou
-/// un pas dans l'historique (C77).
+/// What to do with a loaded document: a new one, opened at an anchor, or
+/// a step in the history (C77).
 enum Step {
     New(Option<String>),
     Back,
     Forward,
 }
 
-/// Le zoom, en dixièmes de la taille configurée : de 50 % à 300 % (C71).
+/// The zoom, in tenths of the configured size: from 50 % to 300 % (C71).
 const ZOOM_MIN: i32 = 5;
-/// Le délai qui regroupe les images prêtes en un seul rendu (C96).
+/// The delay that groups ready pictures into a single render (C96).
 const PICTURES_SETTLE: std::time::Duration = std::time::Duration::from_millis(80);
-/// Le temps où le bouton d'un bloc de code dit « Copié » (C89).
+/// How long the button of a code block says “Copied” (C89).
 const COPIED_FOR: std::time::Duration = std::time::Duration::from_millis(1500);
-/// Le temps où le bandeau d'un message reste après le dernier (C109).
+/// How long the banner of a message stays after the last one (C109).
 const NOTICE_FOR: std::time::Duration = std::time::Duration::from_secs(4);
-/// Le silence après le dernier pas d'une rafale de zoom (C85).
+/// The quiet after the last step of a zoom burst (C85).
 const ZOOM_SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
 const ZOOM_MAX: i32 = 30;
-/// Sur un pavé tactile, la molette arrive en pixels : un pas tous les 40 px.
+/// On a touchpad, the wheel comes in pixels: one step every 40 px.
 const ZOOM_PIXELS: f32 = 40.;
 
-/// La largeur du panneau de la table des matières.
+/// The width of the table of contents panel.
 const TOC_WIDTH: f32 = 280.;
 
-/// Une recherche ouverte : sa requête, ses occurrences, la courante (C61).
+/// An open search: its query, its matches, the current one (C61).
 #[derive(Default)]
 struct Search {
     query: String,
@@ -117,7 +117,7 @@ struct Search {
 }
 
 impl Search {
-    /// « 2/5 » ; rien tant que la requête est vide.
+    /// “2/5”; nothing while the query is empty.
     fn label(&self) -> String {
         match (self.query.is_empty(), self.found.len()) {
             (true, _) => String::new(),
@@ -130,185 +130,185 @@ impl Search {
 pub struct Reader {
     doc: Document,
     selection: Selection,
-    /// Le texte de chaque feuille tel que dessiné à la dernière image, par
-    /// numéro de feuille ; `None` si elle n'a pas été dessinée.
+    /// The text of each leaf as drawn in the last frame, by
+    /// leaf number; `None` if it was not drawn.
     layouts: Vec<Option<TextLayout>>,
-    /// Par feuille, les formules prêtes remplacées à l'affichage (C57) : les
-    /// positions de la souris se ramènent au modèle par elles.
+    /// Per leaf, the ready formulas replaced on display (C57): mouse
+    /// positions are mapped back to the model through them.
     splices: Vec<Vec<Splice>>,
-    /// Où les formules inline ont été peintes à la dernière image.
+    /// Where the inline formulas were painted in the last frame.
     #[cfg(test)]
     pub(crate) painted: std::rc::Rc<std::cell::RefCell<Vec<(LeafId, Bounds<Pixels>)>>>,
-    /// Un glisser parti d'un simple clic est en cours : lui seul déplace la tête.
+    /// A drag started from a single click is under way: it alone moves the head.
     dragging: bool,
-    /// Le lien sous le dernier appui, ouvert si le clic s'achève sans sélection.
+    /// The link under the last press, opened if the click ends without a selection.
     pressed_link: Option<String>,
-    /// Le dossier du document : les images relatives s'y résolvent.
+    /// The document's folder: relative images resolve against it.
     dir: PathBuf,
     config: Config,
     fonts: FontPicker,
     appearance: WindowAppearance,
-    /// L'aspect affiché : celui de la configuration (`base`), agrandi du zoom.
+    /// The displayed look: the configuration's (`base`), enlarged by the zoom.
     look: Look,
     base: Look,
-    /// Le zoom en dixièmes (10 : la taille configurée), et ce que la molette
-    /// en pixels a accumulé vers le pas suivant (C71).
+    /// The zoom in tenths (10: the configured size), and what the pixel wheel
+    /// has accumulated towards the next step (C71).
     zoom: i32,
     zoom_pixels: f32,
-    /// Les surveillances (configuration, document), tant que la fenêtre vit.
-    /// La surveillance du document, puis de la configuration (C14, C47) :
-    /// tombée, sa relecture s'arrête.
+    /// The watches (configuration, document), while the window lives.
+    /// The watch on the document, then on the configuration (C14, C47):
+    /// dropped, its reloading stops.
     doc_watch: Option<Watch>,
-    /// Le front matter est montré (C80) : la configuration le décide à
-    /// l'ouverture, Ctrl+M ensuite.
+    /// The front matter is shown (C80): the configuration decides at
+    /// opening, Ctrl+M afterwards.
     front_matter: bool,
-    /// La barre de statut est montrée, ce qu'elle dit du fichier, et ce qui
-    /// la redessine pour que la date reste juste (C83).
+    /// The status bar is shown, what it says about the file, and what
+    /// redraws it so that the date stays right (C83).
     status: bool,
     file: Option<status::FileInfo>,
     status_tick: Option<gpui::Task<()>>,
-    /// Le zoom visé par une rafale en cours, et ce qui l'appliquera (C85).
+    /// The zoom aimed at by a burst under way, and what will apply it (C85).
     pending_zoom: Option<i32>,
-    /// La fiche des gestes est montrée (C86).
+    /// The gesture sheet is shown (C86).
     help: bool,
-    /// Le bloc de code tout juste copié par son bouton, et ce qui l'oubliera
+    /// The code block just copied by its button, and what will forget it
     /// (C89).
     copied: Option<LeafId>,
     copied_task: Option<gpui::Task<()>>,
-    /// Le dernier message dit, le temps de son bandeau (C109).
+    /// The last message said, for the time of its banner (C109).
     notice: Option<String>,
     notice_task: Option<gpui::Task<()>>,
-    /// Le thème affiché est l'inverse du thème retenu (C87).
+    /// The displayed theme is the inverse of the chosen theme (C87).
     inverted: bool,
     zoom_task: Option<gpui::Task<()>>,
-    /// Son texte, calculé après le dessin : les positions des titres ne sont
-    /// connues qu'alors.
+    /// Its text, computed after drawing: the positions of the headings are
+    /// only known then.
     status_text: (String, String),
-    /// Le fichier affiché, s'il y en a un, et l'historique (C77).
+    /// The displayed file, if there is one, and the history (C77).
     path: Option<PathBuf>,
-    /// Lancé sans fichier : la page d'accueil, jusqu'au premier ouvert
+    /// Launched without a file: the welcome page, until the first one opened
     /// (C108).
     welcome: bool,
-    /// Le logo de l'accueil, rastérisé pour un fond et une échelle (C108).
+    /// The welcome logo, rasterised for a background and a scale (C108).
     logo: Option<(u32, f32, std::sync::Arc<gpui::RenderImage>)>,
-    /// Les sélecteurs de fichiers demandés, pour les tests (C108).
+    /// The file pickers requested, for the tests (C108).
     #[cfg(test)]
     prompted: usize,
     back: Vec<Place>,
     forward: Vec<Place>,
-    /// L'ancre où ouvrir le document qu'un lien vient de charger (C76).
+    /// The anchor at which to open the document a link has just loaded (C76).
     anchor: Option<String>,
     config_watch: Option<Watch>,
-    /// Le défilement de la page virtualisée.
+    /// The scrolling of the virtualised page.
     scroll: Page,
-    /// Ce que l'image en cours partage entre ses blocs, et ce qu'elle a bâti.
+    /// What the current frame shares between its blocks, and what it has built.
     sheet: Option<Sheet>,
     built: Built,
-    /// Le numéro du document affiché : changé, la table des hauteurs et le
-    /// cache des images repartent (C98, C100).
+    /// The number of the displayed document: when it changes, the height table and
+    /// the picture cache start over (C98, C100).
     doc_gen: usize,
-    /// Par bloc de premier niveau, ses feuilles ; par feuille, son bloc (C97).
+    /// Per top-level block, its leaves; per leaf, its block (C97).
     block_leaves: Vec<std::ops::Range<LeafId>>,
     leaf_block: Vec<usize>,
-    /// Les id stables des blocs à état (C50), calculés par document.
+    /// The stable ids of the stateful blocks (C50), computed per document.
     ids: HashMap<(&'static str, LeafId), usize>,
-    /// Les occurrences de la recherche, par feuille, et si c'est la courante.
+    /// The search matches, per leaf, and whether each is the current one.
     found_map: HashMap<LeafId, Vec<(std::ops::Range<usize>, bool)>>,
-    /// Les images servies à l'image en cours, et celles gardées depuis le
-    /// dernier changement de document ou d'apparence (C98).
+    /// The pictures served to the current frame, and those kept since the
+    /// last change of document or appearance (C98).
     used: HashMap<u64, Job>,
     kept: HashMap<u64, Job>,
     kept_for: Option<(usize, u64)>,
-    /// Un saut vers une feuille, réglé après chaque image (C101).
+    /// A jump to a leaf, settled after each frame (C101).
     goal: Option<Goal>,
-    /// Ce qu'un grand pas au clavier doit encore parcourir (C102).
+    /// What a large keyboard step still has to travel (C102).
     pending_scroll: f32,
-    /// Le bloc modifié qu'un rechargement doit montrer (C110).
+    /// The modified block a reload must show (C110).
     follow: Option<usize>,
-    /// Le dernier chargement demandé ; un retour plus ancien se perd (C114).
+    /// The last load requested; an older return is lost (C114).
     load_gen: u64,
-    /// La génération du document dont les tables dérivées sont tirées (C112).
+    /// The generation of the document the derived tables are drawn from (C112).
     derived_for: usize,
-    /// Le bloc en haut de la liste à chaque image, pour les tests (C103).
+    /// The block at the top of the list in each frame, for the tests (C103).
     #[cfg(test)]
     tops: Vec<usize>,
-    /// À chaque image d'un saut : la position de la vue si la cible était
-    /// peinte, rien sinon, pour les tests (C106).
+    /// In each frame of a jump: the position of the view if the target was
+    /// painted, nothing otherwise, for the tests (C106).
     #[cfg(test)]
     jump_trace: Vec<Option<f32>>,
-    /// Depuis un rechargement, où tenir la vue : réappliqué à chaque image
-    /// jusqu'à ce que l'utilisateur fasse défiler (C15).
+    /// Since a reload, where to hold the view: reapplied in each frame
+    /// until the user scrolls (C15).
     restore: Option<Mark>,
-    /// La dernière position posée pour la marque, un bloc et son décalage ou
-    /// `usize::MAX` et des pixels du document (C113) : la vue ne se repose que
-    /// si la cible change, jamais en boucle contre gpui qui la borne.
+    /// The last position set for the mark, a block and its offset or
+    /// `usize::MAX` and document pixels (C113): the view is only set again
+    /// if the target changes, never in a loop against gpui, which clamps it.
     applied: Option<(usize, f32)>,
-    /// Le bloc de la marque, retrouvé dans le document affiché, et la part
-    /// de sa hauteur au-dessus de la vue (C113).
+    /// The block of the mark, found again in the displayed document, and the part
+    /// of its height above the view (C113).
     restore_block: Option<(usize, f32)>,
-    /// Les images calculées, rendues ou en cours (C51, C58).
+    /// The computed pictures, rendered or in progress (C51, C58).
     pictures: Pictures,
-    /// La date et la taille de chaque image locale au dernier chargement : une
-    /// image qui en change est relue (C53).
+    /// The date and size of each local image at the last load: an
+    /// image whose date or size changes is read again (C53).
     image_stamps: HashMap<PathBuf, Stamp>,
-    /// Les images à relire, évincées à la prochaine image, où la fenêtre
-    /// permet aussi de libérer l'atlas.
+    /// The images to read again, evicted in the next frame, where the window
+    /// also allows freeing the atlas.
     stale_images: Vec<PathBuf>,
-    /// La taille d'origine des images locales, en px, mesurée une fois (C74) ;
-    /// `None` : illisible.
+    /// The original size of local images, in px, measured once (C74);
+    /// `None`: unreadable.
     natural: std::cell::RefCell<HashMap<PathBuf, Option<gpui::Size<f32>>>>,
-    /// Les messages dits sur stderr, pour que les tests les voient (C14).
+    /// The messages said on stderr, so that the tests see them (C14).
     #[cfg(test)]
     said: Vec<String>,
     focus: FocusHandle,
-    /// La table des matières est affichée (C60).
+    /// The table of contents is displayed (C60).
     toc: bool,
-    /// La recherche ouverte, s'il y en a une (C61).
+    /// The open search, if there is one (C61).
     search: Option<Search>,
-    /// La souris est sur un lien suivi au dernier mouvement : quand cela
-    /// change, la fenêtre se redessine et le curseur se décide (C67).
+    /// The mouse was over a followed link at the last move: when that
+    /// changes, the window redraws and the cursor is decided (C67).
     over_link: bool,
-    /// En test : les décorations imposées (la fenêtre de test n'en a pas), les
-    /// demandes faites au système de fenêtrage, le curseur demandé.
+    /// In tests: the imposed decorations (the test window has none), the
+    /// requests made to the windowing system, the cursor requested.
     #[cfg(test)]
     pub(crate) decorations: Option<gpui::Decorations>,
-    /// Le dernier titre donné à la fenêtre : celle de test ne le rend pas.
+    /// The last title given to the window: the test window does not render it.
     #[cfg(test)]
     pub(crate) title: Option<String>,
     #[cfg(test)]
     frames: Vec<Frame>,
     #[cfg(test)]
     cursor: std::rc::Rc<std::cell::Cell<CursorStyle>>,
-    /// Les `TextRun` de chaque feuille à la dernière image, pour que les tests
-    /// voient ce qui est vraiment peint (C45, C46).
+    /// The `TextRun`s of each leaf in the last frame, so that the tests
+    /// see what is really painted (C45, C46).
     #[cfg(test)]
     drawn: Vec<Option<Vec<TextRun>>>,
-    /// Par tableau dessiné, ses dégradés gauche et droit (C91).
+    /// Per drawn table, its left and right fades (C91).
     #[cfg(test)]
     fades: Vec<(bool, bool)>,
-    /// Le défilement de chaque tableau, d'une image à l'autre, et l'étendue
-    /// qu'ils avaient à la dernière : changée, les dégradés se redessinent
+    /// The scrolling of each table, from one frame to the next, and the extent
+    /// they had in the last one: when it changes, the fades are redrawn
     /// (C91).
     table_scrolls: std::cell::RefCell<HashMap<usize, ScrollHandle>>,
     table_extent: f32,
-    /// L'entrée marquée de la table des matières, et le défilement de la
-    /// table, qui la garde en vue (C93).
+    /// The highlighted entry of the table of contents, and the scrolling of the
+    /// table, which keeps it in view (C93).
     toc_current: Option<usize>,
     toc_scroll: ScrollHandle,
-    /// La barre de position passagère (C94) : le défilement vu à la
-    /// dernière image, si elle est montrée, et ce qui la cachera.
+    /// The transient position bar (C94): the scrolling seen in the
+    /// last frame, if it is shown, and what will hide it.
     last_offset: Option<Pixels>,
     position: bool,
     position_task: Option<gpui::Task<()>>,
-    /// Le rendu qui montrera les images prêtes depuis le dernier (C96).
+    /// The render that will show the pictures ready since the last one (C96).
     pictures_task: Option<gpui::Task<()>>,
     #[cfg(test)]
     renders: usize,
 }
 
-/// `doc` rend le document : appelé une fois l'application prête, il laisse
-/// l'analyse se faire pendant l'initialisation. `doc_path` est surveillé et
-/// rechargé à chaque changement (C14) ; `config_path`, s'il y en a un, aussi.
+/// `doc` returns the document: called once the application is ready, it lets
+/// parsing happen during initialisation. `doc_path` is watched and
+/// reloaded on each change (C14); `config_path`, if there is one, too.
 pub fn open(
     title: String,
     doc: impl FnOnce() -> Document + 'static,
@@ -322,7 +322,7 @@ pub fn open(
         bind_keys(cx);
         let fonts = FontPicker::from_system(cx.text_system().all_font_names());
         let doc = doc();
-        // Sous Wayland, gpui n'a pas d'écran principal : les écrans connus (C64).
+        // Under Wayland, gpui has no primary display: the known displays (C64).
         let primary = cx.primary_display().map(|d| d.bounds().size);
         let screens: Vec<_> = cx.displays().iter().map(|d| d.bounds().size).collect();
         let bounds = Bounds::centered(None, opening_size(screen_size(primary, &screens)), cx);
@@ -330,20 +330,20 @@ pub fn open(
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions { title: Some(title.into()), ..Default::default() }),
             app_id: Some("maud".into()),
-            // GNOME ne dessine pas de décorations : la fenêtre s'en charge (C63).
+            // GNOME draws no decorations: the window takes care of them (C63).
             window_decorations: Some(window_decorations(std::env::var("XDG_CURRENT_DESKTOP").ok().as_deref())),
             ..Default::default()
         };
         let window = cx
             .open_window(options, |window, cx| cx.new(|cx| Reader::new(doc, dir, config, fonts, window, cx)))
-            .expect("ouverture de la fenêtre");
+            .expect("opening the window");
         window
             .update(cx, |reader, _, cx| match doc_path {
                 Some(path) => reader.watch_doc(path, cx),
                 None => reader.welcome = true,
             })
             .ok();
-        // La démo, dans la fenêtre à sa taille (C111).
+        // The demo, in the window at its size (C111).
         if let Some(steps) = demo {
             window.update(cx, |reader, window, cx| reader.play(steps, window, cx)).ok();
         }
@@ -408,7 +408,7 @@ impl Reader {
     ) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus);
-        // `auto` suit l'apparence du système (C45).
+        // `auto` follows the system appearance (C45).
         cx.observe_window_appearance(window, |r, window, cx| r.appearance_changed(window.appearance(), cx)).detach();
         let appearance = window.appearance();
         let look = resolve_look(&config, &mut fonts, appearance);
@@ -514,11 +514,11 @@ impl Reader {
         }
     }
 
-    /// L'apparence du système a changé : en `auto`, la palette suit (C45).
+    /// The system appearance has changed: in `auto`, the palette follows (C45).
     pub(crate) fn appearance_changed(&mut self, appearance: WindowAppearance, cx: &mut Context<Self>) {
         self.appearance = appearance;
-        // Seule la palette dépend de l'apparence : ni polices ni nombres à
-        // revoir, ni avertissements à répéter (Wayland l'annonce en plusieurs fois).
+        // Only the palette depends on the appearance: no fonts or numbers to
+        // revisit, no warnings to repeat (Wayland announces it in several goes).
         self.base.palette = self.shown_palette();
         self.look.palette = self.base.palette;
         cx.notify();
@@ -535,19 +535,19 @@ impl Reader {
         cx.notify();
     }
 
-    /// Une configuration relue : appliquée si elle est valide, sinon l'aspect
-    /// en cours reste et l'erreur est dite (C47).
+    /// A reloaded configuration: applied if it is valid, otherwise the current
+    /// look stays and the error is said (C47).
     pub(crate) fn reload(&mut self, loaded: Loaded, cx: &mut Context<Self>) {
         match loaded {
             Ok((config, ignored)) => {
                 apply_language(&config);
                 ignored.iter().for_each(|m| self.say(cx, m.clone()));
-                // Le zoom en cours survit à une configuration relue (C71).
+                // The current zoom survives a reloaded configuration (C71).
                 self.base = resolve_look(&config, &mut self.fonts, self.appearance);
-                // L'inversion tient à la palette que la configuration retient (C87).
+                // The inversion applies to the palette the configuration chooses (C87).
                 self.base.palette = shown_palette(config.theme.mode, self.appearance, self.inverted);
                 self.look = self.base.zoomed(self.zoom as f32 / 10.);
-                // La clé changée s'applique ; inchangée, la bascule tient (C80).
+                // A changed key applies; unchanged, the toggle holds (C80).
                 if config.layout.status_bar != self.config.layout.status_bar {
                     self.set_status(config.layout.status_bar, cx);
                 }
@@ -564,7 +564,7 @@ impl Reader {
         }
     }
 
-    /// Dit `message` sur stderr, et dans un bandeau 4 s après le dernier
+    /// Says `message` on stderr, and in a banner until 4 s after the last
     /// message (C109).
     fn say(&mut self, cx: &mut Context<Self>, message: String) {
         eprintln!("{}", maud_doc::tr!("maud : {message}", "maud: {message}"));
@@ -582,7 +582,7 @@ impl Reader {
         cx.notify();
     }
 
-    /// Surveille le document et le recharge à chaque changement (C14).
+    /// Watches the document and reloads it on each change (C14).
     pub(crate) fn watch_doc(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         self.file = status::file_info(&path);
         self.path = Some(path.clone());
@@ -598,7 +598,7 @@ impl Reader {
         }
     }
 
-    /// Surveille la configuration et la relit à chaque changement (C47).
+    /// Watches the configuration and rereads it on each change (C47).
     pub(crate) fn watch_config(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         match watch(&path) {
             Ok(w) => self.config_watch = Some(self.follow(path, w, config::load, Self::reload, cx)),
@@ -610,10 +610,10 @@ impl Reader {
         }
     }
 
-    /// Relit `path` par `load`, hors du fil de l'interface, à chaque changement
-    /// signalé par `w`, et rend le résultat à `apply` ; une rafale
-    /// d'événements (écriture puis renommage) ne relit qu'une fois. Rend la
-    /// surveillance, à garder tant qu'on suit.
+    /// Rereads `path` with `load`, off the interface thread, on each change
+    /// signalled by `w`, and hands the result to `apply`; a burst
+    /// of events (write then rename) rereads only once. Returns the
+    /// watch, to keep as long as we follow.
     fn follow<T: Send + 'static>(
         &mut self,
         path: PathBuf,
@@ -638,14 +638,14 @@ impl Reader {
         w
     }
 
-    /// Des fichiers déposés sur la fenêtre (C75) : le premier Markdown, lu
-    /// hors du fil de l'interface, remplace le document ; aucun, ou
-    /// illisible, et rien ne change.
+    /// Files dropped on the window (C75): the first Markdown one, read
+    /// off the interface thread, replaces the document; none, or
+    /// unreadable, and nothing changes.
     pub(crate) fn drop_files(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         self.open_in(move || dropped(&paths), Step::New(None), window, cx);
     }
 
-    /// Le document précédent (C77), à l'endroit où on le lisait.
+    /// The previous document (C77), at the place where it was being read.
     fn back(&mut self, _: &Back, window: &mut Window, cx: &mut Context<Self>) {
         self.step(Step::Back, window, cx);
     }
@@ -654,8 +654,8 @@ impl Reader {
         self.step(Step::Forward, window, cx);
     }
 
-    /// Une relecture de `path` : appliquée seulement s'il est toujours le
-    /// fichier affiché ; celle d'un fichier quitté se perd (C114).
+    /// A reread of `path`: applied only if it is still the
+    /// displayed file; that of a file left behind is lost (C114).
     fn reload_at(&mut self, (path, loaded): (PathBuf, Result<Document, String>), cx: &mut Context<Self>) {
         if self.path.as_ref() == Some(&path) {
             self.reload_doc(loaded, cx);
@@ -668,8 +668,8 @@ impl Reader {
         self.open_in(move || load_doc(&path).map(|doc| (path, doc)), step, window, cx);
     }
 
-    /// Lit un document par `load`, hors du fil de l'interface, et l'ouvre à
-    /// la place de l'affiché, sur `anchor` s'il y en a une ; une erreur se dit.
+    /// Reads a document with `load`, off the interface thread, and opens it in
+    /// place of the displayed one, at `anchor` if there is one; an error is said.
     fn open_in(
         &mut self,
         load: impl FnOnce() -> Result<(PathBuf, Document), String> + Send + 'static,
@@ -677,7 +677,7 @@ impl Reader {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // Seul le dernier chargement demandé s'applique (C114).
+        // Only the last load requested applies (C114).
         self.load_gen += 1;
         let token = self.load_gen;
         cx.spawn_in(window, async move |this, cx| {
@@ -685,7 +685,7 @@ impl Reader {
             this.update_in(cx, |r, window, cx| match loaded {
                 _ if r.load_gen != token => {}
                 Ok((path, doc)) => {
-                    // Le document quitté, et où on le lisait.
+                    // The document left, and where it was being read.
                     let here = r.path.clone().map(|path| Place { path, mark: r.mark() });
                     let (anchor, mark) = match step {
                         Step::New(anchor) => {
@@ -706,7 +706,7 @@ impl Reader {
                     };
                     r.replace_doc(path, doc, window, cx);
                     r.anchor = anchor;
-                    // Revenu dans l'historique : là où on lisait (C15, C77).
+                    // Back in the history: where we were reading (C15, C77).
                     if mark.is_some() {
                         r.restore = mark;
                         r.applied = None;
@@ -719,8 +719,8 @@ impl Reader {
         .detach();
     }
 
-    /// Une fois le nouveau document dessiné, la vue va à l'ancre demandée
-    /// (C76) ; une ancre inconnue la laisse en haut.
+    /// Once the new document is drawn, the view goes to the requested anchor
+    /// (C76); an unknown anchor leaves it at the top.
     fn go_to_anchor(&mut self, cx: &mut Context<Self>) {
         let Some(anchor) = self.anchor.take() else { return };
         if let Some(leaf) = self.doc.target(&anchor) {
@@ -728,8 +728,8 @@ impl Reader {
         }
     }
 
-    /// Un autre document prend la fenêtre : montré depuis son début, ses
-    /// images relatives à son dossier, et c'est lui qu'on surveille (C75).
+    /// Another document takes the window: shown from its start, its
+    /// images relative to its folder, and it is the one being watched (C75).
     fn replace_doc(&mut self, path: PathBuf, doc: Document, window: &mut Window, cx: &mut Context<Self>) {
         self.welcome = false;
         self.dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -748,19 +748,19 @@ impl Reader {
         cx.notify();
     }
 
-    /// Un document rechargé remplace l'affiché ; illisible, l'affiché reste
-    /// (C14) ; identique, rien ne change. La sélection et les positions de
-    /// l'ancien ne valent plus (C49) ; la vue se tient au titre qu'elle
-    /// montrait (C15).
+    /// A reloaded document replaces the displayed one; unreadable, the displayed one stays
+    /// (C14); identical, nothing changes. The selection and positions of
+    /// the old one no longer hold (C49); the view holds to the heading it
+    /// was showing (C15).
     pub(crate) fn reload_doc(&mut self, loaded: Result<Document, String>, cx: &mut Context<Self>) {
         if let Ok(doc) = &loaded {
-            // Ce que la barre de statut dit du fichier (C83).
+            // What the status bar says about the file (C83).
             if let Some(path) = &self.path {
                 self.file = status::file_info(path);
                 cx.notify();
             }
-            // Avant tout : même un document identique (`:w`) relit ses images
-            // modifiées (C53).
+            // First of all: even an identical document (`:w`) rereads its modified
+            // images (C53).
             let changed = changed_images(doc, &self.dir, &mut self.image_stamps);
             if !changed.is_empty() {
                 self.stale_images.extend(changed);
@@ -770,11 +770,11 @@ impl Reader {
         match loaded {
             Ok(doc) if doc == self.doc => {}
             Ok(doc) => {
-                // La zone modifiée, hors de vue : la vue y sautera (C110).
+                // The modified zone, out of view: the view will jump to it (C110).
                 self.follow = self.zone_to_follow(&doc);
-                // Une marque déjà posée vaut tant que l'utilisateur n'a pas
-                // défilé : celle d'un état intermédiaire (fichier tronqué, pas
-                // encore dessiné) ne la remplace pas.
+                // A mark already set holds as long as the user has not
+                // scrolled: that of an intermediate state (truncated file, not
+                // yet drawn) does not replace it.
                 if self.restore.is_none() {
                     self.restore = Some(self.mark());
                     self.applied = None;
@@ -786,9 +786,9 @@ impl Reader {
         }
     }
 
-    /// Installe `doc` : tout ce qui dépend du document affiché repart de lui,
-    /// d'un coup, avant toute image (C112). Les occurrences se recalculent :
-    /// les anciennes plages ne désignent plus rien.
+    /// Installs `doc`: everything that depends on the displayed document starts over from it,
+    /// at once, before any frame (C112). The matches are recomputed:
+    /// the old ranges no longer designate anything.
     fn install(&mut self, doc: Document) {
         self.doc = doc;
         self.doc_gen += 1;
@@ -802,8 +802,8 @@ impl Reader {
         self.find(false);
     }
 
-    /// Les tables tirées du document : feuilles de chaque bloc, bloc de
-    /// chaque feuille, id stables, mises en page vides à sa taille (C112).
+    /// The tables drawn from the document: leaves of each block, block of
+    /// each leaf, stable ids, empty layouts at its size (C112).
     fn derive(&mut self) {
         let n = self.doc.leaves.len();
         self.layouts = vec![None; n];
@@ -823,8 +823,8 @@ impl Reader {
         self.derived_for = self.doc_gen;
     }
 
-    /// Le bloc où amener la vue après un rechargement vers `new` : la zone
-    /// modifiée, si elle est unique, montrée et hors de vue (C110).
+    /// The block to bring the view to after a reload towards `new`: the modified
+    /// zone, if it is unique, shown and out of view (C110).
     fn zone_to_follow(&self, new: &Document) -> Option<usize> {
         if !self.config.layout.follow_edits {
             return None;
@@ -836,8 +836,8 @@ impl Reader {
         (!hidden && !in_view).then_some(block)
     }
 
-    /// Les titres, à leur position dans le document : exacte s'ils sont
-    /// dessinés, celle de leur bloc sinon (C15, C101).
+    /// The headings, at their position in the document: exact if they are
+    /// drawn, that of their block otherwise (C15, C101).
     fn drawn_headings(&self) -> Vec<Heading<'_>> {
         self.doc
             .toc()
@@ -851,16 +851,16 @@ impl Reader {
         let top = self.scroll.list.logical_scroll_top();
         let height = self.scroll.block_height(top.item_ix);
         let part = if height > 0. { f32::from(top.offset_in_item) / height } else { 0. };
-        // Un titre dans la marge mesurée tient la vue au pixel (C15) ; plus
-        // loin, le bloc du haut (C113).
+        // A heading in the measured margin holds the view to the pixel (C15); further
+        // away, the top block (C113).
         if mark.far(page::OVERDRAW) {
             mark.block = self.doc.print(top.item_ix).map(|p| (p, part));
         }
         mark
     }
 
-    /// La marque retrouvée dans le document affiché : son bloc et la part de
-    /// sa hauteur au-dessus de la vue (C113).
+    /// The mark found again in the displayed document: its block and the part of
+    /// its height above the view (C113).
     pub(super) fn locate_mark(&mut self) {
         self.restore_block = self
             .restore
@@ -869,8 +869,8 @@ impl Reader {
             .and_then(|(print, part)| Some((self.doc.locate(print)?, *part)));
     }
 
-    /// Pose la vue sur le bloc de la marque, à la part voulue de sa hauteur
-    /// actuelle, mesurée ou estimée ; rien si elle y est déjà (C113).
+    /// Sets the view on the block of the mark, at the wanted part of its
+    /// current height, measured or estimated; nothing if it is already there (C113).
     pub(super) fn apply_block(&mut self, ix: usize, part: f32) -> bool {
         let offset = part * self.scroll.block_height(ix);
         if self.applied.is_some_and(|(i, o)| i == ix && (o - offset).abs() <= 0.5) {
@@ -881,10 +881,10 @@ impl Reader {
         true
     }
 
-    /// Une image vient d'être dessinée : la vue revient à sa marque si elle
-    /// s'en est écartée (nouveau document, contenu qui a pris sa taille).
-    /// Bornée au défilement possible et posée seulement quand elle change,
-    /// elle converge : pas de boucle d'images.
+    /// A frame has just been drawn: the view returns to its mark if it
+    /// has strayed from it (new document, content that has taken its size).
+    /// Clamped to the possible scrolling and set only when it changes,
+    /// it converges: no loop of frames.
     fn restore_scroll(&mut self, cx: &mut Context<Self>) {
         let Some(mark) = &self.restore else { return };
         if let Some((ix, part)) = self.restore_block {
@@ -903,8 +903,8 @@ impl Reader {
         cx.notify();
     }
 
-    /// Après une image : les diagrammes qu'elle n'a plus quittent le cache et
-    /// l'atlas, ceux qui lui manquent se rendent hors du fil de l'interface (C51).
+    /// After a frame: the diagrams it no longer has leave the cache and
+    /// the atlas, those it lacks are rendered off the interface thread (C51).
     fn sync_pictures(&mut self, used: &HashMap<u64, Job>, window: &mut Window, cx: &mut Context<Self>) {
         let (dropped, new) = self.pictures.sync(used);
         for image in dropped {
@@ -925,8 +925,8 @@ impl Reader {
         }
     }
 
-    /// Une image prête : un rendu dans `PICTURES_SETTLE`, partagé avec
-    /// celles qui le seront d'ici là (C96).
+    /// A picture is ready: a render within `PICTURES_SETTLE`, shared with
+    /// those that will be ready by then (C96).
     fn show_pictures(&mut self, cx: &mut Context<Self>) {
         if self.pictures_task.is_some() {
             return;
@@ -941,10 +941,10 @@ impl Reader {
         }));
     }
 
-    /// Les rectangles des feuilles, dans l'ordre de lecture.
-    /// Pendant la peinture (le curseur des liens), les blocs bâtis pour la
-    /// marge ont encore leurs mises en page, sans bornes : seuls comptent
-    /// ceux des blocs peints (C99).
+    /// The rectangles of the leaves, in reading order.
+    /// During painting (the link cursor), the blocks built for the
+    /// margin still have their layouts, without bounds: only those
+    /// of painted blocks count (C99).
     fn rects(&self) -> Vec<Option<Rect>> {
         let painted = self.built.painted.borrow();
         self.layouts
@@ -967,10 +967,10 @@ impl Reader {
     }
 
     fn layout(&self, leaf: LeafId) -> &TextLayout {
-        self.layouts[leaf].as_ref().expect("locate ne rend que des feuilles dessinées")
+        self.layouts[leaf].as_ref().expect("locate only returns drawn leaves")
     }
 
-    /// Le lien du caractère exactement sous `point`, s'il y en a un.
+    /// The link of the character exactly under `point`, if there is one.
     fn link_at(&self, point: Point<Pixels>) -> Option<String> {
         let Hit::Inside(leaf) = locate(&self.rects(), f32::from(point.x), f32::from(point.y)) else {
             return None;
@@ -980,12 +980,12 @@ impl Reader {
         text.spans.iter().find(|s| s.range.contains(&offset)).and_then(|s| s.style.link.clone())
     }
 
-    /// La position du document sous un point de la fenêtre.
+    /// The document position under a point of the window.
     fn pos_at(&self, point: Point<Pixels>) -> Pos {
         match locate(&self.rects(), f32::from(point.x), f32::from(point.y)) {
-            // Au-dessus de tout ce qui est dessiné : le début du document si
-            // la page est en haut, sinon la fin de la feuille qui précède le
-            // premier bloc dessiné (C104).
+            // Above everything drawn: the start of the document if
+            // the page is at the top, otherwise the end of the leaf that precedes the
+            // first drawn block (C104).
             Hit::Start => {
                 let first = self.built.painted.borrow().iter().min().copied();
                 match first.and_then(|b| self.block_leaves.get(b)).map(|r| r.start) {
@@ -1017,14 +1017,14 @@ impl Reader {
         cx.notify();
     }
 
-    // Écoutés sur toute la fenêtre, et au-delà pendant un glisser : un glisser
-    // qui sort de la fenêtre continue (C33).
+    // Listened to over the whole window, and beyond during a drag: a drag
+    // that leaves the window continues (C33).
     fn mouse_move(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         if self.dragging && event.pressed_button == Some(MouseButton::Left) {
             self.selection.head = self.pos_at(event.position);
             cx.notify();
         }
-        // Une main sur un lien (C67) ; pendant un glisser, rien ne change.
+        // A hand over a link (C67); during a drag, nothing changes.
         if !self.dragging && !self.layouts.is_empty() {
             let over = self.link_at(event.position).is_some_and(|url| self.follows(&url));
             if over != self.over_link {
@@ -1037,18 +1037,18 @@ impl Reader {
     fn mouse_up(&mut self, event: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
         if event.button == MouseButton::Left {
             self.dragging = false;
-            // Un clic sur un lien l'ouvre ; un glisser parti d'un lien sélectionne.
+            // A click on a link opens it; a drag started from a link selects.
             if let Some(url) = self.pressed_link.take()
                 && self.selection.is_empty()
             {
                 if is_external(&url) {
                     cx.open_url(&url);
                 } else if let Some((path, anchor)) = self.markdown_link(&url) {
-                    // Un autre document Markdown prend la fenêtre (C76).
+                    // Another Markdown document takes the window (C76).
                     self.open_in(move || load_doc(&path).map(|doc| (path, doc)), Step::New(anchor), window, cx);
                 } else if let Some(leaf) = url.strip_prefix('#').and_then(|f| self.doc.target(f)) {
-                    // Un lien interne amène son titre ou sa note en haut ; une
-                    // ancre inconnue ne fait rien (C66).
+                    // An internal link brings its heading or its note to the top; an
+                    // unknown anchor does nothing (C66).
                     self.go_to(leaf, cx);
                 }
             }
@@ -1056,15 +1056,15 @@ impl Reader {
         }
     }
 
-    /// Un clic sur ce lien ferait quelque chose : l'ouvrir, ou aller à sa cible.
+    /// A click on this link would do something: open it, or go to its target.
     fn follows(&self, url: &str) -> bool {
         is_external(url)
             || url.strip_prefix('#').is_some_and(|f| self.doc.target(f).is_some())
             || self.markdown_link(url).is_some()
     }
 
-    /// Le fichier Markdown existant que vise ce lien, résolu depuis le dossier
-    /// du document, et son ancre (C76).
+    /// The existing Markdown file this link points to, resolved from the
+    /// document's folder, and its anchor (C76).
     fn markdown_link(&self, url: &str) -> Option<(PathBuf, Option<String>)> {
         if is_external(url) || url.starts_with('#') {
             return None;
@@ -1074,8 +1074,8 @@ impl Reader {
         (is_markdown(&path) && path.is_file()).then_some((path, anchor))
     }
 
-    /// Sous Linux, la sélection primaire (clic du milieu) suit la sélection ;
-    /// une sélection vide ne l'écrase pas.
+    /// Under Linux, the primary selection (middle click) follows the selection;
+    /// an empty selection does not overwrite it.
     fn share_primary(&self, cx: &mut Context<Self>) {
         if !self.selection.is_empty() {
             cx.write_to_primary(ClipboardItem::new_string(self.doc.selected_text(&self.selection)));
@@ -1090,7 +1090,7 @@ impl Reader {
 
     fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
         self.selection = self.doc.select_all();
-        // Caché, le front matter n'en est pas (C80).
+        // Hidden, the front matter is not part of it (C80).
         if !self.front_matter && self.doc.front_matter > 0 && self.doc.front_matter < self.doc.leaves.len() {
             self.selection.anchor = Pos { leaf: self.doc.front_matter, offset: 0 };
         }
@@ -1098,19 +1098,19 @@ impl Reader {
         cx.notify();
     }
 
-    /// Ctrl+Q, Ctrl+W : la fenêtre se ferme ; la dernière fermée, l'application
-    /// quitte (C62).
+    /// Ctrl+Q, Ctrl+W: the window closes; once the last one is closed, the application
+    /// quits (C62).
     fn close(&mut self, _: &Close, window: &mut Window, _: &mut Context<Self>) {
         window.remove_window();
     }
 
-    /// Zoome de `steps` dixièmes, dans les bornes (C71). Une rafale de pas
-    /// ne s'applique qu'une fois, `ZOOM_SETTLE` après le dernier : chaque
-    /// application remet en page tout le document (C85). `0`, la taille
-    /// configurée, s'applique aussitôt et annule la rafale.
+    /// Zooms by `steps` tenths, within the bounds (C71). A burst of steps
+    /// applies only once, `ZOOM_SETTLE` after the last: each
+    /// application lays out the whole document again (C85). `0`, the configured
+    /// size, applies at once and cancels the burst.
     fn zoom_by(&mut self, steps: i32, cx: &mut Context<Self>) {
         if steps == 0 {
-            // La tâche en cours, à son réveil, ne trouvera rien à appliquer.
+            // The task under way, when it wakes up, will find nothing to apply.
             self.pending_zoom = None;
             self.apply_zoom(10, cx);
             cx.notify();
@@ -1122,7 +1122,7 @@ impl Reader {
             return;
         }
         self.pending_zoom = Some(zoom);
-        // Remplacée, la tâche précédente tombe : le délai repart du dernier pas.
+        // Replaced, the previous task drops: the delay restarts from the last step.
         self.zoom_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(ZOOM_SETTLE).await;
             this.update(cx, |r, cx| {
@@ -1136,14 +1136,14 @@ impl Reader {
         cx.notify();
     }
 
-    /// Applique le zoom ; le titre du haut de la vue y reste, comme après un
-    /// rechargement (C71, C15).
+    /// Applies the zoom; the heading at the top of the view stays there, as after a
+    /// reload (C71, C15).
     fn apply_zoom(&mut self, zoom: i32, cx: &mut Context<Self>) {
         if zoom == self.zoom {
             return;
         }
-        // La vue d'avant ce pas, pas celle d'un pas précédent : entre-temps,
-        // l'utilisateur a pu la déplacer sans molette (Home, End, table).
+        // The view before this step, not that of a previous step: in the meantime,
+        // the user may have moved it without the wheel (Home, End, table).
         self.restore = Some(self.mark());
         self.applied = None;
         self.zoom = zoom;
@@ -1159,8 +1159,8 @@ impl Reader {
         self.zoom_by(-1, cx);
     }
 
-    /// Montre ou cache le front matter (C80) ; une sélection qui le touche
-    /// tombe quand il se cache.
+    /// Shows or hides the front matter (C80); a selection that touches it
+    /// drops when it is hidden.
     fn toggle_front_matter(&mut self, _: &ToggleFrontMatter, _: &mut Window, cx: &mut Context<Self>) {
         self.front_matter = !self.front_matter;
         if !self.front_matter && self.selection.anchor.leaf.min(self.selection.head.leaf) < self.doc.front_matter {
@@ -1170,8 +1170,8 @@ impl Reader {
         cx.notify();
     }
 
-    /// Le bouton d'un bloc de code : sa source dans le presse-papiers, et
-    /// « Copié » 1,5 s sur le bouton (C89).
+    /// The button of a code block: its source to the clipboard, and
+    /// “Copied” for 1.5 s on the button (C89).
     fn copy_code(&mut self, leaf: LeafId, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(self.doc.text(leaf).content.clone()));
         self.copied = Some(leaf);
@@ -1195,8 +1195,8 @@ impl Reader {
         self.set_status(!self.status, cx);
     }
 
-    /// Montre ou cache la barre de statut (C83) ; montrée, elle se redessine
-    /// toutes les 30 s pour que « il y a N min » reste juste.
+    /// Shows or hides the status bar (C83); when shown, it redraws
+    /// every 30 s so that “N min ago” stays right.
     fn set_status(&mut self, on: bool, cx: &mut Context<Self>) {
         self.status = on;
         self.status_tick = on.then(|| Self::status_ticker(cx));
@@ -1218,8 +1218,8 @@ impl Reader {
         self.zoom_by(0, cx);
     }
 
-    /// Ctrl+molette : un pas par cran, ou tous les 40 px d'un pavé tactile ;
-    /// vers le haut, plus grand (C71).
+    /// Ctrl+wheel: one step per notch, or every 40 px of a touchpad;
+    /// upwards, larger (C71).
     fn zoom_wheel(&mut self, e: &gpui::ScrollWheelEvent, cx: &mut Context<Self>) {
         let steps = match e.delta {
             gpui::ScrollDelta::Lines(l) => l.y.signum() as i32,
@@ -1235,7 +1235,7 @@ impl Reader {
         }
     }
 
-    /// Home : le haut du document ; End : le bas (C68).
+    /// Home: the top of the document; End: the bottom (C68).
     fn top(&mut self, _: &Top, _: &mut Window, cx: &mut Context<Self>) {
         self.scroll_to(0.);
         cx.notify();
@@ -1256,18 +1256,18 @@ impl Reader {
         cx.notify();
     }
 
-    /// La recherche ouverte prend les touches : la saisie, Retour arrière,
-    /// Entrée (Maj+Entrée), Échap (C61). Fermée, elle n'en prend aucune.
+    /// The open search takes the keys: typing, Backspace,
+    /// Enter (Shift+Enter), Escape (C61). Closed, it takes none.
     fn key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        // Échap ferme d'abord la fiche des gestes, et elle seule (C86).
+        // Escape first closes the gesture sheet, and only it (C86).
         if self.help && e.keystroke.key == "escape" {
             self.help = false;
             cx.notify();
             return;
         }
-        // Espace : un écran plus bas (Maj : plus haut), sauf dans la
-        // recherche, où c'est une lettre (C92). Pas un raccourci lié : il
-        // passerait avant la saisie.
+        // Space: one screen down (Shift: up), except in the
+        // search, where it is a letter (C92). Not a bound shortcut: it
+        // would come before typing.
         if self.search.is_none()
             && e.keystroke.key == "space"
             && !e.keystroke.modifiers.control
@@ -1313,12 +1313,12 @@ impl Reader {
         cx.notify();
     }
 
-    /// Recalcule les occurrences de la recherche ouverte ; `fresh` : la
-    /// requête a changé, la courante redevient la première et vient en vue.
+    /// Recomputes the matches of the open search; `fresh`: the
+    /// query has changed, the current one becomes the first again and comes into view.
     fn find(&mut self, fresh: bool) {
         let Some(search) = &mut self.search else { return };
         search.found = self.doc.search(&search.query);
-        // Caché, le front matter ne se cherche pas (C80).
+        // Hidden, the front matter is not searched (C80).
         if !self.front_matter {
             search.found.retain(|f| f.leaf >= self.doc.front_matter);
         }
@@ -1328,13 +1328,13 @@ impl Reader {
         }
     }
 
-    /// Amène l'occurrence courante dans la vue, au tiers de sa hauteur, si
-    /// elle n'y est pas déjà (C61).
+    /// Brings the current match into the view, at a third of its height, if
+    /// it is not there already (C61).
     fn reveal(&mut self) {
         let Some(f) = self.search.as_ref().and_then(|s| s.found.get(s.current)) else { return };
         let (leaf, start) = (f.leaf, f.range.start);
-        // Dessinée et en vue : rien à faire. Sinon, au tiers, même si son
-        // bloc n'a jamais été dessiné (C101).
+        // Drawn and in view: nothing to do. Otherwise, at a third, even if its
+        // block has never been drawn (C101).
         if let Some(Some(layout)) = self.layouts.get(leaf)
             && let Some(p) = layout.position_for_index(to_display(&self.splices[leaf], start))
         {
@@ -1346,21 +1346,21 @@ impl Reader {
         self.aim(leaf, Some(start), 1. / 3.);
     }
 
-    /// Amène le titre de la feuille `leaf` en haut de la vue (C60).
+    /// Brings the heading of leaf `leaf` to the top of the view (C60).
     fn go_to(&mut self, leaf: LeafId, cx: &mut Context<Self>) {
         self.aim(leaf, None, 0.);
         cx.notify();
     }
 
-    /// Défile jusqu'à `top`, borné au document ; la vue est alors à
-    /// l'utilisateur, la marque d'un rechargement tombe (C15).
+    /// Scrolls to `top`, clamped to the document; the view then belongs to
+    /// the user, the mark of a reload drops (C15).
     fn scroll_to(&mut self, top: f32) {
-        // La vue va ailleurs : ni marque, ni saut, ni pas en cours (C15,
-        // C102) ; `aim` et `settle_goal` reposent le leur après.
+        // The view goes elsewhere: no mark, no jump, no step under way (C15,
+        // C102); `aim` and `settle_goal` set theirs again afterwards.
         self.restore = None;
         self.goal = None;
         self.pending_scroll = 0.;
-        // Le bas, quelle que soit l'estimation des blocs jamais dessinés (C100).
+        // The bottom, whatever the estimate of the blocks never drawn (C100).
         if top >= f32::MAX {
             self.scroll.to_end();
             return;
@@ -1369,8 +1369,8 @@ impl Reader {
         self.scroll.set_offset(Point { x: px(0.), y: px(-top.clamp(0., max)) });
     }
 
-    /// Le panneau de la table des matières : les titres indentés selon leur
-    /// niveau, chacun cliquable (C60).
+    /// The table of contents panel: the headings indented by their
+    /// level, each clickable (C60).
     fn toc_panel(&self, look: &Look, cx: &mut Context<Self>) -> impl IntoElement {
         let p = look.palette;
         div()
@@ -1384,16 +1384,16 @@ impl Reader {
             .overflow_y_scroll()
             .track_scroll(&self.toc_scroll)
             .py(px(24.))
-            // Sans fond : celui de la fenêtre, arrondi, ne doit pas être
-            // recouvert d'un coin carré (C70).
+            // No background: the window's, rounded, must not be
+            // covered by a square corner (C70).
             .border_r_1()
             .border_color(rgb(p.rule))
-            // La taille configurée, pas celle du zoom (C81).
+            // The configured size, not the zoomed one (C81).
             .text_size(px(self.base.toc_size))
             .line_height(relative(1.4))
             .children(self.doc.toc().into_iter().enumerate().map(|(i, e)| {
                 let leaf = e.leaf;
-                // La section courante : un trait, l'encre, un fond (C93).
+                // The current section: a stroke, the ink, a background (C93).
                 let current = self.toc_current == Some(i);
                 div()
                     .id(ElementId::named_usize("toc", i))
@@ -1407,7 +1407,7 @@ impl Reader {
                     .cursor_pointer()
                     .hover(|s| s.bg(rgb(p.code_background)))
                     .on_click(cx.listener(move |r, _, window, cx| {
-                        // Le clic ne doit pas ôter le focus aux raccourcis.
+                        // The click must not take focus away from the shortcuts.
                         window.focus(&r.focus);
                         r.go_to(leaf, cx);
                     }))
@@ -1417,7 +1417,7 @@ impl Reader {
             }))
     }
 
-    /// La barre de recherche : la requête et le compte (C61).
+    /// The search bar: the query and the count (C61).
     fn search_bar(search: &Search, look: &Look) -> impl IntoElement {
         let p = look.palette;
         let (query, ink) = if search.query.is_empty() {
@@ -1428,7 +1428,7 @@ impl Reader {
         div()
             .occlude()
             .absolute()
-            // Sous la bande qui déplace la fenêtre (C63).
+            // Below the strip that moves the window (C63).
             .top(px(frame::EDGE + frame::STRIP + 4.))
             .right(px(20.))
             .min_w(px(220.))
@@ -1453,7 +1453,7 @@ impl Render for Reader {
         {
             self.renders += 1;
         }
-        // Les images modifiées quittent le cache de gpui et l'atlas (C53).
+        // Modified images leave gpui's cache and the atlas (C53).
         for path in std::mem::take(&mut self.stale_images) {
             self.natural.get_mut().remove(&path);
             let resource = gpui::Resource::Path(path.clone().into());
@@ -1462,23 +1462,23 @@ impl Render for Reader {
             }
             gpui::ImageSource::from(path).remove_asset(cx);
         }
-        // Cloné (des `SharedString`) : les blocs se bâtissent après ce rendu.
+        // Cloned (`SharedString`s): the blocks are built after this render.
         let look = &self.look.clone();
-        // La colonne se compte en caractères de la police du corps (C48).
+        // The column is counted in characters of the body font (C48).
         let text_system = window.text_system();
         let ch = text_system
             .ch_advance(text_system.resolve_font(&font(look.body.clone())), px(look.body_size))
             .unwrap_or(px(look.body_size * 0.5));
-        // La largeur d'un tableau : celle de la colonne de texte, ou de la page
-        // si elle est plus étroite (C90).
+        // The width of a table: that of the text column, or of the page
+        // if it is narrower (C90).
         let page = f32::from(window.viewport_size().width) - if self.toc { TOC_WIDTH } else { 0. };
         let available = f32::from(ch * look.max_width).min(page - 2. * SIDE).max(0.);
-        // Avant tout le reste : la fin de l'image range ce qu'elle a bâti, et
-        // les autres retours après dessin lisent des mises en page sûres (C99).
+        // Before everything else: the end of the frame stores what it has built, and
+        // the other after-drawing callbacks read safe layouts (C99).
         cx.defer_in(window, |r, window, cx| r.end_page(window, cx));
         self.begin_page(available);
         let scale = window.scale_factor();
-        // Le cache des images repart quand le document ou l'apparence change
+        // The picture cache starts over when the document or the appearance changes
         // (C98).
         let appearance = crate::pictures::key(&look.body_size.to_bits(), &Looks::new(look).diagram, scale);
         if self.kept_for != Some((self.doc_gen, appearance)) {
@@ -1500,11 +1500,11 @@ impl Render for Reader {
             column: f32::from(ch * look.max_width) + 2. * SIDE,
             view: self.scroll.bounds(),
         });
-        // La page a bougé depuis la dernière image : la barre de position
-        // se montre, une seconde (C94).
+        // The page has moved since the last frame: the position bar
+        // shows, for one second (C94).
         self.note_movement(cx);
-        // La section courante, une fois les titres placés : marquée dans la
-        // table, qui défile pour la montrer (C93).
+        // The current section, once the headings are placed: highlighted in the
+        // table, which scrolls to show it (C93).
         if self.toc {
             cx.defer_in(window, |r, _, cx| {
                 let current = r.current_heading();
@@ -1517,8 +1517,8 @@ impl Render for Reader {
                 }
             });
         }
-        // Les tableaux mesurés, leurs dégradés se recalculent : l'étendue
-        // à défiler n'est connue qu'après le dessin (C91).
+        // The tables measured, their fades are recomputed: the extent
+        // to scroll is only known after drawing (C91).
         cx.defer_in(window, |r, _, cx| {
             let extent: f32 = r.table_scrolls.borrow().values().map(|h| f32::from(h.max_offset().width)).sum();
             if (extent - r.table_extent).abs() > 0.5 {
@@ -1526,15 +1526,15 @@ impl Render for Reader {
                 cx.notify();
             }
         });
-        // Les positions du nouveau document ne sont connues qu'après cette image.
+        // The positions of the new document are only known after this frame.
         if self.restore.is_some() {
             cx.defer_in(window, |r, _, cx| r.restore_scroll(cx));
         }
         if self.anchor.is_some() {
             cx.defer_in(window, |r, _, cx| r.go_to_anchor(cx));
         }
-        // Le texte de la barre, une fois les titres placés ; changé, il se
-        // redessine, et l'image suivante le trouve identique (C83).
+        // The text of the bar, once the headings are placed; when changed, it is
+        // redrawn, and the next frame finds it identical (C83).
         if self.status {
             cx.defer_in(window, |r, _, cx| {
                 let text = r.status_texts();
@@ -1554,7 +1554,7 @@ impl Render for Reader {
                         reader.update(cx, |r, cx| r.mouse_move(e, cx));
                     }
                 });
-                // Ctrl+molette zoome, et la page ne défile pas : pris avant elle.
+                // Ctrl+wheel zooms, and the page does not scroll: caught before it.
                 let zoom = this.clone();
                 window.on_mouse_event(move |e: &gpui::ScrollWheelEvent, phase, _, cx| {
                     if phase == DispatchPhase::Capture && e.modifiers.control {
@@ -1577,20 +1577,20 @@ impl Render for Reader {
         let reader = cx.entity();
         let page = div()
             .id("page")
-            // La table ouverte prend sa place à gauche ; la colonne se
-            // recentre dans ce qui reste, sans être recouverte (C60).
+            // The open table takes its place on the left; the column is
+            // recentred in what remains, without being covered (C60).
             .when(self.toc, |d| d.pl(px(TOC_WIDTH)))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
-            // L'utilisateur défile : la vue est à lui, la marque et le saut
-            // en cours tombent (C15, C101).
+            // The user scrolls: the view belongs to them, the mark and the jump
+            // under way drop (C15, C101).
             .on_scroll_wheel(cx.listener(|r, _, _, _| {
                 r.restore = None;
                 r.goal = None;
             }))
             .size_full()
             .child(window_mouse)
-            // Seuls les blocs en vue se bâtissent (C99) ; sans document,
-            // l'accueil (C108).
+            // Only the blocks in view are built (C99); without a document,
+            // the welcome page (C108).
             .when(self.welcome, |d| d.child(self.welcome_page(window)))
             .when(!self.welcome, |d| {
                 d.child(
@@ -1609,7 +1609,7 @@ impl Render for Reader {
             .on_action(cx.listener(Self::select_all))
             .on_action(cx.listener(Self::toggle_toc))
             .on_action(cx.listener(Self::open_search))
-            // Les coins arrondis d'une fenêtre flottante (C70).
+            // The rounded corners of a floating window (C70).
             .rounded_tl(round.top_left)
             .rounded_tr(round.top_right)
             .rounded_bl(round.bottom_left)
@@ -1632,7 +1632,7 @@ impl Render for Reader {
             .on_action(cx.listener(Self::table_right))
             .on_action(cx.listener(Self::back))
             .on_action(cx.listener(Self::forward))
-            // Les boutons « précédent » et « suivant » de la souris (C77).
+            // The mouse “back” and “forward” buttons (C77).
             .on_mouse_down(
                 MouseButton::Navigate(gpui::NavigationDirection::Back),
                 cx.listener(|r, _, window, cx| r.step(Step::Back, window, cx)),
@@ -1661,8 +1661,8 @@ impl Render for Reader {
             .when(self.status, |d| d.child(self.status_bar(round, cx)))
             .when(self.help, |d| d.child(self.help_panel(cx)))
             .children(self.position_bar())
-            // Où s'arrête une fenêtre flottante (C88) : un calque par-dessus,
-            // sans prise sur la souris, qui ne décale ni la page ni les bords.
+            // Where a floating window ends (C88): a layer on top,
+            // with no hold on the mouse, which shifts neither the page nor the edges.
             .child(
                 div()
                     .debug_selector(|| "frame-border".into())
@@ -1683,7 +1683,7 @@ impl Render for Reader {
                 d.child(notice(message, &self.base).bottom(px(bottom + 16.)))
             })
             .when_some(self.pending_zoom, |d, zoom| {
-                // La page seule : ni la table, ni la barre.
+                // The page only: neither the table nor the bar.
                 let left = if self.toc { TOC_WIDTH } else { 0. };
                 let bottom = if self.status { status::status_height(self.base.status_size) } else { 0. };
                 d.child(zoom_veil(zoom, &self.base).left(px(left)).bottom(px(bottom)))
@@ -1692,7 +1692,7 @@ impl Render for Reader {
     }
 }
 
-/// Le bandeau d'un message, centré en bas de la page (C109).
+/// The banner of a message, centred at the bottom of the page (C109).
 fn notice(message: String, look: &Look) -> gpui::Div {
     let p = look.palette;
     div().absolute().left_0().right_0().flex().justify_center().child(
@@ -1711,17 +1711,17 @@ fn notice(message: String, look: &Look) -> gpui::Div {
     )
 }
 
-/// Un bloc qui ne défile qu'horizontalement ne prend pas la molette
-/// verticale : gpui la convertirait en défilement horizontal du bloc ; elle
-/// reste à la page (C72). Pavé et Maj+molette défilent toujours le bloc.
+/// A block that only scrolls horizontally does not take the vertical
+/// wheel: gpui would turn it into horizontal scrolling of the block; it
+/// stays with the page (C72). Touchpad and Shift+wheel always scroll the block.
 fn own_axis<E: gpui::Styled>(mut e: E) -> E {
     e.style().restrict_scroll_to_axis = Some(true);
     e
 }
 
-/// Un id tiré du contenu, pour que l'état d'un élément (son défilement) le
-/// suive d'un rechargement à l'autre (C50) ; deux contenus identiques
-/// reçoivent deux id distincts, dans l'ordre.
+/// An id drawn from the content, so that the state of an element (its scrolling)
+/// follows it from one reload to the next (C50); two identical contents
+/// receive two distinct ids, in order.
 fn stable_id<'s>(seen: &mut HashMap<u64, usize>, parts: impl IntoIterator<Item = &'s str>) -> usize {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -1732,12 +1732,12 @@ fn stable_id<'s>(seen: &mut HashMap<u64, usize>, parts: impl IntoIterator<Item =
     (key as usize).wrapping_add(*n)
 }
 
-/// L'attente après un signal de changement, qui fond une rafale (écriture
-/// puis renommage) en une relecture ; comptée dans les 300 ms de C14.
+/// The wait after a change signal, which merges a burst (write
+/// then rename) into one reread; counted within the 300 ms of C14.
 pub(crate) const DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(50);
 
-/// La date et la taille d'un fichier : l'une ou l'autre qui change, c'est un
-/// autre fichier, quelle que soit l'heure (`cp -p`, `rsync -a`).
+/// The date and size of a file: if either changes, it is another
+/// file, whatever the time (`cp -p`, `rsync -a`).
 type Stamp = (std::time::SystemTime, u64);
 
 fn stamp(path: &Path) -> Option<Stamp> {
@@ -1745,8 +1745,8 @@ fn stamp(path: &Path) -> Option<Stamp> {
     Some((m.modified().ok()?, m.len()))
 }
 
-/// La taille d'origine d'une image, comme gpui la dessine : un format
-/// d'image connu par son en-tête, sinon un SVG à sa taille déclarée (C74).
+/// The original size of an image, as gpui draws it: an image
+/// format known by its header, otherwise an SVG at its declared size (C74).
 fn natural_size(path: &Path) -> Option<gpui::Size<f32>> {
     if let Ok((w, h)) = image::image_dimensions(path) {
         return Some(size(w as f32, h as f32));
@@ -1756,12 +1756,12 @@ fn natural_size(path: &Path) -> Option<gpui::Size<f32>> {
     Some(size(tree.size().width(), tree.size().height()))
 }
 
-/// Les images locales de `doc`, à tout niveau d'imbrication.
+/// The local images of `doc`, at any nesting level.
 fn image_paths(doc: &Document, dir: &Path) -> Vec<PathBuf> {
     doc.flat()
         .into_iter()
         .filter_map(|b| match b {
-            // La source sombre aussi : elle est relue au rechargement (C53, C73).
+            // The dark source too: it is reread on reload (C53, C73).
             Block::Image { src, dark, .. } => Some(
                 std::iter::once(src)
                     .chain(dark)
@@ -1774,8 +1774,8 @@ fn image_paths(doc: &Document, dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Les images de `doc` dont la date ou la taille a changé depuis `stamps`,
-/// qui retient les nouvelles (C53).
+/// The images of `doc` whose date or size has changed since `stamps`,
+/// which records the new ones (C53).
 fn changed_images(doc: &Document, dir: &Path, stamps: &mut HashMap<PathBuf, Stamp>) -> Vec<PathBuf> {
     image_paths(doc, dir)
         .into_iter()
@@ -1786,15 +1786,15 @@ fn changed_images(doc: &Document, dir: &Path, stamps: &mut HashMap<PathBuf, Stam
         .collect()
 }
 
-/// Un fichier Markdown, par son extension (C75).
+/// A Markdown file, by its extension (C75).
 fn is_markdown(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| ["md", "markdown", "mdown", "mkd"].iter().any(|m| e.eq_ignore_ascii_case(m)))
 }
 
-/// Le premier fichier Markdown de `paths` (par son extension), lu et
-/// analysé (C75) ; sinon, pourquoi rien n'est ouvert.
+/// The first Markdown file of `paths` (by its extension), read and
+/// parsed (C75); otherwise, why nothing is opened.
 fn dropped(paths: &[PathBuf]) -> Result<(PathBuf, Document), String> {
     let Some(path) = paths.iter().find(|p| is_markdown(p)) else {
         return Err(maud_doc::tr!(
@@ -1808,9 +1808,9 @@ fn dropped(paths: &[PathBuf]) -> Result<(PathBuf, Document), String> {
     Ok((path.clone(), doc))
 }
 
-/// Pose la langue que la configuration demande, sinon celle de
-/// l'environnement (C115, C117). En test, pour le seul fil du test (C119),
-/// sans regarder l'environnement du poste.
+/// Sets the language the configuration asks for, otherwise that of the
+/// environment (C115, C117). In tests, for the test's thread only (C119),
+/// without looking at the machine's environment.
 pub(crate) fn apply_language(config: &config::Config) {
     let lang = config.resolve(config::env_lang());
     #[cfg(not(test))]
@@ -1819,84 +1819,84 @@ pub(crate) fn apply_language(config: &config::Config) {
     maud_doc::lang::set_local(Some(lang));
 }
 
-/// Ce qu'un échec de surveillance de la configuration dit : rien pour un
-/// dossier absent, rien à suivre ; le reste (limite inotify, droits) (C47).
+/// What a failure to watch the configuration says: nothing for a
+/// missing folder, nothing to follow; the rest (inotify limit, permissions) (C47).
 fn config_watch_failure(path: &Path, e: &dyn std::fmt::Display) -> Option<String> {
     path.parent()
         .is_some_and(Path::is_dir)
         .then(|| maud_doc::tr!("surveillance de {} impossible : {e}", "cannot watch {}: {e}", path.display()))
 }
 
-/// Relit `path`, et dit lequel (C114).
+/// Rereads `path`, and says which one (C114).
 fn load_at(path: &Path) -> (PathBuf, Result<Document, String>) {
     (path.to_path_buf(), load_doc(path))
 }
 
-/// Le document à `path`, lu et analysé.
+/// The document at `path`, read and parsed.
 fn load_doc(path: &Path) -> Result<Document, String> {
     std::fs::read_to_string(path)
         .map(|s| maud_doc::parse(&s))
         .map_err(|e| maud_doc::tr!("{} : {e}", "{}: {e}", path.display()))
 }
 
-/// La projection de l'arbre de blocs en éléments ; chaque feuille dessinée
-/// laisse son layout, rangé à son numéro.
+/// The projection of the block tree into elements; each drawn leaf
+/// leaves its layout, stored at its number.
 struct Paint<'a> {
-    /// La largeur du texte d'une cellule de tableau en cours : ses lignes
-    /// ne s'y coupent qu'aux espaces (C95).
+    /// The text width of a table cell being painted: its lines
+    /// only break there at spaces (C95).
     wrap_at: Option<f32>,
     doc: &'a Document,
-    /// La largeur que peut prendre un tableau avant de défiler (C90).
+    /// The width a table can take before scrolling (C90).
     available: f32,
     dir: &'a std::path::Path,
-    /// Le zoom du texte, que suivent les images (C74).
+    /// The text zoom, which the images follow (C74).
     zoom: f32,
     natural: &'a std::cell::RefCell<HashMap<PathBuf, Option<gpui::Size<f32>>>>,
-    /// Le front matter est montré (C80).
+    /// The front matter is shown (C80).
     front_matter: bool,
-    /// La vue, que le bouton d'un bloc de code appelle, et le bloc tout juste
-    /// copié (C89).
+    /// The view, which the button of a code block calls, and the block just
+    /// copied (C89).
     reader: gpui::WeakEntity<Reader>,
     copied: Option<LeafId>,
     selection: &'a Selection,
     look: &'a Look,
     layouts: &'a mut Vec<Option<TextLayout>>,
-    /// Par feuille, les formules prêtes remplacées à l'affichage (C57) : les
-    /// positions de la souris se ramènent au modèle par elles.
+    /// Per leaf, the ready formulas replaced on display (C57): mouse
+    /// positions are mapped back to the model through them.
     splices: &'a mut Vec<Vec<Splice>>,
-    /// Par feuille, les occurrences de la recherche, et si c'est la courante.
+    /// Per leaf, the search matches, and whether each is the current one.
     found: &'a HashMap<LeafId, Vec<(std::ops::Range<usize>, bool)>>,
     #[cfg(test)]
     drawn: &'a mut Vec<Option<Vec<TextRun>>>,
     #[cfg(test)]
     fades: &'a mut Vec<(bool, bool)>,
     table_scrolls: &'a std::cell::RefCell<HashMap<usize, ScrollHandle>>,
-    /// Les id stables des blocs à état (C50), calculés par document.
+    /// The stable ids of the stateful blocks (C50), computed per document.
     ids: &'a HashMap<(&'static str, LeafId), usize>,
     pictures: &'a Pictures,
     looks: Looks,
-    /// L'échelle de l'écran : les images y sont rastérisées (C52).
+    /// The screen scale: the pictures are rasterised at it (C52).
     scale: f32,
-    /// Les images calculées de cette image de la fenêtre, par clé.
+    /// The computed pictures of this frame of the window, by key.
     used: &'a mut HashMap<u64, Job>,
-    /// Mesure la largeur naturelle des cellules de tableau (C54) et des
-    /// espaces réservés aux formules (C57).
+    /// Measures the natural width of table cells (C54) and of the
+    /// spaces reserved for formulas (C57).
     text_system: std::sync::Arc<gpui::WindowTextSystem>,
-    /// Les caractères d'espace réservé et leur largeur, du plus large au plus
-    /// étroit, mesurés une fois par image.
+    /// The placeholder characters and their width, from widest to
+    /// narrowest, measured once per frame.
     glyphs: HashMap<u32, Vec<(char, f32)>>,
-    /// La taille du texte du bloc en cours et son interligne relatif : un
-    /// titre ou une note de bas de page n'ont pas ceux du corps (C57).
+    /// The text size of the current block and its relative line height: a
+    /// heading or a footnote do not have those of the body (C57).
     size: f32,
     line: f32,
-    /// Où les formules inline ont été peintes, pour que les tests le voient.
+    /// Where the inline formulas were painted, so that the tests see it.
     #[cfg(test)]
     painted: std::rc::Rc<std::cell::RefCell<Vec<(LeafId, Bounds<Pixels>)>>>,
 }
 
 impl Paint<'_> {
-    /// L'id stable d'un bloc à état (C50) ; un bloc inconnu du calcul par
-    /// document (il ne devrait pas y en avoir) prend celui de son contenu.
+    /// The stable id of a stateful block (C50); a block unknown to the per-document
+    /// computation (there should be none) takes the one of its content.
     fn id(&self, kind: &'static str, leaf: LeafId) -> usize {
         self.ids
             .get(&(kind, leaf))
@@ -1904,17 +1904,17 @@ impl Paint<'_> {
             .unwrap_or_else(|| stable_id(&mut HashMap::new(), [kind, self.doc.text(leaf).content.as_str()]))
     }
 
-    /// Un bloc rendu en image (diagramme, formule) : sa source en attendant,
-    /// la source et l'erreur s'il échoue, l'image à sa taille sinon.
+    /// A block rendered as a picture (diagram, formula): its source meanwhile,
+    /// the source and the error if it fails, the picture at its size otherwise.
     fn picture(&mut self, leaf: LeafId, job: Job, kind: &'static str, failed: &str) -> AnyElement {
         let id = self.id(kind, leaf);
         let key = job.key(&self.looks, self.scale);
         self.used.insert(key, job);
         match self.pictures.get(key) {
-            // À sa taille : plus large que la colonne, elle défile comme
-            // un tableau large (C52) ; réduite, son texte serait illisible.
-            // Centrée par des marges automatiques, qui s'effacent quand
-            // elle déborde (un `justify_center` la rognerait à gauche).
+            // At its size: wider than the column, it scrolls like
+            // a wide table (C52); shrunk, its text would be unreadable.
+            // Centred by automatic margins, which vanish when
+            // it overflows (a `justify_center` would clip it on the left).
             Some(Entry::Ready { image, width, height, .. }) => own_axis(div())
                 .id((kind, id))
                 .overflow_x_scroll()
@@ -1929,7 +1929,7 @@ impl Paint<'_> {
                         .child(img(image.clone()).size_full()),
                 )
                 .into_any_element(),
-            // Invalide : la source, puis ce que le moteur en dit (C17, C20).
+            // Invalid: the source, then what the engine says about it (C17, C20).
             Some(Entry::Failed(e)) => {
                 let muted = self.look.palette.muted;
                 let message = maud_doc::tr!("{failed} : {e}", "{failed}: {e}");
@@ -1941,17 +1941,17 @@ impl Paint<'_> {
                     .child(div().text_color(rgb(muted)).text_size(px(self.look.body_size * 0.875)).child(message))
                     .into_any_element()
             }
-            // En cours : la source, remplacée quand l'image est prête (C51).
+            // In progress: the source, replaced when the picture is ready (C51).
             _ => self.code_block(leaf, false),
         }
     }
 
-    /// Un bloc de code : sa source, numéros à part, sans retour à la ligne.
-    /// `copy` : le bouton « Copier » (C89), aux seuls blocs de code — pas
-    /// à la source d'un diagramme ou d'une formule en attente.
+    /// A code block: its source, numbers apart, without line wrapping.
+    /// `copy`: the “Copy” button (C89), on code blocks only — not
+    /// on the source of a pending diagram or formula.
     fn code_block(&mut self, leaf: LeafId, copy: bool) -> AnyElement {
-        // Les numéros vivent hors de la feuille : le texte dessiné
-        // reste la source, octet pour octet (C10, C43).
+        // The numbers live outside the leaf: the drawn text
+        // stays the source, byte for byte (C10, C43).
         let look = self.look;
         let numbers = look.line_numbers.then(|| {
             div()
@@ -1960,9 +1960,9 @@ impl Paint<'_> {
                 .text_color(rgb(look.palette.muted))
                 .child(line_numbers(&self.doc.text(leaf).content))
         });
-        // Jamais de retour à la ligne : la ligne défile (C42). En `flex`,
-        // le texte garde sa largeur propre ; réduit à celle du bloc, il
-        // ne laisserait rien à faire défiler.
+        // Never any line wrapping: the line scrolls (C42). In `flex`,
+        // the text keeps its own width; shrunk to that of the block, it
+        // would leave nothing to scroll.
         let code = own_axis(div())
             .id(("code", self.id("code", leaf)))
             .flex()
@@ -1970,7 +1970,7 @@ impl Paint<'_> {
             .overflow_x_scroll()
             .whitespace_nowrap()
             .child(self.text_in(leaf, FontWeight::NORMAL, look.palette.ink, &look.code));
-        // En haut à droite, montré au survol du bloc (C89).
+        // Top right, shown when the block is hovered (C89).
         let copy_button = copy;
         let reader = self.reader.clone();
         let copy = div()
@@ -1991,7 +1991,7 @@ impl Paint<'_> {
             .cursor_pointer()
             .opacity(0.)
             .group_hover("code-block", |s| s.opacity(1.))
-            // Le clic copie ; il ne commence pas de sélection dans la page.
+            // The click copies; it does not start a selection in the page.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(move |_, _, cx| {
                 reader.update(cx, |r, cx| r.copy_code(leaf, cx)).ok();
@@ -2015,7 +2015,7 @@ impl Paint<'_> {
             .into_any_element()
     }
 
-    /// La largeur de `leaf` sur une seule ligne, dans la police du corps.
+    /// The width of `leaf` on a single line, in the body font.
     fn natural_width(&self, leaf: LeafId, weight: FontWeight, ink: u32) -> f32 {
         let text = self.doc.text(leaf);
         let size = px(self.look.body_size);
@@ -2025,8 +2025,8 @@ impl Paint<'_> {
         }
         let mut plain = String::new();
         let mut runs = Vec::new();
-        // Une formule compte pour ce qu'elle affiche : son image prête, sinon
-        // sa source en monospace (C54, C57).
+        // A formula counts for what it displays: its ready picture, otherwise
+        // its source in monospace (C54, C57).
         let mut formulas = 0.;
         for span in &text.spans {
             let piece = &text.content[span.range.clone()];
@@ -2057,8 +2057,8 @@ impl Paint<'_> {
         (f32::from(line.width) + formulas).ceil()
     }
 
-    /// La largeur du plus long mot de `leaf`, chaque mot dans la police de
-    /// son morceau (le code est plus large) ; une formule ne se coupe pas
+    /// The width of the longest word of `leaf`, each word in the font of
+    /// its piece (code is wider); a formula does not break
     /// (C90).
     fn longest_word(&self, leaf: LeafId, weight: FontWeight, ink: u32) -> f32 {
         let text = self.doc.text(leaf);
@@ -2076,10 +2076,10 @@ impl Paint<'_> {
         longest.ceil()
     }
 
-    /// gpui coupe aussi avant une ponctuation (`msg` | `)`) : les lignes
-    /// se coupent ici, aux seules espaces, changées en retours à la ligne
-    /// (même longueur : les positions ne bougent pas). Mesuré sur la même
-    /// mise en forme que gpui ; un mot plus large que tout reste à gpui
+    /// gpui also breaks before punctuation (`msg` | `)`): lines
+    /// are broken here, at spaces only, turned into line breaks
+    /// (same length: positions do not move). Measured with the same
+    /// shaping as gpui; a word wider than everything is left to gpui
     /// (C95).
     fn wrap_at_spaces(&self, mut shown: String, runs: &[TextRun], width: f32) -> String {
         let line = self.text_system.layout_line(&shown, px(self.look.body_size), runs, None);
@@ -2093,7 +2093,7 @@ impl Paint<'_> {
                 i += 1;
                 continue;
             }
-            // Un mot : de i à la prochaine espace.
+            // A word: from i to the next space.
             let end = shown[i..].find(' ').map_or(shown.len(), |n| i + n);
             if let Some(s) = space.filter(|&s| s >= start && x(end) - x(start) > width) {
                 breaks.push(s);
@@ -2112,9 +2112,9 @@ impl Paint<'_> {
         self.text_in(leaf, weight, ink, &family)
     }
 
-    /// Le texte d'une feuille. Une formule inline prête y laisse un espace
-    /// réservé, sur lequel son image est peinte ; en attente ou en échec, elle
-    /// montre sa source, en monospace (C20, C57).
+    /// The text of a leaf. A ready inline formula leaves a reserved space
+    /// in it, on which its picture is painted; pending or failed, it
+    /// shows its source, in monospace (C20, C57).
     fn text_in(&mut self, leaf: LeafId, weight: FontWeight, ink: u32, family: &SharedString) -> AnyElement {
         let text = self.doc.text(leaf);
         let selected = self.selection.range_in(leaf, text.content.len());
@@ -2127,7 +2127,7 @@ impl Paint<'_> {
         while i < pieces.len() {
             let (piece, on) = &pieces[i];
             if !piece.style.math {
-                // Les occurrences d'une recherche, sous la sélection (C61).
+                // The matches of a search, under the selection (C61).
                 for (range, found) in cut(piece.range.clone(), self.found.get(&leaf).map_or(&[][..], Vec::as_slice)) {
                     shown.push_str(&text.content[range.clone()]);
                     let mut r = run(range.len(), &piece.style, weight, *on, ink, family, self.look);
@@ -2140,8 +2140,8 @@ impl Paint<'_> {
                 i += 1;
                 continue;
             }
-            // Une formule est un tout, même coupée par la sélection.
-            let span = text.spans.iter().find(|s| s.range.contains(&piece.range.start)).expect("plage de la formule");
+            // A formula is a whole, even when cut by the selection.
+            let span = text.spans.iter().find(|s| s.range.contains(&piece.range.start)).expect("range of the formula");
             let mut on = false;
             while i < pieces.len() && span.range.contains(&pieces[i].0.range.start) {
                 on |= pieces[i].1;
@@ -2217,8 +2217,8 @@ impl Paint<'_> {
             .into_any_element()
     }
 
-    /// `paint` avec la taille et l'interligne d'un bloc qui ne sont pas ceux
-    /// du corps (titre, note de bas de page), puis les siens rétablis.
+    /// `paint` with the size and line height of a block that are not those
+    /// of the body (heading, footnote), then its own restored.
     fn sized<T>(&mut self, size: f32, line: f32, paint: impl FnOnce(&mut Self) -> T) -> T {
         let saved = (self.size, self.line);
         (self.size, self.line) = (size, line);
@@ -2227,23 +2227,23 @@ impl Paint<'_> {
         out
     }
 
-    /// L'interligne qu'il faut à la feuille pour que ses formules prêtes ne
-    /// débordent pas sur les lignes voisines (C57), s'il dépasse le sien.
+    /// The line height the leaf needs so that its ready formulas do not
+    /// spill onto the neighbouring lines (C57), if it exceeds its own.
     fn line_for(&self, formulas: &[Formula]) -> Option<f32> {
         let id = self.text_system.resolve_font(&font(self.look.body.clone()));
         let size = px(self.size);
         let (ascent, descent) =
             (f32::from(self.text_system.ascent(id, size)), f32::from(self.text_system.descent(id, size)));
-        // gpui centre le texte dans sa ligne : la ligne de base est à
-        // `(ascent - descent) / 2` sous le milieu.
+        // gpui centres the text in its line: the baseline is
+        // `(ascent - descent) / 2` below the middle.
         let k = (ascent - descent) / 2.;
         let need = formulas.iter().map(|f| 2. * (f.baseline - k).max(f.height - f.baseline + k)).fold(0., f32::max);
         (need > self.line * self.size).then_some(need.ceil())
     }
 
-    /// Un espace réservé d'environ `width` px : des caractères de mot (gpui ne
-    /// coupe jamais une ligne entre deux), rendus transparents. Rend aussi sa
-    /// largeur mesurée, et celle de son premier caractère.
+    /// A reserved space of about `width` px: word characters (gpui never
+    /// breaks a line between two), rendered transparent. Also returns its
+    /// measured width, and that of its first character.
     fn spacer(&mut self, width: f32) -> (String, f32, f32) {
         let size = px(self.size);
         let body = self.look.body.clone();
@@ -2269,9 +2269,9 @@ impl Paint<'_> {
         });
         let g = glyphs.clone();
         let Some(&(wide, wide_w)) = g.first() else { return (String::new(), 0., 0.) };
-        // Des larges jusqu'à moins de deux larges du but, puis le complément
-        // d'au plus trois caractères qui couvre le reste au plus juste : jamais
-        // plus étroit que l'image, qui déborderait sur le texte voisin.
+        // Wide ones until less than two wide ones from the goal, then the complement
+        // of at most three characters that covers the rest as tightly as possible: never
+        // narrower than the picture, which would spill onto the neighbouring text.
         let mut out = String::new();
         let mut left = width;
         while left >= 2. * wide_w {
@@ -2293,16 +2293,16 @@ impl Paint<'_> {
                 }
             }
         }
-        // Deux larges couvrent toujours le reste, plus court que deux larges.
+        // Two wide ones always cover the rest, which is shorter than two wide ones.
         out.push_str(&best.map_or_else(|| [wide, wide].iter().collect(), |(_, chars)| chars));
         let room = f32::from(self.text_system.layout_line(&out, size, &runs(out.len()), None).width);
-        let first = out.chars().next().expect("un caractère au moins");
+        let first = out.chars().next().expect("at least one character");
         let lead = g.iter().find(|(c, _)| *c == first).map_or(0., |(_, w)| *w);
         (out, room, lead)
     }
 
     fn blocks(&mut self, blocks: &[Block], ink: u32) -> Vec<AnyElement> {
-        // Caché, le front matter ne prend pas même sa place (C80).
+        // Hidden, the front matter does not even take its place (C80).
         let shown = |b: &&Block| self.front_matter || !matches!(b, Block::FrontMatter(_));
         blocks.iter().filter(shown).collect::<Vec<_>>().into_iter().map(|b| self.block(b, ink)).collect()
     }
@@ -2329,7 +2329,7 @@ impl Paint<'_> {
                 let job = Job::Diagram(self.doc.text(*leaf).content.clone());
                 self.picture(*leaf, job, "diagram", tr("Diagramme non rendu", "Diagram not rendered"))
             }
-            // Comme un diagramme : à sa taille, centrée, défilante (C58).
+            // Like a diagram: at its size, centred, scrolling (C58).
             Block::Math { leaf } => {
                 let tex = maud_doc::math_source(&self.doc.text(*leaf).content).to_string();
                 let look = maud_doc::math::Look { ink, size: self.size };
@@ -2369,7 +2369,7 @@ impl Paint<'_> {
                 let mut rows = Vec::with_capacity(items.len());
                 for (i, item) in items.iter().enumerate() {
                     let marker = marker(item.task, *start, i);
-                    // Sans minimum nul, gpui prend pour minimum le texte entier (C55).
+                    // Without a zero minimum, gpui takes the whole text as minimum (C55).
                     let body = self.column(&item.body, ink, 8.).flex_1().min_w(px(0.));
                     rows.push(
                         div()
@@ -2389,10 +2389,10 @@ impl Paint<'_> {
                 div().flex().flex_col().gap(px(4.)).children(rows).into_any_element()
             }
             Block::Table { align, rows } => {
-                // Comme un tableau HTML : chaque colonne à la largeur naturelle
-                // de sa cellule la plus longue, bornée (C54). Des colonnes
-                // égales repliaient les plus longues, et gpui peignait alors
-                // les lignes d'une mesure plus étroite que la hauteur retenue.
+                // Like an HTML table: each column at the natural width
+                // of its longest cell, clamped (C54). Equal columns
+                // folded the longest ones, and gpui then painted
+                // the lines with a measure narrower than the retained height.
                 let mut widths = Vec::<f32>::new();
                 for row in rows {
                     let weight = if row.header { FontWeight::SEMIBOLD } else { FontWeight::NORMAL };
@@ -2404,10 +2404,10 @@ impl Paint<'_> {
                         widths[c] = widths[c].max(w.clamp(80., 360.));
                     }
                 }
-                // Trop large : comme un navigateur, chaque colonne garde son
-                // mot le plus long et le reste se partage (C90). Mesuré
-                // seulement alors : c'est mot à mot.
-                // Les 2 px de la bordure extérieure comptent dans la place.
+                // Too wide: like a browser, each column keeps its
+                // longest word and the rest is shared (C90). Measured
+                // only then: it goes word by word.
+                // The 2 px of the outer border count in the room.
                 let room = self.available - 2.;
                 if widths.iter().sum::<f32>() > room {
                     let mut mins = vec![0f32; widths.len()];
@@ -2419,8 +2419,8 @@ impl Paint<'_> {
                     }
                     widths = share(&mins, &widths, room);
                 }
-                // Étroit, le tableau s'étire à la colonne : chaque colonne
-                // reçoit sa part du surplus (flex_grow égaux).
+                // Narrow, the table stretches to the column: each column
+                // receives its share of the surplus (equal flex_grow).
                 let total: f32 = widths.iter().sum();
                 let extra = ((room - total) / widths.len().max(1) as f32).max(0.);
                 let mut lines = Vec::with_capacity(rows.len());
@@ -2428,18 +2428,18 @@ impl Paint<'_> {
                     let weight = if row.header { FontWeight::SEMIBOLD } else { FontWeight::NORMAL };
                     let mut cells = Vec::with_capacity(row.cells.len());
                     for (c, leaf) in row.cells.iter().enumerate() {
-                        // La base est la largeur ; étroit, le tableau s'étire
-                        // à la colonne en gardant ses proportions.
+                        // The basis is the width; narrow, the table stretches
+                        // to the column while keeping its proportions.
                         let cell = div()
                             .flex_basis(px(widths[c]))
                             .flex_grow()
                             .flex_shrink_0()
-                            // Sans quoi gpui prend pour minimum le texte entier.
+                            // Otherwise gpui takes the whole text as minimum.
                             .min_w(px(0.))
                             .px(px(12.))
                             .py(px(6.))
                             .when(c > 0, |d| d.border_l_1().border_color(rgb(self.look.palette.rule)));
-                        // Ses lignes ne se coupent qu'aux espaces (C95).
+                        // Its lines only break at spaces (C95).
                         self.wrap_at = Some(widths[c] + extra - 2. * 12. - if c > 0 { 1. } else { 0. } - 0.5);
                         let cell = cell.child(self.text(*leaf, weight, ink));
                         self.wrap_at = None;
@@ -2460,7 +2460,7 @@ impl Paint<'_> {
                 }
                 let id = rows.iter().flat_map(|r| &r.cells).next().map_or(0, |&c| self.id("table", c));
                 let scroll = self.table_scrolls.borrow_mut().entry(id).or_default().clone();
-                // Ce qui reste à voir de chaque côté (C91).
+                // What remains to be seen on each side (C91).
                 let (offset, max) = (-f32::from(scroll.offset().x), f32::from(scroll.max_offset().width));
                 let (left, right) = (offset > 0.5, offset < max - 0.5);
                 #[cfg(test)]
@@ -2478,13 +2478,13 @@ impl Paint<'_> {
                 };
                 let table = own_axis(div())
                     .id(("table", id))
-                    // En `flex`, comme le bloc de code : sinon rien ne défile (C42).
+                    // In `flex`, like the code block: otherwise nothing scrolls (C42).
                     .flex()
                     .overflow_x_scroll()
                     .track_scroll(&scroll)
-                    // Étroit, il garde la largeur de la colonne ; large, la somme
-                    // de ses colonnes, posée : sa largeur naturelle compterait
-                    // chaque cellule sur une ligne (C54).
+                    // Narrow, it keeps the width of the column; wide, the sum
+                    // of its columns, set: its natural width would count
+                    // each cell on one line (C54).
                     .child(
                         div()
                             .flex_none()
@@ -2506,7 +2506,7 @@ impl Paint<'_> {
             }
             Block::Rule => div().h(px(1.)).my(px(8.)).bg(rgb(self.look.palette.rule)).into_any_element(),
             Block::Image { src, alt, dark, width, height, center } => {
-                // En thème sombre, la source sombre si le HTML en donne une (C73).
+                // In the dark theme, the dark source if the HTML gives one (C73).
                 let src = match dark {
                     Some(d) if *self.look.palette == crate::look::DARK => d,
                     _ => src,
@@ -2515,11 +2515,11 @@ impl Paint<'_> {
                     let (alt, muted) = (alt.clone(), self.look.palette.muted);
                     move || alt_text(&alt, muted).into_any_element()
                 };
-                // Ni distante, ni périphérique, ni fichier énorme : C39.
+                // Neither remote, nor device, nor huge file: C39.
                 let image = match resolve(src, self.dir).loadable() {
                     Some(path) => img(path.to_path_buf())
-                        // La largeur demandée, sinon la hauteur, sinon celle
-                        // d'origine, au zoom du texte (C74) ; l'autre suit les
+                        // The requested width, otherwise the height, otherwise the original
+                        // one, at the text zoom (C74); the other follows the
                         // proportions.
                         .map(|i| {
                             let z = self.zoom;
@@ -2549,7 +2549,7 @@ impl Paint<'_> {
                 };
                 if *center { div().flex().justify_center().child(image).into_any_element() } else { image }
             }
-            // En petit et en gris, sur la couleur on reviendra (C80).
+            // Small and grey, colour to be revisited (C80).
             Block::FrontMatter(inner) => {
                 let (size, muted) = (self.look.body_size * 0.875, self.look.palette.muted);
                 let inner = self.sized(size, self.line, |s| s.block(inner, muted));
@@ -2581,8 +2581,8 @@ impl Paint<'_> {
     }
 }
 
-/// Pendant une rafale de zoom : un voile gris sur la page, et le zoom visé
-/// au centre, dans une étiquette ronde (C85).
+/// During a zoom burst: a grey veil over the page, and the zoom aimed at
+/// in the centre, in a round label (C85).
 fn zoom_veil(zoom: i32, base: &Look) -> gpui::Div {
     let p = base.palette;
     div()
@@ -2609,17 +2609,17 @@ fn zoom_veil(zoom: i32, base: &Look) -> gpui::Div {
         )
 }
 
-/// Ce qui s'affiche à la place d'une image distante ou introuvable.
+/// What is displayed in place of a remote or missing image.
 fn alt_text(alt: &str, muted: u32) -> gpui::Div {
     let label = alt_label(alt);
     let id = label.clone();
     div().debug_selector(move || format!("alt:{id}")).text_color(rgb(muted)).italic().child(label)
 }
 
-/// Le curseur se décide à la peinture, depuis la position de la souris sur
-/// les feuilles de cette image : une main sur un lien qu'un clic suivrait,
-/// même juste après un défilement ou un saut (C67). En test, `seen` retient
-/// la valeur passée à gpui.
+/// The cursor is decided at painting, from the position of the mouse over
+/// the leaves of this frame: a hand over a link a click would follow,
+/// even just after a scroll or a jump (C67). In tests, `seen` records
+/// the value passed to gpui.
 fn link_cursor(
     reader: gpui::Entity<Reader>,
     #[cfg(test)] seen: std::rc::Rc<std::cell::Cell<CursorStyle>>,
@@ -2643,13 +2643,13 @@ fn link_cursor(
     .size_full()
 }
 
-/// L'aspect de `config`, ses avertissements de police écrits sur stderr.
-/// Les largeurs des colonnes d'un tableau trop large pour `available`, comme
-/// un tableau HTML (C90) : chacune au moins `mins`, au plus `ideals` ; ce qui
-/// reste au-delà des minimums se partage au prorata de ce qui manque à chaque
-/// colonne. Si les minimums dépassent déjà, ce sont eux (le tableau défile).
+/// The look of `config`, its font warnings written to stderr.
+/// The column widths of a table too wide for `available`, like
+/// an HTML table (C90): each at least `mins`, at most `ideals`; what
+/// remains beyond the minimums is shared in proportion to what each
+/// column lacks. If the minimums already exceed it, they are the result (the table scrolls).
 fn share(mins: &[f32], ideals: &[f32], available: f32) -> Vec<f32> {
-    // Un mot plus long que l'idéal borné ne se coupe pas : l'idéal monte.
+    // A word longer than the clamped ideal does not break: the ideal rises.
     let ideals: Vec<f32> = ideals.iter().zip(mins).map(|(i, m)| i.max(*m)).collect();
     let floor: f32 = mins.iter().sum();
     let wanted: f32 = ideals.iter().zip(mins).map(|(i, m)| i - m).sum();
@@ -2660,7 +2660,7 @@ fn share(mins: &[f32], ideals: &[f32], available: f32) -> Vec<f32> {
     mins.iter().zip(&ideals).map(|(m, i)| m + (i - m) / wanted * spare).collect()
 }
 
-/// La palette retenue par le mode et l'apparence (C45), inversée par
+/// The palette chosen by the mode and the appearance (C45), inverted by
 /// Ctrl+I (C87).
 fn shown_palette(mode: config::Mode, appearance: WindowAppearance, inverted: bool) -> &'static crate::look::Palette {
     let kept = palette(mode, appearance);
@@ -2677,7 +2677,7 @@ fn resolve_look(config: &Config, fonts: &mut FontPicker, appearance: WindowAppea
     look
 }
 
-/// La colonne des numéros : un par ligne de la source, de 1 à n.
+/// The column of numbers: one per line of the source, from 1 to n.
 fn line_numbers(source: &str) -> String {
     let lines = source.split('\n').count();
     (1..=lines).map(|n| n.to_string()).collect::<Vec<_>>().join("\n")
@@ -2687,7 +2687,7 @@ fn alt_label(alt: &str) -> String {
     format!("[{}]", if alt.is_empty() { "image" } else { alt })
 }
 
-/// Le marqueur d'un item : case de tâche, numéro (`start` + rang) ou puce.
+/// The marker of an item: task box, number (`start` + rank) or bullet.
 fn marker(task: Option<bool>, start: Option<u64>, i: usize) -> String {
     match (task, start) {
         (Some(true), _) => "☑".to_owned(),
@@ -2697,14 +2697,14 @@ fn marker(task: Option<bool>, start: Option<u64>, i: usize) -> String {
     }
 }
 
-/// Ce qu'un clic ouvre dans le système : http(s) et mailto, schéma lu sans
-/// casse. Tout le reste ne sort pas (C38) ; un lien interne se suit dans la page.
+/// What a click opens in the system: http(s) and mailto, scheme read
+/// case-insensitively. Nothing else goes out (C38); an internal link is followed in the page.
 fn is_external(url: &str) -> bool {
     let url = url.to_ascii_lowercase();
     ["http://", "https://", "mailto:"].iter().any(|p| url.starts_with(p))
 }
 
-/// Le titre par défaut d'une alerte, comme sur GitHub.
+/// The default title of an alert, as on GitHub.
 fn alert_label(kind: AlertKind) -> &'static str {
     match kind {
         AlertKind::Note => tr("Remarque", "Note"),
@@ -2715,16 +2715,16 @@ fn alert_label(kind: AlertKind) -> &'static str {
     }
 }
 
-/// Une formule prête, remplacée à l'affichage par un espace réservé : sa
-/// source dans le modèle, l'espace dans le texte affiché (C57).
+/// A ready formula, replaced on display by a reserved space: its
+/// source in the model, the space in the displayed text (C57).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Splice {
     pub model: std::ops::Range<usize>,
     pub display: std::ops::Range<usize>,
 }
 
-/// Une position du texte affiché, ramenée au modèle : dans un espace
-/// réservé, au bord le plus proche de sa formule.
+/// A position in the displayed text, mapped back to the model: in a reserved
+/// space, to the nearest edge of its formula.
 pub(crate) fn to_model(splices: &[Splice], at: usize) -> usize {
     let mut shift: isize = 0;
     for s in splices {
@@ -2740,8 +2740,8 @@ pub(crate) fn to_model(splices: &[Splice], at: usize) -> usize {
     (at as isize + shift) as usize
 }
 
-/// L'inverse de `to_model` : la position affichée d'un octet du modèle ; un
-/// octet dans une formule remplacée tombe au début de son espace réservé.
+/// The inverse of `to_model`: the displayed position of a model byte; a
+/// byte inside a replaced formula falls at the start of its reserved space.
 fn to_display(splices: &[Splice], at: usize) -> usize {
     let mut shift: isize = 0;
     for s in splices {
@@ -2756,16 +2756,16 @@ fn to_display(splices: &[Splice], at: usize) -> usize {
     (at as isize + shift) as usize
 }
 
-/// `range` découpée aux bornes des occurrences `marks` (triées) : chaque
-/// morceau dit s'il est une occurrence, et alors si c'est la courante.
+/// `range` cut at the bounds of the matches `marks` (sorted): each
+/// piece says whether it is a match, and if so whether it is the current one.
 fn cut(
     range: std::ops::Range<usize>,
     marks: &[(std::ops::Range<usize>, bool)],
 ) -> Vec<(std::ops::Range<usize>, Option<bool>)> {
     let mut out = Vec::new();
     let mut at = range.start;
-    // Les marques avant `range` sont sautées d'un coup : un gros bloc de code
-    // en porte des milliers, pour autant de morceaux.
+    // The marks before `range` are skipped at once: a big code block
+    // carries thousands of them, for as many pieces.
     let first = marks.partition_point(|(m, _)| m.end <= range.start);
     for (m, current) in &marks[first..] {
         if m.start >= range.end {
@@ -2787,11 +2787,11 @@ fn cut(
     out
 }
 
-/// Une formule inline à peindre sur son espace réservé.
+/// An inline formula to paint on its reserved space.
 struct Formula {
-    /// Le début de l'espace réservé, dans le texte affiché.
+    /// The start of the reserved space, in the displayed text.
     at: usize,
-    /// La largeur mesurée de l'espace réservé, et celle de son premier caractère.
+    /// The measured width of the reserved space, and that of its first character.
     room: f32,
     lead: f32,
     image: std::sync::Arc<gpui::RenderImage>,
@@ -2800,11 +2800,11 @@ struct Formula {
     baseline: f32,
 }
 
-/// Où peindre `f` : centrée sur son espace réservé, sa ligne de base sur celle
-/// de la ligne de texte, calculée comme gpui la peint (C57).
+/// Where to paint `f`: centred on its reserved space, its baseline on that
+/// of the text line, computed as gpui paints it (C57).
 fn formula_bounds(layout: &TextLayout, f: &Formula) -> Option<Bounds<Pixels>> {
-    // Au début de l'espace, gpui rendrait la fin de la ligne précédente quand
-    // la formule passe à la suivante : la position se prend un caractère plus loin.
+    // At the start of the space, gpui would return the end of the previous line when
+    // the formula moves to the next one: the position is taken one character further.
     let after = layout.position_for_index(f.at + 1)?;
     let at = Point { x: after.x - px(f.lead), y: after.y };
     let line = layout.line_layout_for_index(f.at)?;
@@ -2814,8 +2814,8 @@ fn formula_bounds(layout: &TextLayout, f: &Formula) -> Option<Bounds<Pixels>> {
     Some(Bounds { origin, size: size(px(f.width), px(f.height)) })
 }
 
-/// La projection des plages d'une feuille en `TextRun` (C46) : une par plage,
-/// coupée à la sélection ; `family` est la police du bloc (corps ou titre).
+/// The projection of the ranges of a leaf into `TextRun`s (C46): one per range,
+/// cut at the selection; `family` is the block's font (body or heading).
 fn runs(
     text: &Text,
     selected: Option<std::ops::Range<usize>>,

@@ -1,8 +1,8 @@
-//! La page virtualisée : un élément de `gpui::list` par bloc de
-//! premier niveau. Seuls les blocs en vue sont bâtis et peints, plus une
-//! marge mesurée d'avance (C99). Les positions se comptent en pixels du
-//! document, sur une table des hauteurs : mesurées pour les blocs déjà
-//! dessinés, estimées pour les autres (C100).
+//! The virtualized page: one `gpui::list` element per top-level
+//! block. Only the blocks in view are built and painted, plus a margin
+//! measured ahead (C99). Positions are counted in document pixels, on a
+//! table of heights: measured for blocks already drawn, estimated for the
+//! others (C100).
 
 use std::collections::{HashMap, HashSet};
 
@@ -15,23 +15,23 @@ use maud_doc::{Block, Document, LeafId};
 use super::{GAP, Paint, Reader, SIDE, to_display};
 use crate::look::Look;
 
-/// La marge bâtie et mesurée sous la vue, sans être peinte (C99).
+/// The margin built and measured below the view, without being painted (C99).
 pub(super) const OVERDRAW: f32 = 800.;
-/// Les marges haute et basse de la page.
+/// The top and bottom margins of the page.
 pub(super) const PAGE_TOP: f32 = 48.;
 
-/// Le défilement de la page : la position de gpui (un bloc et un décalage
-/// dans ce bloc), traduite en pixels du document par la table des hauteurs.
+/// The page scrolling: gpui's position (a block and an offset within that
+/// block), translated into document pixels by the table of heights.
 pub(super) struct Page {
     pub(super) list: ListState,
-    /// La hauteur de chaque bloc, et leur cumul : `tops[i]` est le haut du
-    /// bloc `i`, `tops[n]` la hauteur totale (C105).
+    /// The height of each block, and their running sum: `tops[i]` is the top
+    /// of block `i`, `tops[n]` the total height (C105).
     heights: Vec<f32>,
     tops: Vec<f32>,
-    /// Les blocs dont la hauteur vient de gpui, non d'une estimation (C106).
+    /// The blocks whose height comes from gpui, not from an estimate (C106).
     measured: Vec<bool>,
-    /// Ce pour quoi la table a été estimée : document, zoom, taille du
-    /// texte, largeur de colonne, front matter et barre de statut (C103).
+    /// What the table was estimated for: document, zoom, text size, column
+    /// width, front matter and status bar (C103).
     pub(super) made_for: Option<(usize, i32, u32, u32, bool, bool)>,
 }
 
@@ -46,14 +46,14 @@ impl Page {
         }
     }
 
-    /// Une nouvelle table, et son cumul.
+    /// A new table, and its running sum.
     pub(super) fn set_heights(&mut self, heights: Vec<f32>) {
         self.measured = vec![false; heights.len()];
         self.heights = heights;
         self.sum();
     }
 
-    /// La hauteur mesurée d'un bloc ; le cumul se refait par `sum`.
+    /// The measured height of a block; the running sum is redone by `sum`.
     fn measure(&mut self, ix: usize, height: f32) -> bool {
         if let Some(m) = self.measured.get_mut(ix) {
             *m = true;
@@ -77,17 +77,17 @@ impl Page {
         }
     }
 
-    /// La hauteur du bloc `ix`, et si gpui l'a mesurée.
+    /// The height of block `ix`, and whether gpui measured it.
     fn height(&self, ix: usize) -> (f32, bool) {
         (self.heights.get(ix).copied().unwrap_or(0.), self.measured.get(ix).copied().unwrap_or(false))
     }
 
-    /// La hauteur du bloc `ix`, mesurée ou estimée (C113).
+    /// The height of block `ix`, measured or estimated (C113).
     pub(super) fn block_height(&self, ix: usize) -> f32 {
         self.height(ix).0
     }
 
-    /// La hauteur des blocs avant `ix`.
+    /// The height of the blocks before `ix`.
     pub(super) fn before(&self, ix: usize) -> f32 {
         self.tops[ix.min(self.heights.len())]
     }
@@ -96,7 +96,7 @@ impl Page {
         self.tops[self.heights.len()]
     }
 
-    /// Comme `ScrollHandle::offset` : le haut de la vue, en négatif.
+    /// Like `ScrollHandle::offset`: the top of the view, negated.
     pub(super) fn offset(&self) -> Point<Pixels> {
         let top = self.list.logical_scroll_top();
         point(px(0.), px(-(self.before(top.item_ix) + f32::from(top.offset_in_item))))
@@ -110,25 +110,24 @@ impl Page {
         size(px(0.), px((self.total() - f32::from(self.bounds().size.height)).max(0.)))
     }
 
-    /// Comme `ScrollHandle::set_offset` : le haut de la vue à `-p.y`.
+    /// Like `ScrollHandle::set_offset`: the top of the view at `-p.y`.
     pub(super) fn set_offset(&self, p: Point<Pixels>) {
         let y = (-f32::from(p.y)).max(0.);
-        // Le premier bloc dont le bas passe `y` : les blocs vides sont sautés.
+        // The first block whose bottom passes `y`: empty blocks are skipped.
         let ix = self.tops[1..].partition_point(|&bottom| bottom <= y);
         let offset = if ix == self.heights.len() { 0. } else { y - self.tops[ix] };
         self.list.scroll_to(ListOffset { item_ix: ix, offset_in_item: px(offset) });
     }
 
-    /// Le bas du document, quelle que soit l'estimation : gpui remonte
-    /// jusqu'à remplir la vue (C100).
+    /// The bottom of the document, whatever the estimate: gpui moves back
+    /// up until the view is filled (C100).
     pub(super) fn to_end(&self) {
         self.list.scroll_to(ListOffset { item_ix: self.heights.len(), offset_in_item: px(0.) });
     }
 }
 
-/// La hauteur estimée d'un bloc jamais dessiné, écart compris (C100) : des
-/// lignes de texte à la largeur de la colonne, des lignes de code, la
-/// taille d'une image.
+/// The estimated height of a block never drawn, gap included (C100): lines
+/// of text at the column width, lines of code, the size of an image.
 pub(super) fn estimate(b: &Block, doc: &Document, look: &Look, width: f32) -> f32 {
     let body = look.body_size;
     let line = body * look.line_height;
@@ -156,9 +155,9 @@ pub(super) fn estimate(b: &Block, doc: &Document, look: &Look, width: f32) -> f3
     }
 }
 
-/// Où aller : une feuille, à une position de son texte affiché, placée à
-/// une fraction de la hauteur de la vue ; réglée après chaque image tant
-/// qu'elle n'y est pas (C101).
+/// Where to go: a leaf, at a position in its displayed text, placed at a
+/// fraction of the view height; adjusted after each frame as long as it
+/// is not there (C101).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Goal {
     pub(super) leaf: LeafId,
@@ -167,34 +166,34 @@ pub(super) struct Goal {
     pub(super) tries: u8,
 }
 
-/// Ce qu'une image de la fenêtre a bâti, pour la fin de l'image.
+/// What a window frame built, for the end of the frame.
 #[derive(Default)]
 pub(super) struct Built {
-    /// Les blocs bâtis (visibles et marge) et ceux réellement peints.
+    /// The blocks built (visible and margin) and those actually painted.
     pub(super) rendered: Vec<usize>,
     pub(super) painted: std::rc::Rc<std::cell::RefCell<HashSet<usize>>>,
-    /// Les blocs bâtis par la dernière image : la suivante ne vide que
-    /// leurs mises en page (C105) ; les tests les comptent (C99).
+    /// The blocks built by the last frame: the next one clears only their
+    /// layouts (C105); the tests count them (C99).
     pub(super) last: Vec<usize>,
 }
 
 impl Reader {
-    /// Avant une image : la table des hauteurs suit le document et le zoom ;
-    /// les mises en page de l'image d'avant tombent (C99).
+    /// Before a frame: the table of heights follows the document and the zoom;
+    /// the layouts of the previous frame are dropped (C99).
     pub(super) fn begin_page(&mut self, width: f32) {
         let key =
             (self.doc_gen, self.zoom, self.look.body_size.to_bits(), width.to_bits(), self.front_matter, self.status);
         let remake = self.scroll.made_for != Some(key);
-        // Même document, autre mise en page : la vue se tient au titre
-        // qu'elle montrait, pris tant que les mises en page d'avant valent
+        // Same document, different layout: the view holds to the heading
+        // it was showing, taken while the previous layouts are still valid
         // (C103).
         if remake && self.scroll.made_for.is_some_and(|k| k.0 == self.doc_gen) && self.restore.is_none() {
             self.restore = Some(self.mark());
             self.applied = None;
         }
-        // Les mises en page de l'image d'avant tombent : seules celles des
-        // blocs qu'elle a bâtis existent ; tout repart si le document change
-        // (C105).
+        // The layouts of the previous frame are dropped: only those of the
+        // blocks it built exist; everything starts over if the document
+        // changes (C105).
         if self.derived_for != self.doc_gen {
             self.derive();
         } else if remake {
@@ -241,9 +240,9 @@ impl Reader {
             self.scroll.set_heights(heights);
             self.scroll.list.reset(n);
             self.scroll.made_for = Some(key);
-            // Une modification hors de vue : la vue y va, au tiers, plutôt
-            // qu'au titre qu'elle montrait (C110). Un bloc sans feuille
-            // (image) se vise par la feuille qui le précède.
+            // A change out of view: the view goes there, at one third, rather
+            // than to the heading it was showing (C110). A block without a leaf
+            // (image) is aimed at through the leaf before it.
             if let Some(block) = self.follow.take() {
                 let leaves = self.block_leaves[block].clone();
                 let leaf = if leaves.is_empty() { leaves.start.saturating_sub(1) } else { leaves.start };
@@ -252,9 +251,9 @@ impl Reader {
                     self.aim(leaf, None, 1. / 3.);
                 }
             }
-            // La liste repart en haut : la position voulue se pose avant
-            // qu'elle se dessine, sur la table neuve (C103).
-            // Par le bloc du haut s'il se retrouve, sinon par le titre (C113).
+            // The list starts over at the top: the wanted position is set before
+            // it is drawn, on the new table (C103).
+            // By the top block if it is found again, otherwise by the heading (C113).
             self.locate_mark();
             if let Some((ix, part)) = self.restore_block {
                 self.applied = None;
@@ -270,14 +269,14 @@ impl Reader {
         self.tops.push(self.scroll.list.logical_scroll_top().item_ix);
     }
 
-    /// La marge basse de la page : la barre de statut ne couvre jamais la
-    /// dernière ligne (C83).
+    /// The bottom margin of the page: the status bar never covers the
+    /// last line (C83).
     pub(super) fn page_bottom(&self) -> f32 {
         if self.status { PAGE_TOP.max(super::status::status_height(self.base.status_size) + GAP) } else { PAGE_TOP }
     }
 
-    /// Un bloc de premier niveau, bâti à la demande de gpui ; un calque sans
-    /// taille dit s'il est peint (C99).
+    /// A top-level block, built on gpui's request; a layer without a size
+    /// tells whether it is painted (C99).
     pub(super) fn render_block(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(sheet) = self.sheet.clone() else { return div().into_any_element() };
         if ix >= self.doc.blocks.len() {
@@ -324,10 +323,10 @@ impl Reader {
         };
         let last = ix + 1 == self.doc.blocks.len();
         let painted = self.built.painted.clone();
-        // Le bloc d'un saut en cours : peint sous sa place, il demande à gpui
-        // de refaire la liste plus bas dans l'image même, avant la peinture
-        // (C106). gpui ne sait que descendre ainsi : l'ancrage d'`aim` met
-        // la cible sous sa place.
+        // The block of a jump in progress: painted below its place, it asks gpui
+        // to redo the list further down within the same frame, before painting
+        // (C106). gpui can only go down this way: the anchoring in `aim` puts
+        // the target below its place.
         let aim = self.goal.as_ref().filter(|g| self.leaf_block.get(g.leaf) == Some(&ix)).and_then(|g| {
             let layout = self.layouts.get(g.leaf)?.clone()?;
             let index = g.index.map(|i| to_display(&self.splices[g.leaf], i));
@@ -374,12 +373,12 @@ impl Reader {
             .into_any_element()
     }
 
-    /// Après une image : les blocs mesurés donnent leur hauteur ; ceux bâtis
-    /// pour la marge sans être peints perdent leurs mises en page, dont les
-    /// bornes n'existent pas (C99) ; les images servies restent au cache
-    /// (C98) ; un saut en cours se règle (C101).
+    /// After a frame: the measured blocks give their height; those built
+    /// for the margin without being painted lose their layouts, whose
+    /// bounds do not exist (C99); the pictures served stay in the cache
+    /// (C98); a jump in progress is adjusted (C101).
     pub(super) fn end_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // Gardés jusqu'à la prochaine image : `rects` s'y fie (C99).
+        // Kept until the next frame: `rects` relies on them (C99).
         let painted = self.built.painted.borrow().clone();
         let rendered = std::mem::take(&mut self.built.rendered);
         let mut changed = false;
@@ -394,7 +393,7 @@ impl Reader {
                 }
             }
         }
-        // Le cumul ne se refait que si une hauteur a changé (C105).
+        // The running sum is redone only if a height changed (C105).
         if changed {
             self.scroll.sum();
         }
@@ -405,16 +404,16 @@ impl Reader {
         self.sync_pictures(&kept, window, cx);
         self.kept = kept;
         self.settle_goal(cx);
-        // Un grand pas, une marge à la fois (C102).
+        // A big step, one margin at a time (C102).
         if self.pending_scroll != 0. {
             self.step_scroll(self.pending_scroll);
             cx.notify();
         }
     }
 
-    /// La position d'une feuille dans le document, en pixels : exacte si elle
-    /// est dessinée (au caractère `index` du texte affiché), le haut de son
-    /// bloc sinon (C101).
+    /// The position of a leaf in the document, in pixels: exact if it is
+    /// drawn (at character `index` of the displayed text), the top of its
+    /// block otherwise (C101).
     pub(super) fn leaf_y(&self, leaf: LeafId, index: Option<usize>) -> f32 {
         let top = -f32::from(self.scroll.offset().y);
         let view = self.scroll.bounds().top();
@@ -423,8 +422,8 @@ impl Reader {
             return top + f32::from(y - view);
         }
         let block = self.leaf_block.get(leaf).copied().unwrap_or(0);
-        // Le haut de son bloc, plus ce qu'on sait de ce qui précède le texte
-        // de sa première feuille : la marge de la page, celle d'un titre.
+        // The top of its block, plus what is known of what precedes the text
+        // of its first leaf: the page margin, that of a heading.
         let mut y = self.scroll.before(block) + if block == 0 { PAGE_TOP } else { 0. };
         if let Some(Block::Heading { level, leaf: first, .. }) = self.doc.blocks.get(block)
             && *first == leaf
@@ -434,9 +433,9 @@ impl Reader {
         y
     }
 
-    /// Va à une feuille, dessinée ou non (C101). Dessinée, d'un pas exact ;
-    /// sinon, la vue s'ancre pour qu'elle tombe sous sa place, et son bloc
-    /// demande à gpui de la remonter dans l'image même (C106).
+    /// Goes to a leaf, drawn or not (C101). Drawn, by an exact step;
+    /// otherwise, the view anchors so that it falls below its place, and its
+    /// block asks gpui to move it up within the same frame (C106).
     pub(super) fn aim(&mut self, leaf: LeafId, index: Option<usize>, fraction: f32) {
         let goal = Goal { leaf, index, fraction, tries: 6 };
         self.scroll_to(self.goal_top(&goal));
@@ -445,9 +444,9 @@ impl Reader {
             self.scroll.list.scroll_by(px(delta));
             return;
         }
-        // Son bloc sous sa place, jamais au-dessus : au-dessus de lui, les
-        // blocs comptent pour leur hauteur la plus basse possible. Le bloc
-        // entier est bâti avec la cible, et gpui la remonte au pixel (C106).
+        // Its block below its place, never above: above it, the blocks
+        // count for their lowest possible height. The whole block is built
+        // with the target, and gpui moves it up to the pixel (C106).
         let need = fraction * f32::from(self.scroll.bounds().size.height);
         let (mut ix, mut above) = (self.leaf_block.get(leaf).copied().unwrap_or(0), 0.);
         while above < need && ix > 0 {
@@ -457,9 +456,9 @@ impl Reader {
         self.scroll.list.scroll_to(ListOffset { item_ix: ix, offset_in_item: px((above - need).max(0.)) });
     }
 
-    /// La hauteur la plus basse que peut avoir le bloc `ix` : mesurée, la
-    /// sienne ; une image sans taille, un diagramme ou une formule, une
-    /// ligne (absente, en erreur) ; le reste, une part de l'estimation
+    /// The lowest height block `ix` can have: measured, its own; an image
+    /// without a size, a diagram or a formula, one line (missing, in
+    /// error); the rest, a share of the estimate
     /// (C106).
     fn floor(&self, ix: usize) -> f32 {
         let (height, measured) = self.scroll.height(ix);
@@ -477,7 +476,7 @@ impl Reader {
         }
     }
 
-    /// Ce qui sépare la feuille visée, dessinée, de sa place dans la vue.
+    /// What separates the target leaf, drawn, from its place in the view.
     fn goal_delta(&self) -> Option<f32> {
         let g = self.goal.as_ref()?;
         let layout = self.layouts.get(g.leaf)?.as_ref()?;
@@ -492,8 +491,8 @@ impl Reader {
         self.leaf_y(g.leaf, index) - g.fraction * f32::from(self.scroll.bounds().size.height)
     }
 
-    /// Un saut en cours : la feuille dessinée, la vue se règle sur elle ;
-    /// sinon, elle réessaie sur une estimation devenue meilleure.
+    /// A jump in progress: once the leaf is drawn, the view adjusts to it;
+    /// otherwise, it tries again on an estimate that has become better.
     fn settle_goal(&mut self, cx: &mut Context<Self>) {
         let Some(mut goal) = self.goal.take() else { return };
         let max = f32::from(self.scroll.max_offset().height);
@@ -507,12 +506,12 @@ impl Reader {
         }
         goal.tries -= 1;
         self.goal = Some(goal);
-        // Dessinée, d'un pas exact, compté par gpui ; sinon, un nouvel
-        // ancrage sur une table devenue meilleure.
+        // Drawn, by an exact step, counted by gpui; otherwise, a new
+        // anchoring on a table that has become better.
         if drawn {
             self.scroll.list.scroll_by(px(want - now));
         } else {
-            let g = self.goal.take().expect("but");
+            let g = self.goal.take().expect("goal");
             self.aim(g.leaf, g.index, g.fraction);
             if let Some(goal) = &mut self.goal {
                 goal.tries = g.tries;
@@ -522,8 +521,8 @@ impl Reader {
     }
 }
 
-/// Les id stables des blocs qui gardent un état (C50), tirés de leur
-/// contenu dans l'ordre du document, calculés une fois par document.
+/// The stable ids of the blocks that keep a state (C50), drawn from their
+/// content in document order, computed once per document.
 pub(super) fn stable_ids(doc: &Document) -> HashMap<(&'static str, LeafId), usize> {
     let mut seen = HashMap::new();
     let mut ids = HashMap::new();
@@ -549,15 +548,15 @@ pub(super) fn stable_ids(doc: &Document) -> HashMap<(&'static str, LeafId), usiz
     ids
 }
 
-/// Ce qu'une image de la fenêtre partage entre les blocs qu'elle bâtit.
+/// What a window frame shares between the blocks it builds.
 #[derive(Clone)]
 pub(super) struct Sheet {
     pub(super) look: Look,
-    /// La largeur que peut prendre un tableau avant de défiler (C90).
+    /// The width a table can take before scrolling (C90).
     pub(super) available: f32,
     pub(super) scale: f32,
-    /// La largeur de la colonne, marges comprises.
+    /// The column width, margins included.
     pub(super) column: f32,
-    /// La vue de la liste, lue avant que gpui la tienne empruntée (C106).
+    /// The view of the list, read before gpui holds it borrowed (C106).
     pub(super) view: Bounds<Pixels>,
 }

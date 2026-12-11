@@ -1,14 +1,14 @@
-//! La sélection : deux positions dans le document, l'ancre et la tête.
+//! The selection: two positions in the document, the anchor and the head.
 //!
-//! L'ancre est là où le geste a commencé, la tête là où il en est ; elles ne
-//! sont pas ordonnées. Tout ce qui se calcule sur une sélection vit ici, sans
-//! fenêtre.
+//! The anchor is where the gesture started, the head where it currently is; they are
+//! not ordered. Everything computed on a selection lives here, without a
+//! window.
 
 use std::ops::Range;
 
 use crate::{Document, Span, Text};
 
-/// Un point du document : une feuille, et un octet dans son texte.
+/// A point in the document: a leaf, and a byte in its text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct Pos {
     pub leaf: usize,
@@ -34,7 +34,7 @@ impl Selection {
         if self.anchor <= self.head { (self.anchor, self.head) } else { (self.head, self.anchor) }
     }
 
-    /// La part sélectionnée d'une feuille de `len` octets, s'il en a une.
+    /// The selected part of a leaf of `len` bytes, if it has one.
     pub fn range_in(&self, leaf: usize, len: usize) -> Option<Range<usize>> {
         let (start, end) = self.ordered();
         if leaf < start.leaf || leaf > end.leaf {
@@ -47,9 +47,9 @@ impl Selection {
 }
 
 impl Document {
-    /// Le texte sélectionné ; chaque feuille est précédée de son séparateur.
-    /// Une feuille intérieure compte même vide (une cellule vide garde sa
-    /// colonne) ; aux deux bouts, une part vide ne compte pas.
+    /// The selected text; each leaf is preceded by its separator.
+    /// An interior leaf counts even when empty (an empty cell keeps its
+    /// column); at both ends, an empty part does not count.
     pub fn selected_text(&self, selection: &Selection) -> String {
         let (start, end) = selection.ordered();
         let mut out = String::new();
@@ -79,9 +79,9 @@ impl Document {
         Selection { anchor: Pos::default(), head: end }
     }
 
-    /// Le mot du caractère sous `at` (celui qui suit la position) : lettres
-    /// accentuées comprises, chiffres et `_`. Sous un autre caractère, ce seul
-    /// caractère.
+    /// The word of the character under `at` (the one following the position): accented
+    /// letters included, digits and `_`. Under any other character, that single
+    /// character.
     pub fn word_at(&self, at: Pos) -> Selection {
         let content = &self.leaves[at.leaf].text.content;
         let is_word = |c: char| c.is_alphanumeric() || c == '_';
@@ -98,7 +98,7 @@ impl Document {
         Selection { anchor: pos(start), head: pos(end) }
     }
 
-    /// Toute la feuille sous `at` (un paragraphe, un titre, une cellule).
+    /// The whole leaf under `at` (a paragraph, a heading, a cell).
     pub fn leaf_at(&self, at: Pos) -> Selection {
         let len = self.leaves[at.leaf].text.content.len();
         let pos = |offset| Pos { leaf: at.leaf, offset };
@@ -106,8 +106,8 @@ impl Document {
     }
 }
 
-/// Les plages d'un texte, découpées aux bornes de `selected` ; chacune dit si
-/// elle est sélectionnée.
+/// The ranges of a text, cut at the bounds of `selected`; each one tells whether
+/// it is selected.
 pub fn highlight(text: &Text, selected: Option<Range<usize>>) -> Vec<(Span, bool)> {
     let Some(sel) = selected else {
         return text.spans.iter().map(|s| (s.clone(), false)).collect();
@@ -141,11 +141,11 @@ mod tests {
 
     const DOC: &str = "# Titre\n\nUn *deux* trois.\n\nFin `ici`.";
 
-    // C27 — extrait exact, dans les deux sens, blocs joints par une ligne vide.
+    // C27 — exact extract, in both directions, blocks joined by a blank line.
     #[test]
     fn c27_selected_text_spans_blocks_in_both_directions() {
         let doc = parse(DOC);
-        // De « tre » (bloc 0) à « Fin » (bloc 2).
+        // From "tre" (block 0) to "Fin" (block 2).
         let forward = sel(pos(0, 2), pos(2, 3));
         assert_eq!(doc.selected_text(&forward), "tre\n\nUn deux trois.\n\nFin");
         let backward = sel(pos(2, 3), pos(0, 2));
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn c27_bounds_at_block_edges_add_no_blank_line() {
         let doc = parse(DOC);
-        // De la fin du titre au début du 3e bloc, et du titre au tout début du 2e.
+        // From the end of the heading to the start of the 3rd block, and from the heading to the very start of the 2nd.
         assert_eq!(doc.selected_text(&sel(pos(0, 5), pos(1, 2))), "Un");
         assert_eq!(doc.selected_text(&sel(pos(0, 2), pos(1, 0))), "tre");
     }
@@ -174,7 +174,7 @@ mod tests {
         assert_eq!(doc.selected_text(&doc.select_all()), "");
     }
 
-    // C28 — sélection vide, texte vide.
+    // C28 — empty selection, empty text.
     #[test]
     fn c28_empty_selection_has_empty_text() {
         let doc = parse(DOC);
@@ -183,7 +183,7 @@ mod tests {
         assert_eq!(doc.selected_text(&caret), "");
     }
 
-    // C29 — double-clic : le mot ; triple-clic : le bloc.
+    // C29 — double-click: the word; triple-click: the block.
     #[test]
     fn c29_word_at_keeps_accents_digits_underscore() {
         let doc = parse("l'été_1, oui");
@@ -209,17 +209,17 @@ mod tests {
         assert_eq!(doc.selected_text(&doc.leaf_at(pos(1, 5))), "Un deux trois.");
     }
 
-    // C30 — découpe aux bornes, couverture intacte, octets sélectionnés exacts.
+    // C30 — cut at the bounds, coverage intact, exact selected bytes.
     #[test]
     fn c30_highlight_cuts_spans_at_selection_bounds() {
         let doc = parse("Un *deux* trois.");
         let text = doc.text(0);
-        // « n de » : de l'octet 1 à l'octet 5, à cheval sur deux plages.
+        // "n de": from byte 1 to byte 5, straddling two ranges.
         let pieces = highlight(text, Some(1..5));
         let mut at = 0;
         let mut selected = String::new();
         for (span, on) in &pieces {
-            assert_eq!(span.range.start, at, "trou ou chevauchement à l'octet {at}");
+            assert_eq!(span.range.start, at, "gap or overlap at byte {at}");
             at = span.range.end;
             if *on {
                 selected.push_str(&text.content[span.range.clone()]);
@@ -232,12 +232,12 @@ mod tests {
         assert!(pieces.iter().any(|(s, on)| *on && s.style.emphasis && &text.content[s.range.clone()] == "de"));
     }
 
-    // C36 — feuilles et séparateurs : liste, tableau, blocs, code exact.
+    // C36 — leaves and separators: list, table, blocks, exact code.
     #[test]
     fn c36_copy_joins_leaves_by_their_separators() {
         let doc = parse("- a\n- b\n  - c\n\n| x | y |\n|---|---|\n| 1 |  |\n| 3 | 4 |\n\n```\n\tif x {\n```\n\nfin");
         assert_eq!(doc.selected_text(&doc.select_all()), "a\nb\nc\n\nx\ty\n1\t\n3\t4\n\n\tif x {\n\nfin");
-        // Une cellule vide garde sa colonne même au milieu d'une sélection partielle.
+        // An empty cell keeps its column even in the middle of a partial selection.
         let one = doc.leaves.iter().position(|l| l.text.content == "1").unwrap();
         let three = one + 2;
         assert_eq!(doc.selected_text(&sel(pos(one, 0), pos(three, 1))), "1\t\n3");
@@ -247,7 +247,7 @@ mod tests {
     fn c36_empty_list_item_does_not_leak_its_separator() {
         let doc = parse("- a\n-\n\nsuite");
         assert_eq!(doc.selected_text(&doc.select_all()), "a\n\nsuite");
-        // Ni dans l'item parent, après une sous-liste qui finit par un item vide.
+        // Nor in the parent item, after a sublist that ends with an empty item.
         let doc = parse("- a\n\n  - b\n  -\n\n  suite");
         assert_eq!(doc.selected_text(&doc.select_all()), "a\nb\n\nsuite");
     }

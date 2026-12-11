@@ -26,7 +26,7 @@ fn dark() -> Look {
     }
 }
 
-/// Les pixels qui ne sont ni transparents ni de la couleur du fond.
+/// The pixels that are neither transparent nor the background color.
 fn drawn_pixels(r: &Raster, background: u32) -> usize {
     let bg = [(background >> 16) as u8, (background >> 8) as u8, background as u8];
     r.rgba.chunks_exact(4).filter(|p| p[3] > 0 && p[..3] != bg).count()
@@ -42,7 +42,7 @@ fn corpus() -> Vec<(String, String)> {
         .collect()
 }
 
-// C16 — chaque type du corpus donne une image dessinée.
+// C16 — each diagram type in the corpus gives a drawn image.
 #[test]
 fn c16_each_corpus_diagram_renders_a_drawn_image() {
     let kinds: Vec<_> = corpus().into_iter().map(|(k, _)| k).collect();
@@ -55,7 +55,7 @@ fn c16_each_corpus_diagram_renders_a_drawn_image() {
     }
 }
 
-// C17 — un diagramme invalide rend l'erreur du moteur, lisible.
+// C17 — an invalid diagram gives the engine's error, readable.
 #[test]
 fn c17_invalid_diagram_gives_the_engine_message() {
     let err = svg("pas un diagramme", &light()).unwrap_err();
@@ -63,18 +63,18 @@ fn c17_invalid_diagram_gives_the_engine_message() {
     assert!(render("flowchart LR\n A -->", &light(), 1.).is_err());
 }
 
-// C17 — une panique du moteur devient une erreur ; témoin : un succès passe.
+// C17 — an engine panic becomes an error; control: a success goes through.
 #[test]
 fn c17_engine_panic_is_an_error() {
     let err = crate::raster::guarded::<()>("le moteur Mermaid", || panic!("graphe impossible")).unwrap_err();
     assert!(err.contains("graphe impossible"), "{err}");
     assert_eq!(crate::raster::guarded("le moteur Mermaid", || Ok(3)), Ok(3));
-    // Au point d'appel réel : une panique du moteur dans `svg`.
+    // At the real call site: an engine panic inside `svg`.
     let err = svg_with("flowchart LR\n A", &light(), |_, _| panic!("moteur en panne")).unwrap_err();
     assert!(err.contains("moteur en panne"), "{err}");
 }
 
-// C18 — les couleurs et la police suivent le thème du lecteur.
+// C18 — colors and font follow the reader's theme.
 #[test]
 fn c18_colors_and_font_follow_the_theme() {
     let source = "flowchart LR\n A[Un] --> B[Deux]";
@@ -85,23 +85,23 @@ fn c18_colors_and_font_follow_the_theme() {
         }
         assert!(!svg.contains(&hex(other.ink)), "encre de l'autre thème présente");
     }
-    // La carte mentale aussi, que le thème du moteur ne règle pas.
+    // The mind map too, which the engine's theme does not set.
     let mind = svg("mindmap\n  root((R))\n    A\n    B", &dark()).unwrap();
     assert!(mind.contains(&hex(dark().series[0])), "carte mentale hors palette");
     assert!(!mind.to_lowercase().contains("hsl("), "couleurs d'origine du moteur restées");
     let mut serif = light();
     serif.font = "Noto Serif".into();
     assert!(svg(source, &serif).unwrap().contains("Noto Serif"));
-    // Un guillemet dans le nom ne casse pas le SVG.
+    // A quote mark in the name does not break the SVG.
     serif.font = "Noto\" Serif & co".into();
     assert!(render(source, &serif, 1.).is_ok(), "nom de police non échappé");
-    // En sombre, l'image est sombre : le fond peint est celui de la palette.
+    // In dark mode, the image is dark: the painted background is the palette's.
     let r = render(source, &dark(), 1.).unwrap();
     let corner = &r.rgba[..4];
     assert_eq!(corner, [0x0d, 0x11, 0x17, 0xff]);
 }
 
-// C52 — l'échelle de l'écran double les pixels.
+// C52 — the screen scale doubles the pixels.
 #[test]
 fn c52_scale_multiplies_pixels() {
     let s = svg("flowchart LR\n A --> B", &light()).unwrap();
@@ -111,7 +111,7 @@ fn c52_scale_multiplies_pixels() {
     assert_eq!(two.scale, 2.);
 }
 
-// C52 — au-delà de 8192 px de côté, l'image est réduite, pas refusée.
+// C52 — beyond 8192 px per side, the image is scaled down, not refused.
 #[test]
 fn c52_huge_image_is_scaled_down() {
     let s = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20000" height="100"><rect width="20000" height="100" fill="red"/></svg>"#;
@@ -122,8 +122,8 @@ fn c52_huge_image_is_scaled_down() {
     assert_eq!(fit(100., 50., 2.), 2., "témoin : petite image à l'échelle demandée");
 }
 
-// C16 — une annotation de classe, que le moteur refuse, ne fait pas échouer le
-// diagramme ; ailleurs que dans un classDiagram, rien n'est retiré.
+// C16 — a class annotation, which the engine rejects, does not make the diagram
+// fail; anywhere other than in a classDiagram, nothing is removed.
 #[test]
 fn c16_class_annotations_are_dropped() {
     let src = "classDiagram\n class Shape{\n <<interface>>\n draw()\n }\n <<abstract>> Shape";
@@ -131,10 +131,10 @@ fn c16_class_annotations_are_dropped() {
     assert_eq!(adapt(src), "classDiagram\n class Shape{\n draw()\n }");
     let seq = "sequenceDiagram\n A->>B: <<salut>>";
     assert_eq!(adapt(seq), seq);
-    // Une ligne qui commence par `<<` hors d'un classDiagram reste.
+    // A line starting with `<<` outside a classDiagram stays.
     let flow = "flowchart LR\n<<A>> --> B";
     assert_eq!(adapt(flow), flow);
-    // Derrière un front-matter ou un commentaire, l'en-tête est retrouvé.
+    // Behind a front matter or a comment, the header is still found.
     let fm = "---\ntitle: Formes\n---\nclassDiagram\n class Shape{\n <<interface>>\n draw()\n }";
     assert!(svg(fm, &light()).is_ok(), "{:?}", svg(fm, &light()));
     assert!(!adapt(fm).contains("<<interface>>"));

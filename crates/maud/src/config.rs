@@ -1,8 +1,8 @@
-//! La configuration : `config.toml`, lu au démarrage et relu à chaud.
+//! The configuration: `config.toml`, read at startup and reloaded live.
 //!
-//! Rien de ce qu'il contient n'empêche d'ouvrir un document : une clé absente
-//! garde son défaut (C11), un fichier invalide rend les défauts et dit où est
-//! l'erreur, une clé inconnue est signalée sans perdre les autres (C12).
+//! Nothing it contains prevents opening a document: a missing key keeps its
+//! default (C11), an invalid file returns the defaults and tells where the
+//! error is, an unknown key is reported without losing the others (C12).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ mod tests;
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// `fr` ou `en` ; absente, celle de l'environnement (C115).
+    /// `fr` or `en`; when absent, that of the environment (C115).
     pub language: Option<String>,
     pub fonts: Fonts,
     pub layout: Layout,
@@ -34,7 +34,7 @@ pub struct Fonts {
     pub status: StatusFont,
 }
 
-/// La table des matières, en px, sans zoom (C84).
+/// The table of contents, in px, without zoom (C84).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct TocFont {
@@ -47,7 +47,7 @@ impl Default for TocFont {
     }
 }
 
-/// La barre de statut, en px, sans zoom (C84).
+/// The status bar, in px, without zoom (C84).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct StatusFont {
@@ -103,14 +103,14 @@ impl Default for CodeFont {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Layout {
-    /// En caractères de la police du corps (C48).
+    /// In characters of the body font (C48).
     pub max_width: f32,
     pub line_height: f32,
-    /// Le front matter à l'ouverture : en tableau, ou caché (C80).
+    /// The front matter on opening: as a table, or hidden (C80).
     pub front_matter: FrontMatter,
-    /// La barre de statut à l'ouverture (C83).
+    /// The status bar on opening (C83).
     pub status_bar: bool,
-    /// Au rechargement, la vue suit la zone modifiée hors de vue (C110).
+    /// On reload, the view follows the changed area out of view (C110).
     pub follow_edits: bool,
 }
 
@@ -155,10 +155,10 @@ pub enum Mode {
     Dark,
 }
 
-/// Une configuration lue, et ce qu'elle a ignoré (clés inconnues).
+/// A configuration read, and what it ignored (unknown keys).
 pub type Loaded = Result<(Config, Vec<String>), String>;
 
-/// `$XDG_CONFIG_HOME/maud/config.toml`, à défaut `$HOME/.config/maud/config.toml`.
+/// `$XDG_CONFIG_HOME/maud/config.toml`, failing that `$HOME/.config/maud/config.toml`.
 pub fn path(xdg_config_home: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
     let base = match xdg_config_home.filter(|x| !x.is_empty()) {
         Some(x) => PathBuf::from(x),
@@ -167,12 +167,12 @@ pub fn path(xdg_config_home: Option<OsString>, home: Option<OsString>) -> Option
     Some(base.join("maud").join("config.toml"))
 }
 
-/// Le chemin de la configuration de cette session.
+/// The configuration path of this session.
 pub fn user_path() -> Option<PathBuf> {
     path(std::env::var_os("XDG_CONFIG_HOME"), std::env::var_os("HOME"))
 }
 
-/// Lit `path` ; absent, les défauts sans message.
+/// Reads `path`; when absent, the defaults without a message.
 pub fn load(path: &Path) -> Loaded {
     match std::fs::read_to_string(path) {
         Ok(text) => parse(path, &text),
@@ -181,7 +181,7 @@ pub fn load(path: &Path) -> Loaded {
     }
 }
 
-/// `text`, lu comme le contenu de `path` (qui ne sert qu'aux messages).
+/// `text`, read as the content of `path` (which only serves the messages).
 pub fn parse(path: &Path, text: &str) -> Loaded {
     let located = |e: toml::de::Error| match e.span() {
         Some(span) => {
@@ -193,7 +193,7 @@ pub fn parse(path: &Path, text: &str) -> Loaded {
     let de = toml::Deserializer::parse(text).map_err(located)?;
     let mut keys = Vec::new();
     let config: Config = serde_ignored::deserialize(de, |key| keys.push(key.to_string())).map_err(located)?;
-    // Les messages parlent la langue que cette configuration va poser.
+    // The messages speak the language this configuration is about to set.
     let lang = config.resolve(env_lang());
     let mut ignored: Vec<String> = keys
         .iter()
@@ -217,20 +217,20 @@ pub fn parse(path: &Path, text: &str) -> Loaded {
 }
 
 impl Config {
-    /// La langue que la configuration demande, si elle est connue (C115).
+    /// The language the configuration asks for, if it is known (C115).
     pub fn lang(&self) -> Option<Lang> {
         self.language.as_deref().and_then(Lang::parse)
     }
 
-    /// La langue à poser : celle demandée si elle est connue, sinon `env`,
-    /// celle de la session (C115).
+    /// The language to set: the requested one if it is known, otherwise `env`,
+    /// that of the session (C115).
     pub fn resolve(&self, env: Lang) -> Lang {
         self.lang().unwrap_or(env)
     }
 }
 
-/// La langue de la session ; en test, le français, sans regarder le poste
-/// (C119).
+/// The language of the session; in tests, French, without looking at the
+/// machine (C119).
 pub fn env_lang() -> Lang {
     #[cfg(test)]
     return Lang::Fr;
@@ -238,7 +238,7 @@ pub fn env_lang() -> Lang {
     Lang::of_env()
 }
 
-/// Ligne et colonne (à partir de 1, en caractères) de l'octet `at`.
+/// Line and column (from 1, in characters) of byte `at`.
 fn line_column(text: &str, at: usize) -> (usize, usize) {
     let before = &text[..at.min(text.len())];
     let line = before.matches('\n').count() + 1;

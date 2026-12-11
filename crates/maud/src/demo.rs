@@ -1,11 +1,11 @@
-//! Le mode démo (C111) : `maud --demo <scénario> <fichier>` joue un scénario
-//! minuté dans la fenêtre, pour filmer Maud sans toucher au clavier.
+//! The demo mode (C111): `maud --demo <scenario> <file>` plays a timed
+//! scenario in the window, to film Maud without touching the keyboard.
 
 use std::time::Duration;
 
 use gpui::Keystroke;
 
-/// Un pas du scénario.
+/// A step of the scenario.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Pause(Duration),
@@ -16,8 +16,8 @@ pub enum Step {
     End,
 }
 
-/// Le scénario, ligne par ligne ; la première ligne invalide le refuse en se
-/// nommant.
+/// The scenario, line by line; the first invalid line refuses it, naming
+/// itself.
 pub fn parse(source: &str) -> Result<Vec<Step>, String> {
     let mut steps = Vec::new();
     for (n, line) in source.lines().enumerate() {
@@ -27,8 +27,8 @@ pub fn parse(source: &str) -> Result<Vec<Step>, String> {
         }
         let fail = |why: String| maud_doc::tr!("scénario, ligne {} : {why}", "scenario, line {}: {why}", n + 1);
         let (command, rest) = line.split_once(' ').map_or((line, ""), |(c, r)| (c, r.trim()));
-        // gpui accepte une touche vide (`ctrl-`) : elle ne fait rien, c'est
-        // une faute.
+        // gpui accepts an empty key (`ctrl-`): it does nothing, it is
+        // a mistake.
         let key = |k: &str| {
             Keystroke::parse(k)
                 .ok()
@@ -80,8 +80,8 @@ pub fn parse(source: &str) -> Result<Vec<Step>, String> {
 mod tests {
     use super::*;
 
-    // C111 — le scénario se lit ligne par ligne ; une ligne invalide le
-    // refuse en se nommant.
+    // C111 — the scenario is read line by line; an invalid line refuses
+    // it, naming itself.
     #[test]
     fn c111_scenario_parses_and_refuses_by_line() {
         let ok = parse(
