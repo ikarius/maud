@@ -3,15 +3,15 @@
 Thank you for your interest. Maud is a small project with one maintainer;
 issues and pull requests are welcome, in English or in French.
 
-The code, its comments, the tests and the development documents are written
-in French. You do not need to write French yourself: an English pull request
-is fine, and the maintainer will adapt what needs adapting.
+The code, its comments, the development documents and the commit messages
+are in English. The interface and the user documents (README, manual) exist in
+English and French: a change to one language goes into the other too.
 
 ## Building and testing
 
 Everything you need is in the [README](README.md#install) (packages per
 distribution, Rust 1.92 or later) and in
-[`docs/developpement.md`](docs/developpement.md) (French). In short:
+[`docs/development.md`](docs/development.md). In short:
 
 ```sh
 cargo test               # the whole suite, runs without a display
@@ -42,7 +42,7 @@ Every feature or behaviour fix follows the same path:
 A few rules that tests enforce or that keep the documents honest:
 
 - A new keyboard shortcut goes into the Ctrl+H sheet (`view/help.rs`, table
-  `HELP`) and into the manual (`docs/manuel.md`); the test
+  `HELP`) and into both manuals (`docs/manual.md`, `docs/manuel.fr.md`); the test
   `c86_every_binding_is_in_the_help` fails otherwise.
 - A new configuration key goes into the manual's TOML block, with its
   default.

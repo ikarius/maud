@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <a href="docs/manuel.md">Manuel</a> ·
+  <a href="docs/manuel.fr.md">Manuel</a> ·
   <a href="#installer">Installer</a> ·
   <a href="#configurer">Configurer</a> ·
-  <a href="docs/developpement.md">Développer</a>
+  <a href="docs/development.md">Développer</a>
 </p>
 
 <p align="center">
@@ -77,7 +77,7 @@ end, { desc = "Ouvrir dans Maud" })
 ```
 
 Pour voir le résultat sans `:w`, laisser l'éditeur enregistrer seul : le
-[manuel](docs/manuel.md#écrire-à-côté--le-rechargement) donne les deux
+[manuel](docs/manuel.fr.md#écrire-à-côté--le-rechargement) donne les deux
 réglages.
 
 ## Ce qu'il sait faire
@@ -93,7 +93,7 @@ réglages.
 | **En direct** | rechargement à chaque enregistrement, la vue restant sur la section lue ; configuration relue à chaud |
 | **Bureau** | décorations GNOME dessinées par la fenêtre, thème qui suit le système, double-clic sur un `.md`, dépôt de fichier, Ctrl+O |
 
-Tout le détail, geste par geste : le **[manuel](docs/manuel.md)**.
+Tout le détail, geste par geste : le **[manuel](docs/manuel.fr.md)**.
 
 ## Installer
 
@@ -118,7 +118,7 @@ libxcb, xkbcommon et un pilote Vulkan, présents sur un bureau ordinaire.
 Maud se construit avec Rust 1.92 au moins et quatre
 bibliothèques de développement (fontconfig, freetype, xkbcommon,
 xkbcommon-x11) : les paquets par distribution sont dans le
-[guide de développement](docs/developpement.md#construire-et-tester).
+[guide de développement](docs/development.md#building-and-testing) (en anglais).
 
 ```sh
 cargo build --release
@@ -190,7 +190,7 @@ mode = "auto"         # auto | light | dark
 ```
 
 Toutes les clés, et ce qui se passe quand l'une est fausse : le
-[manuel](docs/manuel.md#configuration).
+[manuel](docs/manuel.fr.md#configuration).
 
 ## Le projet
 
@@ -200,8 +200,8 @@ vu échouer en cassant le code exprès. Plus de 250 tests le gardent.
 
 | Document | Contenu |
 |---|---|
-| [`docs/manuel.md`](docs/manuel.md) | le manuel d'utilisation |
-| [`docs/developpement.md`](docs/developpement.md) | construire, tester, la méthode, l'organisation du code |
+| [`docs/manuel.fr.md`](docs/manuel.fr.md) | le manuel d'utilisation |
+| [`docs/development.md`](docs/development.md) | construire, tester, publier, la méthode, l'organisation du code (en anglais) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | contribuer : contrat d'abord, preuve par mutation, CI (en anglais) |
 | [`CHANGELOG.md`](CHANGELOG.md) | les changements d'une version à l'autre (en anglais) |
 | [`assets/`](assets/) | logo, icônes et charte graphique |

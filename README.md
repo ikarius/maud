@@ -18,7 +18,7 @@
   <a href="#install">Install</a> ·
   <a href="#use">Use</a> ·
   <a href="#configure">Configure</a> ·
-  <a href="docs/manuel.md">Manual (French)</a>
+  <a href="docs/manual.md">Manual</a>
 </p>
 
 <p align="center">
@@ -77,7 +77,7 @@ end, { desc = "Open in Maud" })
 ```
 
 To see the result without `:w`, let the editor save on its own: the
-[manual](docs/manuel.md#écrire-à-côté--le-rechargement) (French) has both
+[manual](docs/manual.md#writing-alongside-reloading) has both
 settings.
 
 ## What it does
@@ -192,7 +192,7 @@ mode = "auto"         # auto | light | dark
 ```
 
 Every key, and what happens when one is wrong: the
-[manual](docs/manuel.md#configuration) (in French).
+[manual](docs/manual.md#configuration).
 
 ## The project
 
@@ -202,13 +202,11 @@ seen to fail by breaking the code on purpose. More than 250 tests guard it.
 
 | Document | Content |
 |---|---|
-| [`docs/manuel.md`](docs/manuel.md) | the user manual (French) |
-| [`docs/developpement.md`](docs/developpement.md) | building, testing, the method, code layout (French) |
+| [`docs/manual.md`](docs/manual.md) | the user manual ([French](docs/manuel.fr.md)) |
+| [`docs/development.md`](docs/development.md) | building, testing, releases, the method, code layout |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to contribute: contract first, mutation proof, CI |
 | [`CHANGELOG.md`](CHANGELOG.md) | changes from one version to the next |
 | [`assets/`](assets/) | logo, icons and visual identity |
-
-The code, comments and development documents are in French.
 
 ## License
 

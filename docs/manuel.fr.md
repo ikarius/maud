@@ -1,5 +1,7 @@
 # Manuel de Maud
 
+*[English version](manual.md)*
+
 Ce manuel décrit tout ce que Maud sait faire, geste par geste. La fiche
 **Ctrl+H** en reprend l'essentiel dans la fenêtre.
 
