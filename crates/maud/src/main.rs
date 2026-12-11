@@ -1,6 +1,6 @@
 //! `maud <file.md>`: opens the document in a window; `maud` alone, the
 //! welcome page (C108); `maud --demo <scenario> <file.md>`, a demo that
-//! plays by itself, to be filmed (C111).
+//! plays by itself, to be filmed (C111); `maud --version`, the version (C128).
 
 mod config;
 mod demo;
@@ -15,6 +15,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    // The version, before anything else: no window, no configuration (C128).
+    if std::env::args_os().nth(1).is_some_and(|a| a == "--version") {
+        println!("maud {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
     let config = user_config();
     let mut args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     // The demo: its scenario, read and checked before any window (C111).

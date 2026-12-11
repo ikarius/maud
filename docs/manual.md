@@ -31,6 +31,9 @@ This manual describes everything Maud can do, gesture by gesture. The
 Recognized as Markdown: `.md`, `.markdown`, `.mdown`, `.mkd`, whatever the
 case. Any other file is refused, and the displayed document stays.
 
+`maud --version` prints the version; the help sheet (Ctrl+H) also shows it, in
+its bottom right corner.
+
 The file chooser is the system one (XDG portal). It shows all files and is
 titled "Open File": gpui passes it neither a filter nor a title.
 

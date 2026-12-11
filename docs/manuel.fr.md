@@ -31,6 +31,9 @@ Ce manuel décrit tout ce que Maud sait faire, geste par geste. La fiche
 Sont reconnus comme Markdown : `.md`, `.markdown`, `.mdown`, `.mkd`, quelle
 que soit la casse. Un autre fichier est refusé, et le document affiché reste.
 
+`maud --version` écrit la version ; la fiche d'aide (Ctrl+H) la montre aussi,
+en bas à droite.
+
 Le sélecteur de fichiers est celui du système (portail XDG). Il montre tous les
 fichiers et s'intitule « Open File » : gpui ne lui transmet ni filtre ni
 titre.

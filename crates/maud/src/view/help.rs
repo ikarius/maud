@@ -86,6 +86,11 @@ pub(super) const HELP: &[(&[&str], (&str, &str), (&str, &str))] = &[
     ),
 ];
 
+/// The sheet's version label (C128): "Maud" and the version of Cargo.toml.
+pub(super) fn version_label() -> String {
+    format!("Maud {}", env!("CARGO_PKG_VERSION"))
+}
+
 impl Reader {
     /// The sheet, in the centre of the page; a click anywhere closes it.
     pub(super) fn help_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -122,20 +127,27 @@ impl Reader {
                     .text_size(px(size))
                     .line_height(gpui::relative(1.5))
                     .flex()
-                    .gap(px(24.))
+                    .flex_col()
                     .child(
                         div()
                             .flex()
-                            .flex_col()
-                            .text_color(rgb(p.ink))
-                            .children(HELP.iter().map(|(_, (fr, en), _)| div().whitespace_nowrap().child(tr(fr, en)))),
+                            .gap(px(24.))
+                            .child(div().flex().flex_col().text_color(rgb(p.ink)).children(
+                                HELP.iter().map(|(_, (fr, en), _)| div().whitespace_nowrap().child(tr(fr, en))),
+                            ))
+                            .child(div().flex().flex_col().text_color(rgb(p.muted)).children(
+                                HELP.iter().map(|(_, _, (fr, en))| div().whitespace_nowrap().child(tr(fr, en))),
+                            )),
                     )
+                    // The version, discreet, in the bottom right corner (C128).
                     .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .text_color(rgb(p.muted))
-                            .children(HELP.iter().map(|(_, _, (fr, en))| div().whitespace_nowrap().child(tr(fr, en)))),
+                        div().mt(px(12.)).flex().justify_end().child(
+                            div()
+                                .debug_selector(|| "help-version".into())
+                                .text_size(px(size * 0.85))
+                                .text_color(rgb(p.muted))
+                                .child(version_label()),
+                        ),
                     ),
             )
     }
