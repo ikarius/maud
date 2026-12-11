@@ -51,3 +51,21 @@ fn c25_non_utf8_file_exits_2_naming_the_path() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains(path.to_str().unwrap()));
 }
+
+/// The version written in the workspace's Cargo.toml, read as text.
+fn cargo_toml_version() -> String {
+    let manifest = include_str!("../../../Cargo.toml");
+    let package = &manifest[manifest.find("[workspace.package]").expect("[workspace.package]")..];
+    let line = package.lines().find(|l| l.starts_with("version = ")).expect("version");
+    line.trim_start_matches("version = ").trim_matches('"').to_string()
+}
+
+// C128 — `maud --version` prints the version on stdout and exits 0, without a
+// window: with no graphical session, opening one would fail.
+#[test]
+fn c128_version_flag_prints_the_version() {
+    let out = maud(&["--version"]);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), format!("maud {}\n", cargo_toml_version()));
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(out.stderr.is_empty(), "something written on stderr");
+}

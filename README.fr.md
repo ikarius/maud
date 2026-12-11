@@ -150,6 +150,7 @@ Linux seulement, testé sous GNOME (Wayland).
 ```sh
 maud notes.md         # ouvre le document
 maud                  # page d'accueil : Ctrl+O, ou déposer un fichier
+maud --version        # la version, que montre aussi la fiche Ctrl+H
 ```
 
 Les gestes essentiels ; la fiche complète s'affiche avec **Ctrl+H** :

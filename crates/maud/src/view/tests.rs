@@ -3078,6 +3078,37 @@ fn c86_help_card(cx: &mut TestAppContext) {
     assert_eq!(cx.debug_bounds("help-card").unwrap().size, before, "la fiche suit le zoom");
 }
 
+/// The version written in the workspace's Cargo.toml, read as text: an
+/// observation independent of the `CARGO_PKG_VERSION` the code uses.
+fn cargo_toml_version() -> String {
+    let manifest = include_str!("../../../../Cargo.toml");
+    let package = &manifest[manifest.find("[workspace.package]").expect("[workspace.package]")..];
+    let line = package.lines().find(|l| l.starts_with("version = ")).expect("version");
+    line.trim_start_matches("version = ").trim_matches('"').to_string()
+}
+
+// C128 — the sheet's label is "Maud" and the version of Cargo.toml.
+#[test]
+fn c128_version_label_names_the_cargo_version() {
+    assert_eq!(super::help::version_label(), format!("Maud {}", cargo_toml_version()));
+}
+
+// C128 — the label is drawn in the sheet, in its bottom right corner.
+#[gpui::test]
+fn c128_version_in_the_bottom_right_of_the_help(cx: &mut TestAppContext) {
+    let (_reader, cx) = open_doc(cx, &sections(3, ""));
+    cx.simulate_keystrokes("ctrl-h");
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let card = cx.debug_bounds("help-card").expect("sheet not drawn");
+    let label = cx.debug_bounds("help-version").expect("version not drawn in the sheet");
+    assert!(label.size.width > px(10.) && label.size.height > px(5.), "version label empty: {label:?}");
+    let padding = px(20.);
+    assert!((label.right() - (card.right() - padding)).abs() <= px(1.), "not on the right: {label:?} in {card:?}");
+    assert!((label.bottom() - (card.bottom() - padding)).abs() <= px(1.), "not at the bottom: {label:?} in {card:?}");
+}
+
 // C86 — every bound keyboard shortcut appears in the sheet.
 #[gpui::test]
 fn c86_every_binding_is_in_the_help(cx: &mut TestAppContext) {

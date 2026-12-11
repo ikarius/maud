@@ -151,6 +151,7 @@ Linux only, tested on GNOME (Wayland).
 ```sh
 maud notes.md         # open the document
 maud                  # start page: Ctrl+O, or drop a file
+maud --version        # the version, also shown by the Ctrl+H sheet
 ```
 
 The essential keys; the full sheet opens with **Ctrl+H**:
