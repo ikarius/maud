@@ -1,0 +1,88 @@
+# Démo de Maud sur examples/lourd/enorme.md (6 Mo, 80 000 lignes) : ~2 min.
+# Lu par `maud --demo` (C111) ; une commande par ligne.
+#
+#   cp -r examples/lourd /tmp/demo-maud
+#   target/release/maud --demo scripts/demo/scenario.txt /tmp/demo-maud/enorme.md
+#
+# Pendant les 10 premières secondes : placer la fenêtre, lancer
+# l'enregistrement de GNOME (Impr. écran, mode vidéo, zone de la fenêtre).
+# Ensuite, ne plus toucher à rien ; à la fin, arrêter l'enregistrement.
+# Sur une copie : `remplace` modifie le fichier.
+pause 10000
+
+# Défiler : page après page, à travers formules, diagrammes et tableaux.
+répète 24 pagedown 450
+pause 800
+répète 10 down 120
+pause 600
+répète 10 up 120
+pause 800
+
+# Fin et début du document, d'un saut.
+touches end
+pause 1500
+touches home
+pause 1500
+
+# La table des matières, qui suit la section courante ; de titre en titre.
+touches ctrl-t
+pause 1500
+répète 14 down 300
+pause 1200
+touches ctrl-t
+pause 800
+
+# Rechercher : chaque lettre saute à la première occurrence.
+touches ctrl-f
+pause 600
+tape AfficheFormule
+pause 1500
+touches enter
+pause 1500
+
+# L'occurrence suivante est dans un tableau large : il défile au clavier.
+touches shift-right
+pause 700
+touches shift-right
+pause 700
+touches shift-right
+pause 1000
+touches shift-left shift-left shift-left
+pause 800
+touches escape
+pause 800
+
+# Zoom, puis retour.
+touches ctrl-=
+pause 400
+touches ctrl-=
+pause 400
+touches ctrl-=
+pause 1800
+touches ctrl-0
+pause 1500
+
+# Thème sombre ou clair, à la volée.
+touches ctrl-i
+pause 2000
+touches ctrl-i
+pause 1200
+
+# Barre de statut : section, position, mots, temps de lecture.
+touches ctrl-b
+pause 2500
+
+# Édition en direct : un éditeur modifie le fichier au milieu du document,
+# Maud y saute.
+touches home
+pause 1500
+remplace AfficheCoupe(or_un) => AfficheCoupe(or_un) — **modifié dans l'éditeur, suivi en direct**
+pause 3500
+
+# La fiche des gestes.
+touches ctrl-h
+pause 3500
+touches escape
+pause 1000
+touches ctrl-b
+pause 1500

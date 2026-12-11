@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> Ouvert
+    Ouvert --> Rechargement : écriture
+    Rechargement --> Ouvert : lisible
+    Rechargement --> Gardé : illisible
+    Gardé --> Rechargement : recréé
+    Ouvert --> [*] : fermeture

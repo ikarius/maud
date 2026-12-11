@@ -1,0 +1,12 @@
+flowchart TD
+    A[Fichier .md] --> B{Lisible ?}
+    B -->|oui| C[comrak : AST GFM]
+    B -->|non| E[Erreur sur stderr]
+    C --> D[Modèle de document]
+    D --> F[Vue GPUI]
+    subgraph Lourds
+        G[tree-sitter] --> H[Spans colorés]
+        I[Mermaid] --> J[SVG] --> K[Image]
+    end
+    D -.-> G
+    D -.-> I

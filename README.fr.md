@@ -1,0 +1,148 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/maud-wordmark-light.svg">
+    <img src="assets/logo/maud-wordmark.svg" alt="maud" height="96">
+  </picture>
+</p>
+
+<p align="center">
+  <strong>Un lecteur Markdown natif pour le bureau Linux.</strong><br>
+  Pas de navigateur, pas d'Electron : une fenêtre qui n'affiche que le document.
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <strong>Français</strong>
+</p>
+
+<p align="center">
+  <a href="docs/manuel.md">Manuel</a> ·
+  <a href="#installer">Installer</a> ·
+  <a href="#configurer">Configurer</a> ·
+  <a href="docs/developpement.md">Développer</a>
+</p>
+
+---
+
+Maud ouvre un fichier `.md` et le montre comme un document soigné : typographie
+lisible, code coloré, diagrammes, formules, thème clair ou sombre. Il le relit
+dès qu'il est enregistré : on écrit dans son éditeur, on lit dans Maud, côte à
+côte.
+
+Écrit en Rust sur [GPUI](https://docs.rs/gpui), le moteur d'interface de
+l'éditeur Zed : le rendu passe par la carte graphique, et seule la partie
+visible du document est mise en page. Un document de 6 Mo s'ouvre en une
+fraction de seconde et défile sans à-coups.
+
+## Ce qu'il sait faire
+
+| | |
+|---|---|
+| **Tout le Markdown GitHub** | titres, emphase, listes et tâches, citations, alertes (`> [!NOTE]`…), tableaux alignés, notes de bas de page, filets, images locales, HTML courant (`<kbd>`, `<sub>`, `<sup>`, `<br>`, `<picture>` clair/sombre), front matter YAML |
+| **Code** | coloration tree-sitter dans 18 langages, copie à l'octet près d'un clic, numéros de ligne en option |
+| **Diagrammes Mermaid** | organigrammes, séquences, classes, états, entités, Gantt, camemberts, cartes mentales… rendus en Rust, aux couleurs du thème, sans navigateur |
+| **Formules** | LaTeX (`$…$`, `$$…$$`) composé par Typst, sans réseau, sur la ligne de base du texte |
+| **Lecture** | table des matières qui suit la section courante, recherche sans casse ni accents, zoom de 50 % à 300 %, barre de statut (mots, temps de lecture, position) |
+| **Navigation** | liens internes et entre fichiers `.md`, historique précédent/suivant, défilement au clavier, tableaux larges qui défilent |
+| **En direct** | rechargement à chaque enregistrement, la vue restant sur la section lue ; configuration relue à chaud |
+| **Bureau** | décorations GNOME dessinées par la fenêtre, thème qui suit le système, double-clic sur un `.md`, dépôt de fichier, Ctrl+O |
+
+Tout le détail, geste par geste : le **[manuel](docs/manuel.md)**.
+
+## Installer
+
+Maud se construit depuis les sources, avec Rust 1.92 au moins et quatre
+bibliothèques de développement (fontconfig, freetype, xkbcommon,
+xkbcommon-x11) : les paquets par distribution sont dans le
+[guide de développement](docs/developpement.md#construire-et-tester).
+
+```sh
+cargo build --release
+target/release/maud README.md
+```
+
+Sans rien installer sur la machine, le même build passe par un conteneur
+Podman : `scripts/cargo build --release` (l'image se construit au premier
+appel ; le binaire produit tourne sur l'hôte).
+
+Avec [mise](https://mise.jdx.dev) (une fois `mise trust` passé), l'installation
+complète pour l'utilisateur :
+
+```sh
+mise run install   # version optimisée, lanceur de bureau et icônes
+mise run default   # Maud devient l'application par défaut des .md
+```
+
+`install` pose `maud` dans `$XDG_BIN_HOME` (à défaut `~/.local/bin`), son
+lanceur et ses icônes dans `$XDG_DATA_HOME` (à défaut `~/.local/share`) : Maud
+apparaît dans les applications et dans « Ouvrir avec ». Après une mise à jour
+du dépôt, relancer `mise run install`. Pour revenir à l'ancienne application
+des `.md` : `xdg-mime default <ancienne>.desktop text/markdown`.
+
+Linux seulement, testé sous GNOME (Wayland).
+
+## Utiliser
+
+```sh
+maud notes.md         # ouvre le document
+maud                  # page d'accueil : Ctrl+O, ou déposer un fichier
+```
+
+Les gestes essentiels ; la fiche complète s'affiche avec **Ctrl+H** :
+
+| Geste | Effet |
+|---|---|
+| Ctrl+O, ou déposer un `.md` | ouvrir un document |
+| Ctrl+T | table des matières |
+| Ctrl+F, Entrée, Échap | rechercher, occurrence suivante, fermer |
+| ↑ ↓, Espace, Page↑ Page↓, Début Fin | défiler |
+| Ctrl+= Ctrl+- Ctrl+0, Ctrl+molette | zoom |
+| Alt+← Alt+→ | document précédent, suivant |
+| Ctrl+I | inverser le thème clair/sombre |
+| Ctrl+B | barre de statut |
+
+Pour tout voir d'un coup, [`examples/complet.md`](examples/complet.md) éprouve
+chaque construction et dit, section par section, ce qu'on doit voir.
+
+## Configurer
+
+Facultatif : `~/.config/maud/config.toml` (ou `$XDG_CONFIG_HOME/maud/`).
+Toutes les clés ont un défaut, et le fichier est relu dès qu'il change.
+
+```toml
+language = "fr"       # fr | en ; absente : la langue de la session
+
+[fonts]
+body    = { family = "Inter", size = 16 }
+heading = { family = "Inter Display", weight = 650 }
+code    = { family = "JetBrains Mono", size = 14, ligatures = true }
+
+[layout]
+max_width   = 72      # en caractères
+line_height = 1.6
+
+[theme]
+mode = "auto"         # auto | light | dark
+```
+
+Toutes les clés, et ce qui se passe quand l'une est fausse : le
+[manuel](docs/manuel.md#configuration).
+
+## Le projet
+
+Maud est un outil personnel, développé avec une règle simple : chaque
+comportement est d'abord écrit comme un **contrat**, prouvé par un test qu'on a
+vu échouer en cassant le code exprès. Plus de 250 tests le gardent.
+
+| Document | Contenu |
+|---|---|
+| [`docs/manuel.md`](docs/manuel.md) | le manuel d'utilisation |
+| [`docs/developpement.md`](docs/developpement.md) | construire, tester, la méthode, l'organisation du code |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | contribuer : contrat d'abord, preuve par mutation, CI (en anglais) |
+| [`CHANGELOG.md`](CHANGELOG.md) | les changements d'une version à l'autre (en anglais) |
+| [`assets/`](assets/) | logo, icônes et charte graphique |
+
+Licence : au choix, [MIT](LICENSE-MIT) ou [Apache-2.0](LICENSE-APACHE).
+Les fichiers MiTeX embarqués (`crates/maud-doc/assets/mitex/`) et le correctif
+de `xattr` (`patches/xattr-0.2.3/`) gardent leur propre licence, jointe.
+Le logo, les icônes et la charte graphique (`assets/`) sont sous
+[CC BY-SA 4.0](assets/LICENSE).

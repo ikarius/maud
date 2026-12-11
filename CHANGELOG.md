@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to Maud are documented in this file. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+First public release. Maud reads GitHub Markdown in a native Linux window:
+
+- GitHub Markdown: tables, task lists, alerts, footnotes, local images,
+  common HTML, YAML front matter;
+- code highlighted by tree-sitter in 18 languages;
+- Mermaid diagrams and LaTeX formulas, rendered offline;
+- table of contents, search, zoom, status bar, back/forward history;
+- live reload on save, configuration reloaded on the fly;
+- interface in French and English.

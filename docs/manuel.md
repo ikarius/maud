@@ -1,0 +1,257 @@
+# Manuel de Maud
+
+Ce manuel décrit tout ce que Maud sait faire, geste par geste. La fiche
+**Ctrl+H** en reprend l'essentiel dans la fenêtre.
+
+- [Ouvrir un document](#ouvrir-un-document)
+- [Lire et se déplacer](#lire-et-se-déplacer)
+- [Table des matières](#table-des-matières)
+- [Rechercher](#rechercher)
+- [Sélectionner et copier](#sélectionner-et-copier)
+- [Liens et historique](#liens-et-historique)
+- [Zoom, thème, affichage](#zoom-thème-affichage)
+- [Écrire à côté : le rechargement](#écrire-à-côté--le-rechargement)
+- [Ce qui s'affiche](#ce-qui-saffiche)
+- [Configuration](#configuration)
+- [Messages et erreurs](#messages-et-erreurs)
+- [Limites connues](#limites-connues)
+
+## Ouvrir un document
+
+| Comment | Effet |
+|---|---|
+| `maud fichier.md` | ouvre le document |
+| `maud`, ou depuis le lanceur du bureau | page d'accueil, le logo au centre |
+| Ctrl+O | sélecteur de fichiers de GNOME ; le fichier choisi remplace le document affiché |
+| déposer un fichier sur la fenêtre | l'ouvre à la place ; parmi plusieurs, le premier Markdown |
+| double-clic sur un `.md` | l'ouvre, si Maud est l'application par défaut (`mise run default`) |
+
+Sont reconnus comme Markdown : `.md`, `.markdown`, `.mdown`, `.mkd`, quelle
+que soit la casse. Un autre fichier est refusé, et le document affiché reste.
+
+Le sélecteur de fichiers est celui du système (portail XDG). Il montre tous les
+fichiers et s'intitule « Open File » : gpui ne lui transmet ni filtre ni
+titre.
+
+## Lire et se déplacer
+
+| Geste | Effet |
+|---|---|
+| molette, pavé tactile | défile |
+| ↑, ↓ | deux lignes |
+| Page↑, Page↓, Maj+Espace, Espace | un écran, moins une ligne |
+| Début, Fin | haut, bas du document |
+| Maj+←, Maj+→, Maj+molette | fait défiler un tableau trop large (celui sous le pointeur, sinon le premier en vue) |
+
+À chaque mouvement, une fine barre apparaît une seconde sur le bord droit :
+elle situe la vue dans le document.
+
+Un tableau trop large pour la colonne répartit d'abord ses colonnes et replie
+le texte des cellules ; s'il dépasse encore, il défile, et un dégradé sur un
+bord signale ce qui reste à voir. Un bloc de code ou un diagramme trop large
+défile de même.
+
+## Table des matières
+
+**Ctrl+T** l'ouvre à gauche ; la colonne de texte se recentre dans la place
+restante.
+
+- Un clic sur un titre l'amène en haut de la vue.
+- La section courante est marquée.
+- Table ouverte, **↑** et **↓** vont au titre précédent, suivant.
+
+## Rechercher
+
+**Ctrl+F** ouvre la recherche en haut à droite de la fenêtre.
+
+- La recherche ignore la casse et les accents (`ecole` trouve « École »), et
+  porte aussi sur le code.
+- Toutes les occurrences sont surlignées ; le compte `n/m` s'affiche.
+- **Entrée**, **Maj+Entrée** : occurrence suivante, précédente, en boucle. La
+  vue ne bouge que si l'occurrence est hors de vue ; elle l'amène alors au
+  tiers de la hauteur.
+- **Échap** ferme la recherche.
+
+## Sélectionner et copier
+
+| Geste | Effet |
+|---|---|
+| glisser | sélectionne, même en partant d'un lien |
+| double-clic | le mot |
+| triple-clic | le bloc : titre, paragraphe, cellule |
+| Ctrl+A | tout |
+| Ctrl+C | copie en texte brut : un item de liste par ligne, les cellules séparées par des tabulations, le LaTeX d'une formule |
+| clic du milieu (dans une autre application) | colle la sélection, qui suit la sélection primaire de Linux |
+| « Copier » sur un bloc de code (au survol, en haut à droite) | copie sa source exacte, sans numéros de ligne |
+
+## Liens et historique
+
+| Lien | Au clic |
+|---|---|
+| `https://…`, `http://…`, `mailto:…` | s'ouvre dans l'application du système |
+| une URL écrite en clair, ou dans du code inline | idem : c'est un lien |
+| `#ancre` | amène le titre en haut de la vue |
+| `autre.md`, `autre.md#titre` | ouvre l'autre document à la place, sur son titre s'il est donné |
+
+Le curseur devient une main au survol d'un lien.
+
+**Alt+←** / **Alt+→** (ou Ctrl+←, Ctrl+→, ou les boutons précédent/suivant de
+la souris) reviennent au document précédent, suivant, à l'endroit où on le
+lisait.
+
+## Zoom, thème, affichage
+
+| Geste | Effet |
+|---|---|
+| Ctrl+=, Ctrl++, Ctrl+-, Ctrl+molette | agrandit, réduit le texte et les images par pas de 10 %, de 50 % à 300 % |
+| Ctrl+0 | revient à la taille de la configuration |
+| Ctrl+I | inverse le thème clair/sombre, pour la session |
+| Ctrl+M | montre ou cache le front matter |
+| Ctrl+B | barre de statut : fichier, section, position, zoom, taille, encodage et fins de ligne, mots et temps de lecture, dernière modification |
+| Ctrl+H | la fiche des gestes ; Ctrl+H, Échap ou un clic la ferment |
+| Ctrl+Q, Ctrl+W | ferme la fenêtre |
+
+Une rafale de zoom s'applique d'un coup, 150 ms après le dernier pas, sous un
+voile qui annonce le zoom visé. La table des matières garde sa taille.
+
+Sous GNOME, la fenêtre dessine elle-même ses bords : on la déplace en
+glissant depuis le haut, un double-clic l'agrandit, ses bords et ses coins la
+redimensionnent.
+
+## Écrire à côté : le rechargement
+
+Maud surveille le fichier ouvert. Dès qu'il est enregistré, par n'importe quel
+éditeur, le document se recharge et la vue reste sur la section qu'elle
+montrait. Les images modifiées sont relues aussi. Un fichier momentanément
+illisible (enregistrement en cours) laisse le document affiché en place.
+
+Si la modification tombe **hors de la vue** (on écrit plus bas que ce que
+Maud montre), la vue y saute, au tiers de la hauteur. Elle ne bouge pas si la
+modification est déjà visible, si elle est dispersée (un rechercher-remplacer,
+un reformatage), ou si elle touche un front matter caché. La clé
+`[layout] follow_edits = false` coupe ce suivi.
+
+L'usage visé : l'éditeur d'un côté, Maud de l'autre.
+
+### Avec Helix
+
+Un raccourci (Espace puis m) ouvre le fichier courant dans Maud, détaché de
+Helix ; à ajouter dans `~/.config/helix/config.toml` :
+
+```toml
+[keys.normal.space]
+m = ":sh setsid -f maud %{buffer_name} >/dev/null 2>&1"
+```
+
+Pour un aperçu sans `:w`, l'enregistrement automatique de Helix (à la place
+de `auto-save = false` sous `[editor]`) :
+
+```toml
+[editor.auto-save]
+focus-lost = true
+after-delay.enable = true
+after-delay.timeout = 1000   # millisecondes
+```
+
+## Ce qui s'affiche
+
+**Markdown GitHub complet** : titres, paragraphes, emphase, gras, barré, code
+inline ; listes, listes de tâches ; citations ; alertes `> [!NOTE]`, `[!TIP]`,
+`[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` ; tableaux et leurs alignements ;
+blocs de code ; filets ; notes de bas de page ; images locales.
+
+**HTML courant** : `<br>`, `<kbd>`, `<sub>`, `<sup>` ; les commentaires sont
+masqués ; un bloc `<picture>` ou `<img>` seul s'affiche en image, sa variante
+claire ou sombre selon le thème.
+
+**Front matter** YAML : en tableau en tête du document, ou masqué
+(configuration, ou Ctrl+M).
+
+**Code** coloré par tree-sitter : rust, python, go, js/jsx, ts/tsx, bash, fish,
+json, toml, yaml, c, c++, sql, html, css, markdown, diff. Les lignes ne sont
+pas repliées : un bloc large défile.
+
+**Diagrammes Mermaid** (bloc ```` ```mermaid ````) : flowchart, sequence,
+class, state, ER, gantt, pie, mindmap… Rendus en Rust aux couleurs du thème.
+Un diagramme invalide garde sa source et dit pourquoi.
+
+**Formules LaTeX** : `$…$` dans le texte, `$$…$$` en bloc, composées par
+Typst, sans réseau. Une formule invalide garde sa source.
+
+## Configuration
+
+Le fichier `$XDG_CONFIG_HOME/maud/config.toml`, à défaut
+`~/.config/maud/config.toml`. Toutes les clés sont facultatives ; voici leurs
+défauts :
+
+```toml
+language = "fr"       # fr | en ; absente : celle de l'environnement (LANG), sinon fr
+
+[fonts]
+body    = { family = "Inter", size = 16 }
+heading = { family = "Inter Display", weight = 650 }
+code    = { family = "JetBrains Mono", size = 14, ligatures = true }
+toc     = { size = 14 }   # table des matières, en px, sans zoom
+status  = { size = 13 }   # barre de statut, en px, sans zoom
+
+[layout]
+max_width   = 72      # en caractères de la police du corps
+line_height = 1.6
+front_matter = "table" # table (en tête du document) | hidden ; Ctrl+M bascule
+status_bar  = false   # barre de statut à l'ouverture ; Ctrl+B bascule
+follow_edits = true   # au rechargement, aller à la modification hors de vue
+
+[code]
+line_numbers = false
+
+[theme]
+mode = "auto"         # auto (suit le système) | light | dark
+```
+
+Le fichier est relu dès qu'il change, éditeur ou non, lien symbolique compris
+(vers un dépôt de dotfiles, par exemple).
+
+| Cas | Effet |
+|---|---|
+| fichier absent | les défauts, sans message |
+| fichier invalide au lancement | les défauts ; `chemin:ligne:colonne : erreur` |
+| fichier devenu invalide pendant la lecture | l'aspect en cours reste ; même message |
+| clé inconnue (faute de frappe) | ``clé inconnue `section.clé`, ignorée`` ; le reste s'applique |
+| langue inconnue (`language = "de"`) | celle de l'environnement, dite |
+| valeur non finie (`nan`) ou hors bornes | son défaut ou sa borne, dit |
+| police introuvable | la police système de la même catégorie (fontconfig : `monospace` pour le code, `sans-serif` sinon), dite une fois ; un titre sans sa police prend celle du corps |
+
+### Langue
+
+Maud parle français ou anglais : interface, fiche Ctrl+H, barre de statut,
+messages, titres des encadrés (« Remarque », « Attention »… ; un titre
+écrit dans le document reste tel quel). La clé `language` (en tête du fichier, hors de toute section)
+choisit ; sans elle, Maud suit la langue de la session (`LC_ALL`, puis
+`LC_MESSAGES`, puis `LANG`) : l'anglais si elle commence par `en`, le
+français sinon. Changée dans le fichier, la langue s'applique aussitôt.
+
+## Messages et erreurs
+
+Ce que Maud a à dire (fichier refusé, document ou configuration illisible,
+clé ignorée, sélecteur indisponible) s'affiche dans un **bandeau** en bas de
+la page, quatre secondes après le dernier message. Les messages vont aussi sur
+la sortie d'erreur, préfixés de `maud :`.
+
+Les remplacements de police ne sont dits que sur la sortie d'erreur : lancer
+`maud` depuis un terminal pour les lire.
+
+| Situation | Code de sortie |
+|---|---|
+| fichier donné illisible, absent, dossier, ou pas en UTF-8 | 2, avec un message qui nomme le chemin, sans ouvrir de fenêtre |
+| fenêtre fermée normalement | 0 |
+
+## Limites connues
+
+- Linux seulement ; testé sous GNOME (Wayland).
+- La largeur des tabulations (4 colonnes) n'est pas réglable : gpui 0.2.2 la
+  fixe dans son moteur de texte.
+- Le moteur des diagrammes garde une copie des polices mesurées dans
+  `~/.cache/mmdr` : après l'installation ou la mise à jour d'une police,
+  `rm -r ~/.cache/mmdr`.
+- Pas d'icône dans la fenêtre elle-même : l'icône vient du lanceur
+  `maud.desktop`.

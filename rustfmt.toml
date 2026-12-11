@@ -1,0 +1,4 @@
+# Proche du style écrit à la main : lignes longues, constructions courtes
+# gardées sur une ligne. Vérifié en CI (cargo fmt --check).
+max_width = 120
+use_small_heuristics = "Max"

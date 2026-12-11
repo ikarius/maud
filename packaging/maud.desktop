@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=maud
+Comment=Visionneuse Markdown
+Exec=maud %f
+Icon=maud
+Terminal=false
+Categories=Utility;TextTools;Viewer;
+MimeType=text/markdown;text/x-markdown;

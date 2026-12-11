@@ -1,0 +1,395 @@
+#!/usr/bin/env python3
+"""Génère des documents lourds pour éprouver Maud : titres en nombre,
+paragraphes balisés, listes, citations, alertes, tableaux larges et longs,
+code en plusieurs langages, diagrammes Mermaid, formules, images (PNG et SVG
+générés), notes, liens entre fichiers.
+
+Déterministe (graine fixe), sans dépendance hors de Python. Écrit dans
+`examples/lourd/` (ignoré par git) :
+
+    scripts/samples                  # moyen (~300 Ko), gros (~1,5 Mo), enorme (~6 Mo)
+    scripts/samples --only moyen     # un seul
+    scripts/samples --out /tmp/x     # ailleurs
+"""
+
+import argparse
+import math
+import random
+import struct
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CORPUS = ROOT / "crates/maud-doc/tests/corpus/mermaid"
+
+SIZES = {"moyen": 300_000, "gros": 1_500_000, "enorme": 6_000_000}
+
+WORDS = (
+    "le la les un une des du de et ou mais donc car or ni que qui dont où "
+    "document fichier lecteur rendu texte ligne colonne tableau page fenêtre "
+    "image schéma formule code titre section paragraphe liste citation note "
+    "serveur client requête réponse module fonction structure valeur clé "
+    "défilement zoom recherche sélection thème police marge largeur hauteur "
+    "rapide lent lourd léger simple complexe natif stable précis discret "
+    "affiche mesure calcule découpe charge garde renvoie dessine coupe suit "
+    "toujours jamais souvent parfois ensuite enfin aussi encore déjà presque "
+    "hub partenaire session jeton contrat lot mutation preuve version branche"
+).split()
+
+LANGS = ["rust", "python", "go", "typescript", "sql", "json", "yaml", "bash", "diff", "toml"]
+
+
+def png(path: Path, w: int, h: int, seed: int) -> None:
+    """Un PNG RGB : dégradé, bandes et cercles, selon la graine."""
+    r = random.Random(seed)
+    c1 = [r.randrange(40, 220) for _ in range(3)]
+    c2 = [r.randrange(40, 220) for _ in range(3)]
+    cx, cy, rad = r.uniform(0.2, 0.8) * w, r.uniform(0.2, 0.8) * h, min(w, h) * r.uniform(0.15, 0.4)
+    stripe = r.randrange(16, 64)
+    rows = []
+    for y in range(h):
+        row = bytearray([0])
+        for x in range(w):
+            t = (x + y) / (w + h)
+            px = [int(a + (b - a) * t) for a, b in zip(c1, c2)]
+            if (x // stripe + y // stripe) % 2:
+                px = [min(255, v + 18) for v in px]
+            if (x - cx) ** 2 + (y - cy) ** 2 < rad * rad:
+                px = [255 - v for v in px]
+            row += bytes(px)
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    path.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw, 6))
+        + chunk(b"IEND", b"")
+    )
+
+
+def svg_chart(path: Path, seed: int) -> None:
+    """Un SVG : histogramme et courbe, avec texte."""
+    r = random.Random(seed)
+    w, h, n = 720, 360, r.randrange(8, 24)
+    bars = [r.uniform(0.1, 1) for _ in range(n)]
+    bw = (w - 80) / n
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
+             f'<rect width="{w}" height="{h}" fill="#f6f8fa"/>',
+             f'<text x="40" y="28" font-family="sans-serif" font-size="16" fill="#24292f">Série {seed} : {n} mesures</text>']
+    for i, b in enumerate(bars):
+        bh = b * (h - 90)
+        parts.append(f'<rect x="{40 + i * bw + 2:.1f}" y="{h - 40 - bh:.1f}" width="{bw - 4:.1f}" height="{bh:.1f}" fill="hsl({(seed * 37 + i * 11) % 360},55%,55%)"/>')
+    pts = " ".join(f"{40 + (i + 0.5) * bw:.1f},{h - 40 - (0.5 + 0.4 * math.sin(i / 2 + seed)) * (h - 90):.1f}" for i in range(n))
+    parts.append(f'<polyline points="{pts}" fill="none" stroke="#cf222e" stroke-width="3"/>')
+    parts.append(f'<line x1="40" y1="{h - 40}" x2="{w - 40}" y2="{h - 40}" stroke="#57606a"/>')
+    parts.append("</svg>")
+    path.write_text("\n".join(parts))
+
+
+class Gen:
+    def __init__(self, seed: int, images: list[str], siblings: list[str]):
+        self.r = random.Random(seed)
+        self.images = images
+        self.siblings = siblings
+        self.notes = 0
+        self.anchors: list[str] = []
+        self.corpus = sorted(p.read_text() for p in CORPUS.glob("*.mmd")) if CORPUS.exists() else []
+
+    def word(self) -> str:
+        return self.r.choice(WORDS)
+
+    def ident(self) -> str:
+        return "_".join(self.word() for _ in range(self.r.randrange(1, 3))).replace("é", "e").replace("è", "e").replace("ê", "e").replace("à", "a").replace("ù", "u").replace("î", "i").replace("è", "e")
+
+    def camel(self) -> str:
+        return "".join(p.capitalize() for p in self.ident().split("_"))
+
+    def sentence(self, inline: bool = True, words: tuple[int, int] = (8, 24)) -> str:
+        r = self.r
+        out = []
+        for i in range(r.randrange(*words)):
+            w = self.word()
+            k = r.random() if inline else 1
+            if k < 0.04:
+                w = f"**{w}**"
+            elif k < 0.07:
+                w = f"*{w}*"
+            elif k < 0.10:
+                w = f"`{self.camel()}({self.ident()})`"
+            elif k < 0.11:
+                w = f"[{w}](https://example.org/{self.ident()})"
+            elif k < 0.12 and self.anchors:
+                w = f"[{w}](#{r.choice(self.anchors)})"
+            elif k < 0.125 and self.siblings:
+                w = f"[{w}]({r.choice(self.siblings)})"
+            elif k < 0.135:
+                w = r.choice(["$E = mc^2$", "$\\frac{a}{b}$", f"$x_{{{r.randrange(9)}}}^2$", "$\\sqrt{x^2+y^2}$",
+                              f"$\\sum_{{i=1}}^{{{r.randrange(2, 99)}}} i$", "$\\alpha \\to \\beta$"])
+            elif k < 0.14:
+                self.notes += 1
+                w = f"{w}[^n{self.notes}]"
+            elif k < 0.145:
+                w = "<kbd>Ctrl</kbd>+<kbd>" + r.choice("ABCDEFHT") + "</kbd>"
+            elif k < 0.15:
+                w = f"~~{w}~~"
+            out.append(w)
+        s = " ".join(out)
+        return s[0].upper() + s[1:] + r.choice([".", ".", ".", " ?", " !", " :"]).replace(" :", " : suite.")
+
+    def paragraph(self) -> str:
+        return " ".join(self.sentence() for _ in range(self.r.randrange(2, 7)))
+
+    def heading(self, level: int, n: str) -> str:
+        title = f"{n} {self.word().capitalize()} {self.word()} {self.word()}"
+        if self.r.random() < 0.2:
+            title += f" et `{self.camel()}`"
+        slug = title.lower().replace("`", "").replace(" ", "-").replace(".", "")
+        self.anchors.append(slug)
+        return f"{'#' * level} {title}"
+
+    def bullets(self, depth: int = 0) -> str:
+        r, lines = self.r, []
+        ordered = r.random() < 0.3
+        task = not ordered and r.random() < 0.2
+        for i in range(r.randrange(3, 8)):
+            mark = f"{i + 1}." if ordered else "-"
+            box = r.choice(["[ ] ", "[x] "]) if task else ""
+            lines.append("   " * depth + f"{mark} {box}{self.sentence()}")
+            if depth < 3 and r.random() < 0.25:
+                lines.append(self.bullets(depth + 1))
+        return "\n".join(lines)
+
+    def quote(self) -> str:
+        r = self.r
+        kind = r.choice(["", "", "[!NOTE]", "[!TIP]", "[!IMPORTANT]", "[!WARNING]", "[!CAUTION]"])
+        lines = [f"> {kind}"] if kind else []
+        lines.append(f"> {self.paragraph()}")
+        if r.random() < 0.3:
+            lines += [">", f"> > {self.sentence()}"]
+        if r.random() < 0.3:
+            lines += [">", "> - " + self.sentence(), "> - " + self.sentence()]
+        return "\n".join(lines)
+
+    def table(self) -> str:
+        r = self.r
+        wide = r.random() < 0.4
+        cols = r.randrange(6, 11) if wide else r.randrange(2, 5)
+        nrows = r.randrange(3, 12) if r.random() < 0.8 else r.randrange(60, 200)
+        head = [self.word().capitalize() for _ in range(cols)]
+        align = [r.choice(["---", ":--", ":-:", "--:"]) for _ in range(cols)]
+        out = ["| " + " | ".join(head) + " |", "|" + "|".join(align) + "|"]
+        for i in range(nrows):
+            cells = []
+            for c in range(cols):
+                k = r.random()
+                if k < 0.2:
+                    cells.append(str(r.randrange(100, 99999)))
+                elif k < 0.35:
+                    cells.append(f"`Send{self.camel()}(w, {r.randrange(1000, 4999)}, msg)`")
+                elif k < 0.45:
+                    cells.append(r.choice(["oui", "non", "—", "✅", "⚠️"]))
+                elif k < 0.5:
+                    cells.append("$x^" + str(r.randrange(2, 9)) + "$")
+                else:
+                    cells.append(self.sentence(words=(1, r.randrange(3, 20))))
+            out.append("| " + " | ".join(cells) + " |")
+        return "\n".join(out)
+
+    def code(self) -> str:
+        r = self.r
+        lang = r.choice(LANGS)
+        n = r.randrange(10, 60) if r.random() < 0.85 else r.randrange(200, 600)
+        body = getattr(self, f"code_{lang}")(n)
+        return f"```{lang}\n{body}\n```"
+
+    def code_rust(self, n: int) -> str:
+        out = ["use std::collections::HashMap;", ""]
+        while len(out) < n:
+            s = self.camel()
+            out += [f"/// {self.sentence(False)}", "#[derive(Debug, Clone, Default)]", f"pub struct {s} {{",
+                    f"    {self.ident()}: Vec<u32>,", f"    {self.ident()}: HashMap<String, f64>,", "}", "",
+                    f"impl {s} {{", f"    pub fn {self.ident()}(&mut self, n: usize) -> Option<u32> {{",
+                    f"        let total: u32 = self.{self.ident()}.iter().take(n).sum();",
+                    f"        if total > {self.r.randrange(10, 9999)} {{ Some(total) }} else {{ None }}", "    }", "}", ""]
+        return "\n".join(out[:n])
+
+    def code_python(self, n: int) -> str:
+        out = ["from dataclasses import dataclass", ""]
+        while len(out) < n:
+            out += ["@dataclass", f"class {self.camel()}:", f'    """{self.sentence(False)}"""',
+                    f"    {self.ident()}: int = {self.r.randrange(100)}", "",
+                    f"    def {self.ident()}(self, items: list[str]) -> dict[str, int]:",
+                    "        return {k: len(k) * self.%s for k in items if k}" % self.ident(), ""]
+        return "\n".join(out[:n])
+
+    def code_go(self, n: int) -> str:
+        out = ["package hub", "", 'import "fmt"', ""]
+        while len(out) < n:
+            out += [f"// {self.camel()} {self.sentence(False)}", f"func {self.camel()}(w Writer, code int) error {{",
+                    "\tif code >= 2000 {", f'\t\treturn fmt.Errorf("{self.word()} %d: %w", code, Err{self.camel()})', "\t}",
+                    f"\treturn w.Write(code, \"{self.word()}\")", "}", ""]
+        return "\n".join(out[:n])
+
+    def code_typescript(self, n: int) -> str:
+        out = []
+        while len(out) < n:
+            out += [f"export interface {self.camel()} {{", f"  {self.ident()}: string;", f"  {self.ident()}?: number[];", "}", "",
+                    f"export async function {self.ident()}(id: string): Promise<{self.camel()}> {{",
+                    f"  const r = await fetch(`/api/{self.word()}/${{id}}`);", "  return r.json();", "}", ""]
+        return "\n".join(out[:n])
+
+    def code_sql(self, n: int) -> str:
+        out = []
+        while len(out) < n:
+            t = self.ident()
+            out += [f"CREATE TABLE {t} (", "  id BIGSERIAL PRIMARY KEY,", f"  {self.ident()} TEXT NOT NULL,",
+                    "  cree TIMESTAMPTZ DEFAULT now()", ");", f"SELECT id, count(*) FROM {t} WHERE id > {self.r.randrange(999)} GROUP BY id;", ""]
+        return "\n".join(out[:n])
+
+    def code_json(self, n: int) -> str:
+        out = ["{", '  "elements": [']
+        while len(out) < n - 2:
+            out.append(f'    {{"{self.ident()}": {self.r.randrange(9999)}, "nom": "{self.word()}", "actif": {self.r.choice(["true", "false"])}}},')
+        out[-1] = out[-1].rstrip(",")
+        return "\n".join(out + ["  ]", "}"])
+
+    def code_yaml(self, n: int) -> str:
+        out = []
+        while len(out) < n:
+            out += [f"{self.ident()}:", f"  nom: {self.word()}", f"  valeurs: [{self.r.randrange(9)}, {self.r.randrange(9)}]", f"  actif: {self.r.choice(['true', 'false'])}"]
+        return "\n".join(out[:n])
+
+    def code_bash(self, n: int) -> str:
+        out = ["#!/usr/bin/env bash", "set -euo pipefail"]
+        while len(out) < n:
+            out += [f'for f in {self.word()}/*.md; do', f'  echo "{self.word()} : ${{f}}" | grep -c {self.word()} || true', "done"]
+        return "\n".join(out[:n])
+
+    def code_diff(self, n: int) -> str:
+        out = [f"--- a/{self.ident()}.rs", f"+++ b/{self.ident()}.rs", "@@ -1,9 +1,9 @@"]
+        while len(out) < n:
+            out.append(self.r.choice([" ", "-", "+"]) + f"    let {self.ident()} = {self.r.randrange(99)};")
+        return "\n".join(out[:n])
+
+    def code_toml(self, n: int) -> str:
+        out = []
+        while len(out) < n:
+            out += [f"[{self.ident()}]", f'nom = "{self.word()}"', f"taille = {self.r.randrange(8, 48)}", ""]
+        return "\n".join(out[:n])
+
+    def mermaid(self) -> str:
+        r = self.r
+        k = r.random()
+        if k < 0.3 and self.corpus:
+            body = r.choice(self.corpus).strip()
+        elif k < 0.65:
+            n = r.randrange(5, 30)
+            lines = [f"flowchart {r.choice(['TD', 'LR'])}"]
+            for i in range(1, n):
+                j = r.randrange(0, i)
+                shape = r.choice(["[{}]", "({})", "{{{}}}", "[({})]"]).format(f"{self.word()} {i}")
+                lines.append(f"    N{j} --> N{i}{shape}")
+            body = "\n".join(lines)
+        else:
+            who = [self.camel() for _ in range(r.randrange(2, 6))]
+            lines = ["sequenceDiagram"] + [f"    participant {w}" for w in who]
+            for _ in range(r.randrange(4, 20)):
+                a, b = r.sample(who, 2)
+                lines.append(f"    {a}->>{b}: {self.word()} {self.word()}")
+            body = "\n".join(lines)
+        return f"```mermaid\n{body}\n```"
+
+    def math(self) -> str:
+        r = self.r
+        a, b = r.randrange(1, 9), r.randrange(2, 20)
+        return "$$\n" + r.choice([
+            f"\\int_0^{{{b}}} x^{a} \\, dx = \\frac{{{b}^{{{a + 1}}}}}{{{a + 1}}}",
+            f"\\sum_{{k=0}}^{{n}} \\binom{{n}}{{k}} x^k = (1 + x)^n",
+            f"\\begin{{pmatrix}} {a} & {b} \\\\ {b} & {a} \\end{{pmatrix}} \\begin{{pmatrix}} x \\\\ y \\end{{pmatrix}} = \\lambda \\begin{{pmatrix}} x \\\\ y \\end{{pmatrix}}",
+            "f(x) = \\begin{cases} 1 & x > 0 \\\\ 0 & \\text{sinon} \\end{cases}",
+            f"\\lim_{{n \\to \\infty}} \\left(1 + \\frac{{{a}}}{{n}}\\right)^n = e^{{{a}}}",
+            "\\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0} \\qquad \\nabla \\times \\mathbf{B} = \\mu_0 \\mathbf{J}",
+            f"P(X = k) = \\binom{{{b}}}{{k}} p^k (1-p)^{{{b} - k}}",
+        ]) + "\n$$"
+
+    def image(self) -> str:
+        img = self.r.choice(self.images)
+        return f"![{self.word().capitalize()} {self.word()}]({img})"
+
+    def chapter(self, n: int) -> str:
+        r = self.r
+        blocks = [self.heading(2, f"{n}.")]
+        for s in range(1, r.randrange(3, 7)):
+            blocks.append(self.heading(3, f"{n}.{s}"))
+            for _ in range(r.randrange(2, 6)):
+                k = r.random()
+                blocks.append(
+                    self.paragraph() if k < 0.35 else
+                    self.bullets() if k < 0.47 else
+                    self.quote() if k < 0.55 else
+                    self.table() if k < 0.65 else
+                    self.code() if k < 0.78 else
+                    self.mermaid() if k < 0.83 else
+                    self.math() if k < 0.91 else
+                    self.image() if k < 0.97 else
+                    "---"
+                )
+            if r.random() < 0.3:
+                blocks.append(self.heading(4, f"{n}.{s}.1"))
+                blocks.append(self.paragraph())
+        return "\n\n".join(blocks)
+
+    def document(self, name: str, budget: int) -> str:
+        head = [
+            "---", f"title: Échantillon {name}", "auteur: scripts/samples", f"graine: {name}",
+            "tags: [lourd, épreuve, maud]", "---", "",
+            f"# Échantillon {name}", "",
+            f"Généré par `scripts/samples` pour éprouver Maud sur un document d'environ {budget // 1000} Ko. "
+            + " ".join(f"[{s}]({s})" for s in self.siblings), "",
+            '<picture><img src="' + self.images[0] + '" alt="bandeau"></picture>', "",
+        ]
+        parts, size, n = ["\n".join(head)], 0, 1
+        while size < budget:
+            c = self.chapter(n)
+            parts.append(c)
+            size += len(c.encode())
+            n += 1
+        notes = [f"[^n{i}]: {self.sentence()}" for i in range(1, self.notes + 1)]
+        return "\n\n".join(parts + ["## Notes", "\n".join(notes)]) + "\n"
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--out", type=Path, default=ROOT / "examples/lourd")
+    p.add_argument("--only", choices=SIZES)
+    p.add_argument("--seed", type=int, default=7)
+    a = p.parse_args()
+    out = a.out
+    (out / "img").mkdir(parents=True, exist_ok=True)
+    images = []
+    sizes = [(1200, 240), (640, 400), (320, 320), (2400, 900), (900, 1400), (160, 90), (3000, 600), (800, 600)]
+    for i, (w, h) in enumerate(sizes):
+        name = f"img/motif-{i}-{w}x{h}.png"
+        if not (out / name).exists():
+            png(out / name, w, h, a.seed + i)
+        images.append(name)
+    for i in range(10):
+        name = f"img/serie-{i}.svg"
+        svg_chart(out / name, a.seed + i)
+        images.append(name)
+    names = [a.only] if a.only else list(SIZES)
+    for i, name in enumerate(names):
+        siblings = [f"{s}.md" for s in SIZES if s != name]
+        doc = Gen(a.seed * 100 + i, images, siblings).document(name, SIZES[name])
+        path = out / f"{name}.md"
+        path.write_text(doc)
+        print(f"{path} : {len(doc.encode()) / 1e6:.2f} Mo, {doc.count(chr(10)) + 1} lignes, "
+              f"{doc.count('```mermaid')} diagrammes, {doc.count('$$') // 2} formules en bloc, {doc.count('](img/')} images")
+
+
+if __name__ == "__main__":
+    main()

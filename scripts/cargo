@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Lance cargo dans le conteneur de build : scripts/cargo build, scripts/cargo test…
+# L'image suit le Containerfile (reconstruite à chaque appel, gratuite grâce au
+# cache de couches) ; le cache des crates vit dans un volume.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+image=maud-build
+podman build -q -t "$image" -f "$root/Containerfile" "$root" >/dev/null
+exec podman run --rm -v "$root:/src:Z" -v maud-cargo:/root/.cargo -w /src "$image" cargo "$@"

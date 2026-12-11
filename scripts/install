@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Installe Maud pour l'utilisateur : le binaire optimisé, son lanceur de bureau
+# (ouvrir un .md d'un double-clic une fois Maud choisi par défaut) et ses
+# icônes (charte : assets/icons/hicolor). Lieux : $XDG_BIN_HOME (à défaut
+# ~/.local/bin), $XDG_DATA_HOME (à défaut ~/.local/share). Le binaire doit être
+# construit (mise run build).
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+bin_dir="${XDG_BIN_HOME:-$HOME/.local/bin}"
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
+bin="$bin_dir/maud"
+
+install -Dm755 "$root/target/release/maud" "$bin"
+mkdir -p "$data_dir/applications" "$data_dir/icons"
+# Le chemin absolu : la session graphique n'a pas toujours ~/.local/bin dans
+# son PATH. Le nom du fichier vaut l'app_id de la fenêtre (maud) : sous
+# Wayland, c'est lui qui donne l'icône.
+sed "s|^Exec=maud |Exec=$bin |" "$root/packaging/maud.desktop" > "$data_dir/applications/maud.desktop"
+chmod 644 "$data_dir/applications/maud.desktop"
+cp -r "$root/assets/icons/hicolor" "$data_dir/icons/"
+if command -v gtk-update-icon-cache >/dev/null; then
+    gtk-update-icon-cache -q -f -t "$data_dir/icons/hicolor" 2>/dev/null || true
+fi
+if command -v update-desktop-database >/dev/null; then
+    update-desktop-database -q "$data_dir/applications"
+fi
+echo "maud installé : $bin, lanceur $data_dir/applications/maud.desktop"

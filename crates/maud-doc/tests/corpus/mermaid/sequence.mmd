@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant É as Éditeur
+    participant N as notify
+    participant M as Maud
+    É->>N: écrit doc.md (renommage)
+    N-->>M: événement
+    Note right of M: attente de 50 ms
+    M->>M: relit et analyse
+    alt lisible
+        M-->>É: nouvelle image
+    else illisible
+        M-->>M: garde l'affiché
+    end

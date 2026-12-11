@@ -1,0 +1,12 @@
+erDiagram
+    AUTEUR ||--o{ NOTE : écrit
+    NOTE ||--|{ SECTION : contient
+    SECTION }o--o{ ETIQUETTE : porte
+    AUTEUR {
+        string nom
+        string courriel
+    }
+    NOTE {
+        int numero
+        date cree
+    }

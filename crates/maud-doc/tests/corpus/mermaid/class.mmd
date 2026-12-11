@@ -1,0 +1,19 @@
+classDiagram
+    class Document {
+        +Vec~Block~ blocks
+        +Vec~Leaf~ leaves
+        +text(LeafId) Text
+    }
+    class Block {
+        <<enumeration>>
+        Heading
+        Paragraph
+        Code
+        Mermaid
+    }
+    class Reader {
+        -Selection selection
+        +reload_doc(Result)
+    }
+    Document "1" *-- "many" Block
+    Reader --> Document : affiche

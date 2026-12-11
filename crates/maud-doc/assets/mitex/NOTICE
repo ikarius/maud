@@ -1,0 +1,15 @@
+Définitions Typst de MiTeX 0.2.4 (paquet `@preview/mitex`, specs/), sous
+licence Apache-2.0 (LICENSE), https://github.com/mitex-rs/mitex.
+
+Copiées le 2026-12-09 depuis https://packages.typst.org/preview/mitex-0.2.4.tar.gz.
+Modification : specs/latex/standard.typ n'importe plus `@preview/xarrow:0.2.0`
+(GPL-3.0-only, incompatible avec la licence MIT de Maud) ; `arrow-handle`
+étire la flèche par `math.stretch` de Typst.
+Typst 0.15 a retiré le symbole `kai` (logo KaTeX, réécrit `K a T E X`) et
+renommé `angle.l`/`angle.r` en `chevron.l`/`chevron.r` (bra-ket).
+Symboles renommés par Typst 0.14 (`define-sym`) : variantes `.circle` →
+`.o`, `sect` → `inter`, `bracket.*.double` → `bracket.*.stroked`,
+`circle.nested` → `compose.o`, `planck.reduce` → `planck`, `arrow.*.dash` →
+`arrow.*.dashed`, `ohm.inv` → `Omega.inv`, `diff` → `partial`.
+`cases` et `rcases` insèrent 1 em après chaque `&` de leurs lignes
+(`quad-cases`) : `math.cases` n'écartait pas la valeur de sa condition.

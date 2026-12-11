@@ -1,0 +1,142 @@
+//! La fiche des gestes, que montre Ctrl+H (C86).
+
+use gpui::{Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Styled, div, px, rgb};
+
+use maud_doc::lang::tr;
+
+use super::{Reader, TOC_WIDTH, status};
+
+/// Les gestes : les raccourcis clavier qu'ils couvrent (chacun doit y être,
+/// C86), leur nom affiché, ce qu'ils font ; en français puis en anglais.
+pub(super) const HELP: &[(&[&str], (&str, &str), (&str, &str))] = &[
+    (
+        &["ctrl-o"],
+        ("Ctrl+O", "Ctrl+O"),
+        (
+            "ouvrir un fichier Markdown (aussi : le déposer sur la fenêtre)",
+            "open a Markdown file (or drop it on the window)",
+        ),
+    ),
+    (&["ctrl-t"], ("Ctrl+T", "Ctrl+T"), ("table des matières", "table of contents")),
+    (
+        &["ctrl-f"],
+        ("Ctrl+F", "Ctrl+F"),
+        (
+            "rechercher ; Entrée, Maj+Entrée : suivante, précédente ; Échap : fermer",
+            "search; Enter, Shift+Enter: next, previous; Esc: close",
+        ),
+    ),
+    (&["ctrl-b"], ("Ctrl+B", "Ctrl+B"), ("barre de statut", "status bar")),
+    (&["ctrl-m"], ("Ctrl+M", "Ctrl+M"), ("front matter", "front matter")),
+    (&["ctrl-i"], ("Ctrl+I", "Ctrl+I"), ("inverser le thème, clair ou sombre", "toggle light/dark theme")),
+    (
+        &["ctrl-=", "ctrl-+", "ctrl-shift-=", "ctrl--"],
+        ("Ctrl+=, Ctrl+-, Ctrl+molette", "Ctrl+=, Ctrl+-, Ctrl+wheel"),
+        ("agrandir, réduire", "zoom in, zoom out"),
+    ),
+    (&["ctrl-0"], ("Ctrl+0", "Ctrl+0"), ("taille de la configuration", "reset zoom (configured size)")),
+    (&["home", "end"], ("Début, Fin", "Home, End"), ("haut, bas du document", "top, bottom of the document")),
+    (
+        &["up", "down"],
+        ("↑, ↓", "↑, ↓"),
+        (
+            "deux lignes ; table ouverte : titre précédent, suivant",
+            "scroll two lines; with the contents open: previous, next heading",
+        ),
+    ),
+    (
+        &["pageup", "pagedown"],
+        ("Page↑, Page↓, Maj+Espace, Espace", "PgUp, PgDn, Shift+Space, Space"),
+        ("un écran plus haut, plus bas", "one screen up, down"),
+    ),
+    (
+        &["shift-left", "shift-right"],
+        ("Maj + ←, → ou Maj+molette", "Shift + ←, → or Shift+wheel"),
+        (
+            "faire défiler un tableau large (sous le pointeur, sinon le premier en vue)",
+            "scroll a wide table (under the pointer, else the first in view)",
+        ),
+    ),
+    (
+        &["alt-left", "alt-right", "ctrl-left", "ctrl-right"],
+        ("Alt ou Ctrl + ←, →", "Alt or Ctrl + ←, →"),
+        (
+            "document précédent, suivant (aussi les boutons de la souris)",
+            "previous, next document (also the mouse buttons)",
+        ),
+    ),
+    (&["ctrl-c"], ("Ctrl+C", "Ctrl+C"), ("copier la sélection", "copy the selection")),
+    (&["ctrl-a"], ("Ctrl+A", "Ctrl+A"), ("tout sélectionner", "select all")),
+    (
+        &["ctrl-h"],
+        ("Ctrl+H", "Ctrl+H"),
+        ("cette fiche ; Échap ou un clic : la fermer", "this help; Esc or a click: close it"),
+    ),
+    (&["ctrl-q", "ctrl-w"], ("Ctrl+Q, Ctrl+W", "Ctrl+Q, Ctrl+W"), ("fermer la fenêtre", "close the window")),
+    (
+        &[],
+        ("clic sur un lien", "click a link"),
+        ("l'ouvrir ; un autre .md s'ouvre ici", "open it; another .md opens here"),
+    ),
+    (&[], ("déposer un fichier .md", "drop a .md file"), ("l'ouvrir ici", "open it here")),
+    (
+        &[],
+        ("« Copier » sur un bloc de code", "\"Copy\" on a code block"),
+        ("copier sa source (au survol, en haut à droite)", "copy its source (on hover, top right)"),
+    ),
+];
+
+impl Reader {
+    /// La fiche, au centre de la page ; un clic n'importe où la ferme.
+    pub(super) fn help_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = self.base.palette;
+        let size = self.base.toc_size;
+        let left = if self.toc { TOC_WIDTH } else { 0. };
+        let bottom = if self.status { status::status_height(self.base.status_size) } else { 0. };
+        div()
+            .id("help")
+            .occlude()
+            .absolute()
+            .top_0()
+            .right_0()
+            .left(px(left))
+            .bottom(px(bottom))
+            .flex()
+            .items_center()
+            .justify_center()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|r, _, _, cx| {
+                    r.help = false;
+                    cx.notify();
+                }),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "help-card".into())
+                    .p(px(20.))
+                    .rounded(px(12.))
+                    .border_1()
+                    .border_color(rgb(p.rule))
+                    .bg(rgb(p.code_background))
+                    .text_size(px(size))
+                    .line_height(gpui::relative(1.5))
+                    .flex()
+                    .gap(px(24.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .text_color(rgb(p.ink))
+                            .children(HELP.iter().map(|(_, (fr, en), _)| div().whitespace_nowrap().child(tr(fr, en)))),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .text_color(rgb(p.muted))
+                            .children(HELP.iter().map(|(_, _, (fr, en))| div().whitespace_nowrap().child(tr(fr, en)))),
+                    ),
+            )
+    }
+}

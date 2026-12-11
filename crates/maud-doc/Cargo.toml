@@ -1,0 +1,39 @@
+[package]
+name = "maud-doc"
+description = "Modèle de document de Maud : Markdown vers blocs typés, sans interface."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+unicode-normalization.workspace = true
+yaml-rust2.workspace = true
+comrak.workspace = true
+tree-sitter.workspace = true
+tree-sitter-highlight.workspace = true
+tree-sitter-language.workspace = true
+tree-sitter-rust.workspace = true
+tree-sitter-python.workspace = true
+tree-sitter-go.workspace = true
+tree-sitter-javascript.workspace = true
+tree-sitter-typescript.workspace = true
+tree-sitter-bash.workspace = true
+tree-sitter-fish.workspace = true
+tree-sitter-json.workspace = true
+tree-sitter-toml-ng.workspace = true
+tree-sitter-yaml.workspace = true
+tree-sitter-c.workspace = true
+tree-sitter-cpp.workspace = true
+tree-sitter-sequel.workspace = true
+tree-sitter-html.workspace = true
+tree-sitter-css.workspace = true
+tree-sitter-md = { workspace = true, features = ["parser"] }
+tree-sitter-diff.workspace = true
+mermaid-rs-renderer.workspace = true
+resvg.workspace = true
+mitex.workspace = true
+typst.workspace = true
+typst-svg.workspace = true
+typst-layout.workspace = true
+comemo.workspace = true
+typst-assets.workspace = true

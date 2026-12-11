@@ -1,0 +1,27 @@
+# Tâches du dépôt : `mise run install` construit Maud en version optimisée
+# (dans le conteneur de build, scripts/cargo) et l'installe pour l'utilisateur.
+
+[tasks.build]
+description = "Construit la version optimisée (target/release/maud)"
+run = "scripts/cargo build --release"
+
+[tasks.install]
+description = "Installe la version optimisée, son lanceur de bureau et son icône"
+depends = ["build"]
+run = "scripts/install"
+
+[tasks.default]
+description = "Fait de Maud l'application par défaut des .md (double-clic sous GNOME)"
+run = "xdg-mime default maud.desktop text/markdown text/x-markdown && xdg-mime query default text/markdown"
+
+[tasks.test]
+description = "Lance toute la suite de tests"
+run = "scripts/cargo test"
+
+[tasks.ci]
+description = "La CI de GitHub en local : formatage vérifié, puis toute la suite"
+run = "scripts/ci"
+
+[tasks.samples]
+description = "Génère des documents lourds dans examples/lourd/ (moyen, gros, enorme)"
+run = "scripts/samples"
