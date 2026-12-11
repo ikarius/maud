@@ -10,7 +10,7 @@ const TYPING: std::time::Duration = std::time::Duration::from_millis(90);
 
 impl Reader {
     /// Plays `steps`, each key through the window's shortcuts, like the
-    /// keyboard; `remplace` writes into the open file, like an
+    /// keyboard; `replace` writes into the open file, like an
     /// editor.
     pub(crate) fn play(&mut self, steps: Vec<Step>, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.path.clone();

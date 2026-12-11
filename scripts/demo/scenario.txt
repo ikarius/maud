@@ -6,82 +6,82 @@
 #
 # During the first 10 seconds: place the window, start GNOME's recorder
 # (Print Screen, video mode, window area). Then touch nothing; at the end, stop
-# the recording. Work on a copy: `remplace` modifies the file.
+# the recording. Work on a copy: `replace` modifies the file.
 pause 10000
 
 # Scroll: page after page, through formulas, diagrams and tables.
-répète 24 pagedown 450
+repeat 24 pagedown 450
 pause 800
-répète 10 down 120
+repeat 10 down 120
 pause 600
-répète 10 up 120
+repeat 10 up 120
 pause 800
 
 # End and start of the document, in one jump.
-touches end
+keys end
 pause 1500
-touches home
+keys home
 pause 1500
 
 # The table of contents, which follows the current section; heading by heading.
-touches ctrl-t
+keys ctrl-t
 pause 1500
-répète 14 down 300
+repeat 14 down 300
 pause 1200
-touches ctrl-t
+keys ctrl-t
 pause 800
 
 # Search: each letter jumps to the first match.
-touches ctrl-f
+keys ctrl-f
 pause 600
-tape AfficheFormule
+type AfficheFormule
 pause 1500
-touches enter
+keys enter
 pause 1500
 
 # The next match is in a wide table: it scrolls with the keyboard.
-touches shift-right
+keys shift-right
 pause 700
-touches shift-right
+keys shift-right
 pause 700
-touches shift-right
+keys shift-right
 pause 1000
-touches shift-left shift-left shift-left
+keys shift-left shift-left shift-left
 pause 800
-touches escape
+keys escape
 pause 800
 
 # Zoom, then back.
-touches ctrl-=
+keys ctrl-=
 pause 400
-touches ctrl-=
+keys ctrl-=
 pause 400
-touches ctrl-=
+keys ctrl-=
 pause 1800
-touches ctrl-0
+keys ctrl-0
 pause 1500
 
 # Dark or light theme, on the fly.
-touches ctrl-i
+keys ctrl-i
 pause 2000
-touches ctrl-i
+keys ctrl-i
 pause 1200
 
 # Status bar: section, position, words, reading time.
-touches ctrl-b
+keys ctrl-b
 pause 2500
 
 # Live editing: an editor changes the file in the middle of the document,
 # Maud jumps there.
-touches home
+keys home
 pause 1500
-remplace AfficheCoupe(or_un) => AfficheCoupe(or_un) — **modifié dans l'éditeur, suivi en direct**
+replace AfficheCoupe(or_un) => AfficheCoupe(or_un) — **modifié dans l'éditeur, suivi en direct**
 pause 3500
 
 # La fiche des gestes.
-touches ctrl-h
+keys ctrl-h
 pause 3500
-touches escape
+keys escape
 pause 1000
-touches ctrl-b
+keys ctrl-b
 pause 1500
