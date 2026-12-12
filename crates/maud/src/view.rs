@@ -743,6 +743,8 @@ impl Reader {
         self.image_stamps.clear();
         changed_images(&doc, &self.dir, &mut self.image_stamps);
         self.follow = None;
+        self.flash.clear();
+        self.flash_task = None;
         self.install(doc);
         self.scroll_to(0.);
         let title = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();

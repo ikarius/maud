@@ -21,6 +21,13 @@ use crate::look::Look;
 const FLASH_MARGIN: f32 = 4.;
 const FLASH_ALPHA: f32 = 0.45;
 
+/// The tint of a changed block at `delta` of its fading, from 0 to 1: the
+/// colour of the search matches, which keeps most of its strength until the
+/// end (C129).
+pub(super) fn flash_tint(palette: &crate::look::Palette, delta: f32) -> Rgba {
+    Rgba { a: FLASH_ALPHA * (1. - delta.powi(3)), ..rgb(palette.found) }
+}
+
 /// The margin built and measured below the view, without being painted (C99).
 pub(super) const OVERDRAW: f32 = 800.;
 /// The top and bottom margins of the page.
@@ -350,7 +357,7 @@ impl Reader {
         );
         // A block changed by the last reload: a tint behind it, fading out (C129).
         let flash = (!hidden && self.flash.contains(&ix)).then(|| {
-            let tint: Rgba = rgb(sheet.look.palette.found);
+            let palette = sheet.look.palette;
             div()
                 .debug_selector(move || format!("flash-{ix}"))
                 .absolute()
@@ -362,7 +369,7 @@ impl Reader {
                 .with_animation(
                     SharedString::from(format!("flash-{}-{ix}", self.doc_gen)),
                     Animation::new(super::FLASH_FOR).with_easing(gpui::ease_out_quint()),
-                    move |d, delta| d.bg(Rgba { a: FLASH_ALPHA * (1. - delta), ..tint }),
+                    move |d, delta| d.bg(flash_tint(&palette, delta)),
                 )
         });
         div()
@@ -376,8 +383,9 @@ impl Reader {
                     .px(px(SIDE))
                     .pt(px(top))
                     .pb(px(bottom))
-                    .children(flash)
-                    .children(content),
+                    .children(content)
+                    // Over the block: a code block's own background would hide it.
+                    .children(flash),
             )
             .child(
                 canvas(

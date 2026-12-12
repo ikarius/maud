@@ -680,6 +680,9 @@ fn c129_changed_blocks() {
         [0, 1, 2, 3, 4, 5],
         "longueurs différentes : toute la zone"
     );
+    // The old zone is the longer one, with a block identical in its place: the whole zone.
+    assert_eq!(old.changed_blocks(&doc(&["Un.", "Deux !", "Trois.", "Cinq."])), [1, 2], "ancienne plus longue");
+    assert_eq!(old.changed_blocks(&doc(&["Un.", "Deux.", "Trois.", "Quatre."])), Vec::<usize>::new(), "suppression");
 }
 
 // C113 — a block is found again by its print: same rank, same rank

@@ -58,10 +58,6 @@ impl Document {
         out
     }
 
-    /// The changed zone from `self` to `new`: the range of `new`'s top-level
-    /// blocks between their common parts at the start and at the end.
-    /// Nothing if nothing changed, or if the changes are scattered: a
-    /// block inside the range stayed identical in its place (C110).
     /// Whether block `a` of `self` and block `b` of `new` are equal: by their
     /// whole shape, attributes included (checked box, heading level…), and by
     /// the text and styles of their leaves (bold, link…); not by their

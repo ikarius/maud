@@ -4079,33 +4079,82 @@ fn c129_reload_flashes_the_changed_blocks(cx: &mut TestAppContext) {
         cx.run_until_parked();
     };
     let flash = |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| r.flash.clone());
-    let fade = |cx: &mut VisualTestContext| {
-        cx.executor().advance_clock(super::FLASH_FOR + std::time::Duration::from_millis(50));
+    let wait = |cx: &mut VisualTestContext, ms: u64| {
+        cx.executor().advance_clock(std::time::Duration::from_millis(ms));
         cx.run_until_parked();
     };
-    // In view: the changed block alone, drawn with its highlight.
+    // In view: the changed block alone, drawn with its highlight; its
+    // neighbours, intact, have none (never drawn before: their absence counts).
     reload(cx, body(&[2]));
     assert_eq!(flash(cx), [2], "bloc en vue");
     assert!(cx.debug_bounds("flash-2").is_some(), "surlignement non dessiné");
-    fade(cx);
+    assert!(cx.debug_bounds("flash-1").is_none() && cx.debug_bounds("flash-3").is_none(), "bloc intact surligné");
+    // 0.8 s: still there at 0.75, gone at 0.85.
+    wait(cx, 750);
+    assert_eq!(flash(cx), [2], "surlignement parti avant 0,8 s");
+    wait(cx, 100);
     assert_eq!(flash(cx), Vec::<usize>::new(), "surlignement resté après 0,8 s");
     // Scattered: each one.
     reload(cx, body(&[1, 2, 3]));
     assert_eq!(flash(cx), [1, 3], "dispersées");
     assert!(cx.debug_bounds("flash-1").is_some() && cx.debug_bounds("flash-3").is_some(), "dispersées non dessinées");
-    fade(cx);
+    wait(cx, 850);
     // Out of view: after the jump of C110.
     reload(cx, body(&[1, 2, 3, 60]));
     assert_eq!(flash(cx), [60], "après le saut");
     assert!(cx.debug_bounds("flash-60").is_some(), "après le saut, non dessiné");
-    fade(cx);
+    wait(cx, 850);
+    // A second save during the fading: 0.8 s again from it.
+    reload(cx, body(&[1, 2, 3, 60, 61]));
+    wait(cx, 500);
+    reload(cx, body(&[1, 2, 3, 60, 61, 62]));
+    assert_eq!(flash(cx), [62], "second enregistrement");
+    wait(cx, 500);
+    assert_eq!(flash(cx), [62], "effacé par la minuterie du premier enregistrement");
+    wait(cx, 400);
+    assert_eq!(flash(cx), Vec::<usize>::new(), "second surlignement resté");
     // An identical document (`:w`): nothing.
-    reload(cx, body(&[1, 2, 3, 60]));
+    reload(cx, body(&[1, 2, 3, 60, 61, 62]));
     assert_eq!(flash(cx), Vec::<usize>::new(), "document identique surligné");
+    // Another document opened during the highlight: it does not carry over.
+    reload(cx, body(&[1, 2, 3, 60, 61, 62, 63]));
+    assert_eq!(flash(cx), [63], "témoin : surligné avant l'autre document");
+    let other = scratch("c129-autre").join("autre.md");
+    std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+    std::fs::write(&other, body(&[])).unwrap();
+    reader.update_in(cx, |r, window, cx| r.replace_doc(other.clone(), maud_doc::parse(&body(&[])), window, cx));
+    cx.run_until_parked();
+    assert_eq!(flash(cx), Vec::<usize>::new(), "surlignement passé à l'autre document");
     // Turned off: nothing.
     reader.update(cx, |r, _| r.config.layout.flash_edits = false);
-    reload(cx, body(&[1, 2, 3, 60, 61]));
+    reload(cx, body(&[5]));
     assert_eq!(flash(cx), Vec::<usize>::new(), "flash_edits = false ignoré");
+}
+
+// C129 — a hidden front matter is not highlighted; control: the paragraph
+// changed with it is.
+#[gpui::test]
+fn c129_hidden_front_matter_is_not_highlighted(cx: &mut TestAppContext) {
+    let doc = |title: &str, para: &str| format!("---\ntitre: {title}\n---\n\n{para}\n\nDeux.\n");
+    let (reader, cx) = open_doc(cx, &doc("x", "Un."));
+    cx.simulate_keystrokes("ctrl-m");
+    assert!(!reader.read_with(cx, |r, _| r.front_matter), "front matter visible");
+    reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse(&doc("y", "Un !"))), cx));
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("flash-1").is_some(), "témoin : paragraphe non surligné");
+    assert!(cx.debug_bounds("flash-0").is_none(), "front matter caché surligné");
+}
+
+// C129 — the tint: the search colour at 0.45, more than half of it halfway.
+#[test]
+fn c129_flash_tint() {
+    let p = &crate::look::LIGHT;
+    let found = gpui::rgb(p.found);
+    assert_eq!(super::page::flash_tint(p, 0.), gpui::Rgba { a: 0.45, ..found });
+    assert!(super::page::flash_tint(p, 0.5).a > 0.45 / 2., "effacé dès mi-course");
+    assert_eq!(super::page::flash_tint(p, 1.).a, 0.);
 }
 
 // C110 — on reload, the view goes to the change out of view, at
