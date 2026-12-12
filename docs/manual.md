@@ -135,6 +135,10 @@ if the change is already visible, if it is scattered (a search-and-replace, a
 reformat), or if it touches a hidden front matter. The key
 `[layout] follow_edits = false` turns this following off.
 
+Each changed block is then **briefly highlighted**, a tint that fades out in
+under a second: in view, after the jump, and every one of a scattered change.
+The key `[layout] flash_edits = false` turns this highlight off.
+
 The intended use: the editor on one side, Maud on the other.
 
 ### With Helix
@@ -222,6 +226,7 @@ line_height = 1.6
 front_matter = "table" # table (at the top of the document) | hidden; Ctrl+M toggles
 status_bar  = false   # status bar when opening; Ctrl+B toggles
 follow_edits = true   # on reload, go to the change if out of view
+flash_edits = true    # on reload, briefly highlight the changed blocks
 
 [code]
 line_numbers = false

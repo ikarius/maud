@@ -112,6 +112,8 @@ pub struct Layout {
     pub status_bar: bool,
     /// On reload, the view follows the changed area out of view (C110).
     pub follow_edits: bool,
+    /// On reload, the changed blocks are briefly highlighted (C129).
+    pub flash_edits: bool,
 }
 
 impl Default for Layout {
@@ -122,6 +124,7 @@ impl Default for Layout {
             front_matter: FrontMatter::Table,
             status_bar: false,
             follow_edits: true,
+            flash_edits: true,
         }
     }
 }

@@ -97,6 +97,8 @@ const ZOOM_MIN: i32 = 5;
 const PICTURES_SETTLE: std::time::Duration = std::time::Duration::from_millis(80);
 /// How long the button of a code block says “Copied” (C89).
 const COPIED_FOR: std::time::Duration = std::time::Duration::from_millis(1500);
+/// How long a changed block stays highlighted after a reload (C129).
+const FLASH_FOR: std::time::Duration = std::time::Duration::from_millis(800);
 /// How long the banner of a message stays after the last one (C109).
 const NOTICE_FOR: std::time::Duration = std::time::Duration::from_secs(4);
 /// The quiet after the last step of a zoom burst (C85).
@@ -225,6 +227,9 @@ pub struct Reader {
     pending_scroll: f32,
     /// The modified block a reload must show (C110).
     follow: Option<usize>,
+    /// The changed blocks of the last reload, highlighted while they fade (C129).
+    pub(crate) flash: Vec<usize>,
+    flash_task: Option<gpui::Task<()>>,
     /// The last load requested; an older return is lost (C114).
     load_gen: u64,
     /// The generation of the document the derived tables are drawn from (C112).
@@ -442,6 +447,8 @@ impl Reader {
             help: false,
             copied: None,
             copied_task: None,
+            flash: Vec::new(),
+            flash_task: None,
             notice: None,
             notice_task: None,
             inverted: false,
@@ -736,6 +743,8 @@ impl Reader {
         self.image_stamps.clear();
         changed_images(&doc, &self.dir, &mut self.image_stamps);
         self.follow = None;
+        self.flash.clear();
+        self.flash_task = None;
         self.install(doc);
         self.scroll_to(0.);
         let title = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
@@ -772,6 +781,7 @@ impl Reader {
             Ok(doc) => {
                 // The modified zone, out of view: the view will jump to it (C110).
                 self.follow = self.zone_to_follow(&doc);
+                self.flash_edits(&doc, cx);
                 // A mark already set holds as long as the user has not
                 // scrolled: that of an intermediate state (truncated file, not
                 // yet drawn) does not replace it.
@@ -1168,6 +1178,21 @@ impl Reader {
         }
         self.find(false);
         cx.notify();
+    }
+
+    /// The blocks `new` changes, highlighted until `FLASH_FOR` has passed (C129).
+    fn flash_edits(&mut self, new: &Document, cx: &mut Context<Self>) {
+        self.flash = if self.config.layout.flash_edits { self.doc.changed_blocks(new) } else { Vec::new() };
+        self.flash_task = (!self.flash.is_empty()).then(|| {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(FLASH_FOR).await;
+                this.update(cx, |r, cx| {
+                    r.flash.clear();
+                    cx.notify();
+                })
+                .ok();
+            })
+        });
     }
 
     /// The button of a code block: its source to the clipboard, and

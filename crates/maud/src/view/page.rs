@@ -7,13 +7,26 @@
 use std::collections::{HashMap, HashSet};
 
 use gpui::{
-    AnyElement, Bounds, Context, IntoElement, ListAlignment, ListOffset, ListState, ParentElement, Pixels, Point, Size,
-    Styled, Window, canvas, div, point, prelude::FluentBuilder, px, size,
+    Animation, AnimationExt, AnyElement, Bounds, Context, InteractiveElement, IntoElement, ListAlignment, ListOffset,
+    ListState, ParentElement, Pixels, Point, Rgba, SharedString, Size, Styled, Window, canvas, div, point, px, rgb,
+    size,
 };
 use maud_doc::{Block, Document, LeafId};
 
 use super::{GAP, Paint, Reader, SIDE, to_display};
 use crate::look::Look;
+
+/// How far the highlight of a changed block reaches around it, and its
+/// opacity at the start (C129).
+const FLASH_MARGIN: f32 = 4.;
+const FLASH_ALPHA: f32 = 0.45;
+
+/// The tint of a changed block at `delta` of its fading, from 0 to 1: the
+/// colour of the search matches, which keeps most of its strength until the
+/// end (C129).
+pub(super) fn flash_tint(palette: &crate::look::Palette, delta: f32) -> Rgba {
+    Rgba { a: FLASH_ALPHA * (1. - delta.powi(3)), ..rgb(palette.found) }
+}
 
 /// The margin built and measured below the view, without being painted (C99).
 pub(super) const OVERDRAW: f32 = 800.;
@@ -332,23 +345,47 @@ impl Reader {
             let index = g.index.map(|i| to_display(&self.splices[g.leaf], i));
             Some((layout, index, g.fraction, sheet.view))
         });
+        let (top, bottom) = (
+            if ix == 0 { PAGE_TOP } else { 0. },
+            if last {
+                self.page_bottom()
+            } else if hidden {
+                0.
+            } else {
+                GAP
+            },
+        );
+        // A block changed by the last reload: a tint behind it, fading out (C129).
+        let flash = (!hidden && self.flash.contains(&ix)).then(|| {
+            let palette = sheet.look.palette;
+            div()
+                .debug_selector(move || format!("flash-{ix}"))
+                .absolute()
+                .left(px(SIDE - FLASH_MARGIN))
+                .right(px(SIDE - FLASH_MARGIN))
+                .top(px(top - FLASH_MARGIN))
+                .bottom(px(bottom - FLASH_MARGIN))
+                .rounded(px(FLASH_MARGIN))
+                .with_animation(
+                    SharedString::from(format!("flash-{}-{ix}", self.doc_gen)),
+                    Animation::new(super::FLASH_FOR).with_easing(gpui::ease_out_quint()),
+                    move |d, delta| d.bg(flash_tint(&palette, delta)),
+                )
+        });
         div()
             .relative()
             .w_full()
             .child(
                 div()
+                    .relative()
                     .max_w(px(sheet.column))
                     .mx_auto()
                     .px(px(SIDE))
-                    .when(ix == 0, |d| d.pt(px(PAGE_TOP)))
-                    .pb(px(if last {
-                        self.page_bottom()
-                    } else if hidden {
-                        0.
-                    } else {
-                        GAP
-                    }))
-                    .children(content),
+                    .pt(px(top))
+                    .pb(px(bottom))
+                    .children(content)
+                    // Over the block: a code block's own background would hide it.
+                    .children(flash),
             )
             .child(
                 canvas(

@@ -157,3 +157,11 @@ fn c115_language_key() {
         "message de clé inconnue en français : {said:?}"
     );
 }
+
+// C129 — `[layout] flash_edits` is read, true by default.
+#[test]
+fn c129_flash_edits_key() {
+    assert!(Config::default().layout.flash_edits, "défaut");
+    let (config, ignored) = ok("[layout]\nflash_edits = false\n");
+    assert!(!config.layout.flash_edits && ignored.is_empty(), "{ignored:?}");
+}

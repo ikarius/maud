@@ -58,37 +58,61 @@ impl Document {
         out
     }
 
-    /// The changed zone from `self` to `new`: the range of `new`'s top-level
-    /// blocks between their common parts at the start and at the end.
-    /// Nothing if nothing changed, or if the changes are scattered: a
-    /// block inside the range stayed identical in its place (C110).
-    pub fn changed_zone(&self, new: &Document) -> Option<std::ops::Range<usize>> {
+    /// Whether block `a` of `self` and block `b` of `new` are equal: by their
+    /// whole shape, attributes included (checked box, heading level…), and by
+    /// the text and styles of their leaves (bold, link…); not by their
+    /// highlighting, which depends on a time budget (C44).
+    fn same_as<'a>(&'a self, new: &'a Document) -> impl Fn(usize, usize) -> bool + 'a {
         let (old_leaves, new_leaves) = (self.block_leaves(), new.block_leaves());
-        // Two blocks are equal by their whole shape, attributes included (checked
-        // box, heading level…), and by the text and styles of their
-        // leaves (bold, link…); not by their highlighting, which depends on a
-        // time budget (C44).
-        let same = |a: usize, b: usize| {
+        move |a, b| {
             let (ra, rb) = (old_leaves[a].clone(), new_leaves[b].clone());
             same_block(&self.blocks[a], ra.start, &new.blocks[b], rb.start)
                 && ra.len() == rb.len()
                 && self.leaves[ra].iter().zip(&new.leaves[rb]).all(|(x, y)| {
                     x.text.content == y.text.content && x.sep == y.sep && styles(&x.text) == styles(&y.text)
                 })
-        };
+        }
+    }
+
+    /// The common parts at the start and at the end: the end of the first,
+    /// and where the second begins in `self` and in `new`. Nothing if nothing
+    /// changed.
+    fn common_ends(&self, new: &Document, same: &impl Fn(usize, usize) -> bool) -> Option<(usize, usize, usize)> {
         let (n, m) = (self.blocks.len(), new.blocks.len());
         let head = (0..n.min(m)).take_while(|&i| same(i, i)).count();
         if head == n && head == m {
             return None;
         }
         let tail = (0..(n - head).min(m - head)).take_while(|&i| same(n - 1 - i, m - 1 - i)).count();
-        let (old_end, new_end) = (n - tail, m - tail);
+        Some((head, n - tail, m - tail))
+    }
+
+    /// The changed zone from `self` to `new`: the range of `new`'s top-level
+    /// blocks between their common parts at the start and at the end.
+    /// Nothing if nothing changed, or if the changes are scattered: a
+    /// block inside the range stayed identical in its place (C110).
+    pub fn changed_zone(&self, new: &Document) -> Option<std::ops::Range<usize>> {
+        let same = self.same_as(new);
+        let (head, old_end, new_end) = self.common_ends(new, &same)?;
         // Same number of blocks on both sides: an intact block in the middle
         // separates two zones.
         if old_end - head == new_end - head && (head + 1..new_end.saturating_sub(1)).any(|i| same(i, i)) {
             return None;
         }
         Some(head..new_end)
+    }
+
+    /// The changed blocks of `new`, between the common parts: for the same
+    /// number of blocks on both sides, those not identical in their place;
+    /// otherwise the whole zone. Nothing changed, none (C129).
+    pub fn changed_blocks(&self, new: &Document) -> Vec<usize> {
+        let same = self.same_as(new);
+        let Some((head, old_end, new_end)) = self.common_ends(new, &same) else { return Vec::new() };
+        if old_end - head == new_end - head {
+            (head..new_end).filter(|&i| !same(i, i)).collect()
+        } else {
+            (head..new_end).collect()
+        }
     }
 
     /// The leaf targeted by an internal `#fragment` link: a heading by its
