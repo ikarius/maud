@@ -6,6 +6,8 @@ All notable changes to Maud are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Added
 
 - `maud --version`, and the version in the bottom right corner of the Ctrl+H
