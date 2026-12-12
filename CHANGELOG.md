@@ -15,6 +15,7 @@ All notable changes to Maud are documented in this file. The format follows
 
 ### Changed
 
+- The launcher's description is in English, with a French translation.
 - Demo scenarios use English commands: `keys`, `type`, `repeat`, `replace`,
   `end`; the former French ones are refused.
 

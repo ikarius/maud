@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=maud
-Comment=Visionneuse Markdown
+Comment=Markdown viewer
+Comment[fr]=Visionneuse Markdown
 Exec=maud %f
 Icon=maud
 Terminal=false
