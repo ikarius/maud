@@ -4055,6 +4055,59 @@ fn c109_messages_show_in_a_banner(cx: &mut TestAppContext) {
     assert_eq!(notice(cx), None, "bandeau resté après 4 s");
 }
 
+// C129 — on reload, each changed block drawn is highlighted for 0.8 s: in view,
+// scattered, after the jump of C110; not an intact block, not an identical
+// document, not with `flash_edits = false`.
+#[gpui::test]
+fn c129_reload_flashes_the_changed_blocks(cx: &mut TestAppContext) {
+    let body = |changed: &[usize]| -> String {
+        (0..80)
+            .map(|i| {
+                if changed.contains(&i) {
+                    format!("Paragraphe {i} modifié.\n\n")
+                } else {
+                    format!("Paragraphe {i}, un texte assez long pour tenir une ligne entière.\n\n")
+                }
+            })
+            .collect()
+    };
+    let (reader, cx) = open_doc(cx, &body(&[]));
+    let reload = |cx: &mut VisualTestContext, md: String| {
+        reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse(&md)), cx));
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    };
+    let flash = |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| r.flash.clone());
+    let fade = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(super::FLASH_FOR + std::time::Duration::from_millis(50));
+        cx.run_until_parked();
+    };
+    // In view: the changed block alone, drawn with its highlight.
+    reload(cx, body(&[2]));
+    assert_eq!(flash(cx), [2], "bloc en vue");
+    assert!(cx.debug_bounds("flash-2").is_some(), "surlignement non dessiné");
+    fade(cx);
+    assert_eq!(flash(cx), Vec::<usize>::new(), "surlignement resté après 0,8 s");
+    // Scattered: each one.
+    reload(cx, body(&[1, 2, 3]));
+    assert_eq!(flash(cx), [1, 3], "dispersées");
+    assert!(cx.debug_bounds("flash-1").is_some() && cx.debug_bounds("flash-3").is_some(), "dispersées non dessinées");
+    fade(cx);
+    // Out of view: after the jump of C110.
+    reload(cx, body(&[1, 2, 3, 60]));
+    assert_eq!(flash(cx), [60], "après le saut");
+    assert!(cx.debug_bounds("flash-60").is_some(), "après le saut, non dessiné");
+    fade(cx);
+    // An identical document (`:w`): nothing.
+    reload(cx, body(&[1, 2, 3, 60]));
+    assert_eq!(flash(cx), Vec::<usize>::new(), "document identique surligné");
+    // Turned off: nothing.
+    reader.update(cx, |r, _| r.config.layout.flash_edits = false);
+    reload(cx, body(&[1, 2, 3, 60, 61]));
+    assert_eq!(flash(cx), Vec::<usize>::new(), "flash_edits = false ignoré");
+}
+
 // C110 — on reload, the view goes to the change out of view, at
 // a third, in one jump; it stays for a change in view, scattered,
 // in a hidden front matter, or with tracking off.

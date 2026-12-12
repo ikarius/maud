@@ -136,6 +136,11 @@ modification est déjà visible, si elle est dispersée (un rechercher-remplacer
 un reformatage), ou si elle touche un front matter caché. La clé
 `[layout] follow_edits = false` coupe ce suivi.
 
+Chaque bloc modifié est alors **brièvement surligné**, d'une teinte qui
+s'efface en moins d'une seconde : en vue, après le saut, et chacun des blocs
+d'une modification dispersée. La clé `[layout] flash_edits = false` coupe ce
+surlignement.
+
 L'usage visé : l'éditeur d'un côté, Maud de l'autre.
 
 ### Avec Helix
@@ -223,6 +228,7 @@ line_height = 1.6
 front_matter = "table" # table (en tête du document) | hidden ; Ctrl+M bascule
 status_bar  = false   # barre de statut à l'ouverture ; Ctrl+B bascule
 follow_edits = true   # au rechargement, aller à la modification hors de vue
+flash_edits = true    # au rechargement, surligner brièvement les blocs modifiés
 
 [code]
 line_numbers = false

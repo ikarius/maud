@@ -661,6 +661,27 @@ fn c110_changed_zone() {
     assert_eq!(old.changed_zone(&doc(&["Un !", "Deux.", "Trois !", "Quatre.", "Cinq."])), None, "dispersées");
 }
 
+// C129 — the changed blocks: for an equal count, those not identical in their
+// place; otherwise the whole zone; nothing changed, none.
+#[test]
+fn c129_changed_blocks() {
+    let doc = |paras: &[&str]| parse(&paras.join("\n\n"));
+    let base = ["Un.", "Deux.", "Trois.", "Quatre.", "Cinq."];
+    let old = doc(&base);
+    assert_eq!(old.changed_blocks(&doc(&base)), Vec::<usize>::new(), "rien de changé");
+    assert_eq!(old.changed_blocks(&doc(&["Un !", "Deux.", "Trois !", "Quatre.", "Cinq."])), [0, 2], "dispersées");
+    assert_eq!(
+        old.changed_blocks(&doc(&["Un.", "Deux.", "A.", "B.", "Trois.", "Quatre.", "Cinq."])),
+        [2, 3],
+        "insérés"
+    );
+    assert_eq!(
+        old.changed_blocks(&doc(&["A.", "Un.", "Deux.", "Trois.", "Quatre.", "Cinq !"])),
+        [0, 1, 2, 3, 4, 5],
+        "longueurs différentes : toute la zone"
+    );
+}
+
 // C113 — a block is found again by its print: same rank, same rank
 // from the end, otherwise the closest; not found, nothing.
 #[test]

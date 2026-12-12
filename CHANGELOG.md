@@ -10,6 +10,8 @@ All notable changes to Maud are documented in this file. The format follows
 
 - `maud --version`, and the version in the bottom right corner of the Ctrl+H
   help sheet.
+- On reload, the changed blocks are briefly highlighted
+  (`[layout] flash_edits`).
 
 ### Changed
 
