@@ -65,7 +65,11 @@ pub(super) const HELP: &[(&[&str], (&str, &str), (&str, &str))] = &[
             "previous, next document (also the mouse buttons); \"2/3\": its place",
         ),
     ),
-    (&["ctrl-c"], ("Ctrl+C", "Ctrl+C"), ("copier la sélection", "copy the selection")),
+    (
+        &["ctrl-c"],
+        ("Ctrl+C", "Ctrl+C"),
+        ("copier la sélection, ou l'image désignée d'un clic", "copy the selection, or the image a click designated"),
+    ),
     (&["ctrl-a"], ("Ctrl+A", "Ctrl+A"), ("tout sélectionner", "select all")),
     (
         &["ctrl-h"],

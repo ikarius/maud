@@ -187,6 +187,9 @@ pub struct Reader {
     place_task: Option<gpui::Task<()>>,
     /// The image just copied by its button (C137).
     copied_image: Option<ImageKey>,
+    /// The image designated by a click, and its displayed source: Ctrl+C
+    /// copies it (C142).
+    designated: Option<(ImageKey, String)>,
     /// What puts an image on the clipboard: `wl-copy`; the tests record
     /// (C137).
     image_clipboard: images::Clipboard,
@@ -465,6 +468,7 @@ impl Reader {
             copied: None,
             copied_task: None,
             copied_image: None,
+            designated: None,
             place_shown: None,
             place_task: None,
             image_clipboard: images::wl_copy(),
@@ -875,6 +879,8 @@ impl Reader {
         self.pending_scroll = 0.;
         self.copied = None;
         self.selection = Selection::default();
+        // The designated image may be gone: released (C143).
+        self.designated = None;
         self.dragging = false;
         self.pressed_link = None;
         self.derive();
@@ -1082,6 +1088,8 @@ impl Reader {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus);
+        // A click elsewhere in the page releases the designated image (C143).
+        self.designated = None;
         if self.layouts.is_empty() {
             return;
         }
@@ -1162,6 +1170,10 @@ impl Reader {
     }
 
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
+        // A designated image, rather than the text (C142).
+        if let Some((key, src)) = self.designated.clone() {
+            return self.copy_image(key, src, cx);
+        }
         if !self.selection.is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(self.doc.selected_text(&self.selection)));
         }
@@ -1284,6 +1296,17 @@ impl Reader {
             })
             .ok();
         }));
+        cx.notify();
+    }
+
+    /// A click on an image designates it, for Ctrl+C; it starts no selection
+    /// and clears the one there was (C142).
+    fn designate(&mut self, key: ImageKey, src: String, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus);
+        self.selection = Selection::default();
+        self.dragging = false;
+        self.pressed_link = None;
+        self.designated = Some((key, src));
         cx.notify();
     }
 
@@ -1424,6 +1447,13 @@ impl Reader {
             && !e.keystroke.modifiers.alt
         {
             self.page(!e.keystroke.modifiers.shift, cx);
+            return;
+        }
+        // Escape releases the designated image, once the sheet and the search
+        // are closed (C143).
+        if self.search.is_none() && self.designated.is_some() && e.keystroke.key == "escape" {
+            self.designated = None;
+            cx.notify();
             return;
         }
         let Some(search) = &mut self.search else { return };
@@ -2046,6 +2076,8 @@ struct Paint<'a> {
     copied: Option<LeafId>,
     /// The image just copied (C137).
     copied_image: Option<ImageKey>,
+    /// The image designated by a click (C142).
+    designated: Option<ImageKey>,
     /// The top-level block being built, and the images met in it so far:
     /// together they tell an image's button from another's, same source
     /// included (C137).
@@ -2740,9 +2772,34 @@ impl Paint<'_> {
                         })
                         .child(copy_label(self.copied_image == Some(key), remote))
                 });
+                // A click designates the image, for Ctrl+C; a discreet outline
+                // says so, a layer that does not move the page (C142).
+                let designated = (self.designated == Some(key)).then(|| {
+                    div()
+                        .debug_selector(move || format!("designated:{}.{}", key.0, key.1))
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(4.))
+                        .border_2()
+                        .border_color(rgb(self.look.palette.link))
+                });
+                let designates = copy.is_some().then(|| {
+                    let (reader, shown) = (self.reader.clone(), src.clone());
+                    move |_: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                        cx.stop_propagation();
+                        reader.update(cx, |r, cx| r.designate(key, shown.clone(), window, cx)).ok();
+                    }
+                });
                 // The button sits on the image's corner: the frame takes the
                 // image's width, not the column's.
-                let framed = div().group("image-block").relative().max_w_full().child(image).children(copy);
+                let framed = div()
+                    .group("image-block")
+                    .relative()
+                    .max_w_full()
+                    .when_some(designates, |d, f| d.on_mouse_down(MouseButton::Left, f))
+                    .child(image)
+                    .children(designated)
+                    .children(copy);
                 div().flex().when(*center, |d| d.justify_center()).child(framed).into_any_element()
             }
             // Small and grey, colour to be revisited (C80).

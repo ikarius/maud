@@ -4800,3 +4800,101 @@ fn c152_unreadable_document_leaves_the_history(cx: &mut TestAppContext) {
     assert!(first_leaf(&reader, cx).starts_with("Doc C"), "le document suivant n'est plus accessible");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+fn designated(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> Option<(usize, usize)> {
+    reader.read_with(cx, |r, _| r.designated.as_ref().map(|(key, _)| *key))
+}
+
+/// Clicks the middle of the image `src`, away from its copy button.
+fn click_image(cx: &mut VisualTestContext, src: &str) {
+    let selector: &'static str = Box::leak(format!("image:{src}").into_boxed_str());
+    let image = cx.debug_bounds(selector).unwrap_or_else(|| panic!("image {src} non dessinée"));
+    cx.simulate_click(image.center(), Modifiers::none());
+    cx.run_until_parked();
+}
+
+// C142 — a click designates an image, with an outline over it; Ctrl+C then
+// copies the image as the button does, not the text selection.
+#[gpui::test]
+fn c142_click_designates_an_image_for_ctrl_c(cx: &mut TestAppContext) {
+    let dir = scratch("designate");
+    let red = png(200, 100);
+    std::fs::write(dir.join("a.png"), &red).unwrap();
+    let (reader, cx, received) = open_images(cx, &dir, "Avant.\n\n![a](a.png)\n\nFin.", None);
+    cx.simulate_keystrokes("ctrl-a");
+    click_image(cx, "a.png");
+    assert_eq!(designated(&reader, cx), Some((1, 0)), "le clic n'a pas désigné l'image");
+    assert!(reader.read_with(cx, |r, _| r.selection.is_empty()), "le clic sur l'image a laissé une sélection");
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let (outline, image) =
+        (cx.debug_bounds("designated:1.0").expect("contour absent"), cx.debug_bounds("image:a.png").unwrap());
+    assert_eq!(outline, image, "le contour n'entoure pas l'image");
+    cx.write_to_clipboard(ClipboardItem::new_string("avant".into()));
+    cx.simulate_keystrokes("ctrl-c");
+    cx.run_until_parked();
+    let sent = received.lock().unwrap().first().map(|(m, b)| (m.clone(), *b == red));
+    assert_eq!(sent, Some(("image/png".to_string(), true)), "Ctrl+C n'a pas copié l'image");
+    assert_eq!(clipboard(cx).as_deref(), Some("avant"), "Ctrl+C a copié du texte");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C142 — the same fallback as the button: an image that cannot go copies its
+// path, with a message.
+#[gpui::test]
+fn c142_designated_image_has_the_buttons_fallback(cx: &mut TestAppContext) {
+    let dir = scratch("designate-fails");
+    std::fs::write(dir.join("a.png"), png(200, 100)).unwrap();
+    let (reader, cx, _) = open_images(cx, &dir, "![a](a.png)\n\nFin.", Some("wl-copy: introuvable"));
+    click_image(cx, "a.png");
+    cx.simulate_keystrokes("ctrl-c");
+    cx.run_until_parked();
+    assert_eq!(clipboard(cx), Some(dir.join("a.png").display().to_string()), "repli du bouton absent");
+    assert!(reader.read_with(cx, |r, _| !r.said.is_empty()), "repli sans message");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C143 — a click elsewhere, Escape, or a reload that changes the document
+// release the image; Ctrl+C copies the text again. Escape first closes the
+// sheet and the search. Scrolling keeps it; an identical reload too.
+#[gpui::test]
+fn c143_releasing_the_designated_image(cx: &mut TestAppContext) {
+    let dir = scratch("release");
+    std::fs::write(dir.join("a.png"), png(200, 100)).unwrap();
+    let md = "Avant le texte.\n\n![a](a.png)\n\nFin.";
+    let (reader, cx, received) = open_images(cx, &dir, md, None);
+    // Scrolling keeps it.
+    click_image(cx, "a.png");
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    assert_eq!(designated(&reader, cx), Some((1, 0)), "témoin : le défilement l'a relâchée");
+    // A click elsewhere releases it; Ctrl+C copies the text again.
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let p = on_text(&reader, cx, 0, "texte");
+    cx.simulate_click(p, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(designated(&reader, cx), None, "le clic ailleurs ne l'a pas relâchée");
+    cx.simulate_keystrokes("ctrl-a ctrl-c");
+    cx.run_until_parked();
+    assert!(clipboard(cx).is_some_and(|t| t.contains("Avant le texte")), "Ctrl+C ne copie plus le texte");
+    assert!(received.lock().unwrap().is_empty(), "l'image relâchée est partie");
+    // Escape: the search first, then the image.
+    click_image(cx, "a.png");
+    cx.simulate_keystrokes("ctrl-f escape");
+    assert!(reader.read_with(cx, |r, _| r.search.is_none()), "Échap n'a pas fermé la recherche");
+    assert_eq!(designated(&reader, cx), Some((1, 0)), "Échap a relâché l'image en fermant la recherche");
+    cx.simulate_keystrokes("ctrl-h escape");
+    assert_eq!(designated(&reader, cx), Some((1, 0)), "Échap a relâché l'image en fermant la fiche");
+    cx.simulate_keystrokes("escape");
+    assert_eq!(designated(&reader, cx), None, "Échap ne l'a pas relâchée");
+    // An identical reload keeps it; a changed one releases it.
+    click_image(cx, "a.png");
+    reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse(md)), cx));
+    cx.run_until_parked();
+    assert_eq!(designated(&reader, cx), Some((1, 0)), "un rechargement identique l'a relâchée");
+    reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse("Autre chose.\n\nFin.")), cx));
+    cx.run_until_parked();
+    assert_eq!(designated(&reader, cx), None, "le rechargement a gardé une image disparue");
+    std::fs::remove_dir_all(&dir).ok();
+}
