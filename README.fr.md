@@ -84,7 +84,7 @@ réglages.
 
 | | |
 |---|---|
-| **Tout le Markdown GitHub** | titres, emphase, listes et tâches, citations, alertes (`> [!NOTE]`…), tableaux alignés, notes de bas de page, filets, images locales, HTML courant (`<kbd>`, `<sub>`, `<sup>`, `<br>`, `<picture>` clair/sombre), front matter YAML |
+| **Tout le Markdown GitHub** | titres, emphase, listes et tâches, citations, alertes (`> [!NOTE]`…), tableaux alignés, notes de bas de page, filets, images locales (copiées d'un clic), HTML courant (`<kbd>`, `<sub>`, `<sup>`, `<br>`, `<picture>` clair/sombre), front matter YAML |
 | **Code** | coloration tree-sitter dans 18 langages, copie à l'octet près d'un clic, numéros de ligne en option |
 | **Diagrammes Mermaid** | organigrammes, séquences, classes, états, entités, Gantt, camemberts, cartes mentales… rendus en Rust, aux couleurs du thème, sans navigateur |
 | **Formules** | LaTeX (`$…$`, `$$…$$`) composé par Typst, sans réseau, sur la ligne de base du texte |

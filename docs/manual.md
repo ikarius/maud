@@ -87,6 +87,13 @@ space.
 | Ctrl+C | copies as plain text: one list item per line, cells separated by tabs, the LaTeX of a formula |
 | middle click (in another application) | pastes the selection, which follows the Linux primary selection |
 | "Copy" on a code block (on hover, top right) | copies its exact source, without line numbers |
+| "Copy" on an image (on hover, top right) | copies the image itself, its file's bytes, to paste into an image editor, a document, an email; a remote image copies its address |
+
+Copying an image goes through `wl-copy`, from
+[wl-clipboard](https://github.com/bugaevc/wl-clipboard) (package
+`wl-clipboard` on most distributions): gpui, Maud's toolkit, only puts text on
+the Wayland clipboard. Without `wl-copy`, the button copies the image's path
+as text, and a message says so.
 
 ## Links and history
 

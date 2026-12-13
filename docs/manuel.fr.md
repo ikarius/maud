@@ -88,6 +88,13 @@ restante.
 | Ctrl+C | copie en texte brut : un item de liste par ligne, les cellules séparées par des tabulations, le LaTeX d'une formule |
 | clic du milieu (dans une autre application) | colle la sélection, qui suit la sélection primaire de Linux |
 | « Copier » sur un bloc de code (au survol, en haut à droite) | copie sa source exacte, sans numéros de ligne |
+| « Copier » sur une image (au survol, en haut à droite) | copie l'image elle-même, les octets de son fichier, à coller dans un éditeur d'images, un document, un courriel ; une image distante copie son adresse |
+
+La copie d'une image passe par `wl-copy`, de
+[wl-clipboard](https://github.com/bugaevc/wl-clipboard) (paquet `wl-clipboard`
+sur la plupart des distributions) : gpui, la bibliothèque graphique de Maud, ne
+pose que du texte dans le presse-papiers de Wayland. Sans `wl-copy`, le bouton
+copie le chemin de l'image en texte, et un message le dit.
 
 ## Liens et historique
 

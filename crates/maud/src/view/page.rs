@@ -309,6 +309,7 @@ impl Reader {
                 front_matter: self.front_matter,
                 reader: cx.entity().downgrade(),
                 copied: self.copied,
+                copied_image: self.copied_image.as_deref(),
                 selection: &self.selection,
                 look: &sheet.look,
                 layouts: &mut self.layouts,

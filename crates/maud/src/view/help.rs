@@ -81,8 +81,8 @@ pub(super) const HELP: &[(&[&str], (&str, &str), (&str, &str))] = &[
     (&[], ("déposer un fichier .md", "drop a .md file"), ("l'ouvrir ici", "open it here")),
     (
         &[],
-        ("« Copier » sur un bloc de code", "\"Copy\" on a code block"),
-        ("copier sa source (au survol, en haut à droite)", "copy its source (on hover, top right)"),
+        ("« Copier » sur un bloc de code, une image", "\"Copy\" on a code block, an image"),
+        ("copier sa source, l'image (au survol, en haut à droite)", "copy its source, the image (on hover, top right)"),
     ),
 ];
 
