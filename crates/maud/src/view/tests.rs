@@ -2232,6 +2232,15 @@ fn c63_decorations_requested_per_desktop() {
     assert_eq!(window_decorations(None), Server);
 }
 
+// C132 — under Flatpak, the window takes the Flatpak's id; otherwise `maud`.
+#[test]
+fn c132_app_id_follows_flatpak() {
+    use super::app_id;
+    assert_eq!(app_id(Some("dev.ikarius.Maud")), "dev.ikarius.Maud");
+    assert_eq!(app_id(None), "maud");
+    assert_eq!(app_id(Some("")), "maud", "empty FLATPAK_ID taken as is");
+}
+
 // C65 — an unreadable or remote image shows its alt text.
 #[gpui::test]
 fn c65_unreadable_or_remote_image_shows_its_alt(cx: &mut TestAppContext) {

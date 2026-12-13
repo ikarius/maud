@@ -67,6 +67,12 @@ pub(super) fn window_decorations(desktop: Option<&str>) -> WindowDecorations {
     if gnome { WindowDecorations::Client } else { WindowDecorations::Server }
 }
 
+/// The Wayland app id: the Flatpak's when it runs as one (`FLATPAK_ID`), so
+/// that its launcher gives the window its icon; `maud` otherwise (C132).
+pub(super) fn app_id(flatpak_id: Option<&str>) -> String {
+    flatpak_id.filter(|id| !id.is_empty()).unwrap_or("maud").into()
+}
+
 impl Reader {
     pub(super) fn decorations(&self, window: &Window) -> Decorations {
         #[cfg(test)]
