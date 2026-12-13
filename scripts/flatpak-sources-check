@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Checks that the Flatpak's offline cargo sources match Cargo.lock (C133).
+
+scripts/flatpak-sources-check [Cargo.lock] [cargo-sources.json]
+
+Every crates.io package of Cargo.lock must be in cargo-sources.json, with the
+same checksum, and nothing else: the Flatpak builds without network, so a
+missing crate breaks the build and an extra one ships unused code. On a
+mismatch, regenerate the file (docs/development.md).
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent
+lock_path = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "Cargo.lock"
+sources_path = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "packaging/flatpak/cargo-sources.json"
+
+# Cargo.lock's [[package]] blocks, read as text: tomllib needs Python 3.11, and
+# the release runs on Ubuntu 22.04's Python 3.10.
+wanted = {}
+for block in lock_path.read_text().split("[[package]]")[1:]:
+    fields = dict(re.findall(r'^(name|version|source|checksum) = "(.*)"$', block, re.M))
+    if fields.get("source", "").startswith("registry+"):
+        wanted[(fields["name"], fields["version"])] = fields["checksum"]
+
+shipped = {}
+for entry in json.loads(sources_path.read_text()):
+    if entry.get("type") != "archive":
+        continue
+    # https://static.crates.io/crates/<name>/<name>-<version>.crate
+    *_, name, file = entry["url"].split("/")
+    version = file.removesuffix(".crate")[len(name) + 1 :]
+    shipped[(name, version)] = entry["sha256"]
+
+errors = []
+for crate in sorted(wanted.keys() - shipped.keys()):
+    errors.append(f"{crate[0]} {crate[1]}: in Cargo.lock, missing from {sources_path.name}")
+for crate in sorted(shipped.keys() - wanted.keys()):
+    errors.append(f"{crate[0]} {crate[1]}: in {sources_path.name}, not in Cargo.lock")
+for crate in sorted(wanted.keys() & shipped.keys()):
+    if wanted[crate] != shipped[crate]:
+        errors.append(f"{crate[0]} {crate[1]}: checksum differs from Cargo.lock")
+
+for error in errors:
+    print(f"flatpak-sources-check: {error}", file=sys.stderr)
+if errors:
+    sys.exit(1)
+print(f"flatpak-sources-check: {len(wanted)} crates, in step with Cargo.lock")

@@ -1,0 +1,7 @@
+{
+    "dev.ikarius.Maud": {
+        "appstream-external-screenshot-url": "Flathub mirrors the screenshots when it builds the app; a local build cannot pass this check",
+        "appstream-remote-icon-not-mirrored": "Flathub mirrors the remote icons when it builds the app; a local build cannot pass this check",
+        "appstream-screenshots-not-mirrored-in-ostree": "Flathub mirrors the screenshots when it builds the app; a local build cannot pass this check"
+    }
+}

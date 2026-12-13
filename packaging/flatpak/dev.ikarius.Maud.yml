@@ -1,0 +1,64 @@
+# The Flatpak (notes on the choices: docs/development.md). Built offline from
+# this repository by scripts/flatpak; the cargo sources are
+# cargo-sources.json, checked against Cargo.lock by scripts/flatpak-sources-check.
+id: dev.ikarius.Maud
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: maud
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # A Markdown viewer reads the images next to a document, follows its links
+  # to other documents and watches the file: read-only access to home.
+  - --filesystem=home:ro
+  # One configuration, shared with the archive build.
+  - --filesystem=xdg-config/maud:ro
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/maud/cargo
+    CARGO_NET_OFFLINE: 'true'
+modules:
+  - name: maud
+    buildsystem: simple
+    build-commands:
+      - cargo --offline fetch --manifest-path Cargo.toml --verbose
+      - cargo --offline build --release --locked
+      - install -Dm755 target/release/maud /app/bin/maud
+      - install -Dm644 packaging/maud.desktop /app/share/applications/dev.ikarius.Maud.desktop
+      - desktop-file-edit --set-icon=dev.ikarius.Maud /app/share/applications/dev.ikarius.Maud.desktop
+      - install -Dm644 packaging/flatpak/dev.ikarius.Maud.metainfo.xml /app/share/metainfo/dev.ikarius.Maud.metainfo.xml
+      - |
+        for d in assets/icons/hicolor/*/apps; do
+          size=$(basename "$(dirname "$d")")
+          for f in "$d"/maud*; do
+            name=$(basename "$f")
+            install -Dm644 "$f" "/app/share/icons/hicolor/$size/apps/dev.ikarius.Maud${name#maud}"
+          done
+        done
+      - install -Dm644 -t /app/share/licenses/dev.ikarius.Maud LICENSE-MIT LICENSE-APACHE assets/LICENSE
+      # The third-party notices the archive carries: Typst's fonts and MiTeX
+      # are in the binary.
+      - install -Dm644 packaging/third-party/typst-assets-*-NOTICE /app/share/licenses/dev.ikarius.Maud/typst-assets-NOTICE
+      - install -Dm644 crates/maud-doc/assets/mitex/LICENSE /app/share/licenses/dev.ikarius.Maud/mitex-LICENSE
+      - install -Dm644 crates/maud-doc/assets/mitex/NOTICE /app/share/licenses/dev.ikarius.Maud/mitex-NOTICE
+    sources:
+      - type: dir
+        path: ../..
+        # The private notes, the local markers and the build outputs stay out
+        # of the package.
+        skip:
+          - .git
+          - .flatpak-builder
+          - target
+          - dist
+          - notes
+          - CLAUDE.local.md
+          - .code-is-poetry
+          - .allow-push
+      - cargo-sources.json

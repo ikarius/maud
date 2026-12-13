@@ -38,7 +38,7 @@ mod welcome;
 
 #[cfg(test)]
 use frame::Frame;
-use frame::{borders, corners, opening_size, screen_size, window_decorations};
+use frame::{app_id, borders, corners, opening_size, screen_size, window_decorations};
 use page::{Built, Goal, Page, Sheet};
 
 const GAP: f32 = 16.;
@@ -334,7 +334,7 @@ pub fn open(
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions { title: Some(title.into()), ..Default::default() }),
-            app_id: Some("maud".into()),
+            app_id: Some(app_id(std::env::var("FLATPAK_ID").ok().as_deref())),
             // GNOME draws no decorations: the window takes care of them (C63).
             window_decorations: Some(window_decorations(std::env::var("XDG_CURRENT_DESKTOP").ok().as_deref())),
             ..Default::default()

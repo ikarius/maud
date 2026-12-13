@@ -1,0 +1,47 @@
+# The Flatpak bundle (scripts/flatpak), built in Flathub's image. Called by the
+# release workflow, which publishes it; also run, without publishing, on pull
+# requests that touch the Flatpak, so that a release never meets it untested.
+name: Flatpak
+
+on:
+  workflow_call:
+  pull_request:
+    # Everything the manifest reads, and what calls this workflow.
+    paths:
+      - "packaging/**"
+      - "assets/icons/**"
+      - "crates/maud-doc/assets/mitex/**"
+      - "LICENSE-*"
+      - "assets/LICENSE"
+      - "scripts/flatpak*"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/flatpak.yml"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Flatpak bundle
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Bundle
+        env:
+          FLATPAK_BUILDER_ARGS: --install-deps-from=flathub --disable-rofiles-fuse
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          scripts/flatpak "$version"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flatpak
+          path: dist/*.flatpak
+          if-no-files-found: error

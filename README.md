@@ -111,6 +111,21 @@ below). The binary runs on distributions with glibc 2.35 or later (Ubuntu
 22.04, Debian 12, Fedora 36 and newer) and needs libxcb, xkbcommon and a
 Vulkan driver, all present on a standard desktop.
 
+### As a Flatpak
+
+Each release also carries `maud-<version>-x86_64.flatpak`:
+
+```sh
+flatpak install --user maud-<version>-x86_64.flatpak
+flatpak run dev.ikarius.Maud notes.md
+```
+
+Its runtime (freedesktop 26.08) comes from Flathub: without it, `flatpak
+install` offers to add Flathub. The Flatpak reads your home folder, read-only (a document's images, its links
+to other documents), and your `~/.config/maud/config.toml`. From a terminal or
+an editor, the command is `flatpak run dev.ikarius.Maud`; an alias keeps the
+short name (`alias maud='flatpak run dev.ikarius.Maud'`).
+
 ### From source
 
 Maud is built from source with Rust 1.92 or later and four development

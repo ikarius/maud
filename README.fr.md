@@ -113,6 +113,23 @@ maud-<version>-x86_64-linux/install
 plus récente (Ubuntu 22.04, Debian 12, Fedora 36 et suivantes) ; il demande
 libxcb, xkbcommon et un pilote Vulkan, présents sur un bureau ordinaire.
 
+### En Flatpak
+
+Chaque release porte aussi `maud-<version>-x86_64.flatpak` :
+
+```sh
+flatpak install --user maud-<version>-x86_64.flatpak
+flatpak run dev.ikarius.Maud notes.md
+```
+
+Son runtime (freedesktop 26.08) vient de Flathub : s'il manque, `flatpak
+install` propose d'ajouter Flathub. Le Flatpak lit votre dossier personnel, en
+lecture seule (les images d'un
+document, ses liens vers d'autres documents), et votre
+`~/.config/maud/config.toml`. Depuis un terminal ou un éditeur, la commande est
+`flatpak run dev.ikarius.Maud` ; un alias garde le nom court
+(`alias maud='flatpak run dev.ikarius.Maud'`).
+
 ### Depuis les sources
 
 Maud se construit avec Rust 1.92 au moins et quatre
