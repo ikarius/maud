@@ -4682,9 +4682,15 @@ fn c146_command_line_files_fill_the_history(cx: &mut TestAppContext) {
     assert_eq!(position(&reader, cx), Some((1, 3)), "« 1/3 » absent au lancement");
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    let label = cx.debug_bounds("position-label").expect("indicateur non dessiné");
-    let view = reader.read_with(cx, |r, _| r.scroll.bounds());
-    assert!((label.center().x - view.center().x).abs() < px(40.), "indicateur pas au centre : {label:?} / {view:?}");
+    let (veil, label) = (cx.debug_bounds("position-veil").unwrap(), cx.debug_bounds("position-label").unwrap());
+    let window = cx.update(|window, _| window.viewport_size());
+    assert_eq!(veil.size, window, "l'indicateur ne se centre pas sur la page");
+    assert!(
+        (label.center().x - veil.center().x).abs() <= px(1.) && (label.center().y - veil.center().y).abs() <= px(1.),
+        "indicateur hors du centre : {label:?} / {veil:?}"
+    );
+    assert!(label.size.height < px(100.), "indicateur étiré sur la page, pas une étiquette : {label:?}");
+    assert_eq!(super::place_text(1, 3), "1/3", "texte de l'indicateur");
     cx.executor().advance_clock(super::POSITION_FOR - std::time::Duration::from_millis(1));
     cx.run_until_parked();
     assert_eq!(position(&reader, cx), Some((1, 3)), "indicateur effacé avant 1,2 s");
@@ -4703,6 +4709,16 @@ fn c146_command_line_files_fill_the_history(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(first_leaf(&reader, cx).starts_with("Doc B"), "Alt+← n'est pas revenu au deuxième");
     assert_eq!(position(&reader, cx), Some((2, 3)));
+    // Table and bar open: centred on the page only.
+    cx.simulate_keystrokes("ctrl-t ctrl-b alt-right");
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let (veil, bar) = (cx.debug_bounds("position-veil").unwrap(), cx.debug_bounds("status").unwrap());
+    assert_eq!(veil.left(), px(super::TOC_WIDTH), "indicateur centré sur la table : {veil:?}");
+    assert_eq!(veil.bottom(), bar.top(), "indicateur centré sur la barre : {veil:?} / {bar:?}");
+    let label = cx.debug_bounds("position-label").unwrap();
+    assert!((label.center().x - veil.center().x).abs() <= px(1.), "indicateur hors du centre de la page");
     std::fs::remove_dir_all(&dir).ok();
 }
 
@@ -4762,5 +4778,25 @@ fn c151_close_changes_restart_the_delay(cx: &mut TestAppContext) {
     cx.executor().advance_clock(part);
     cx.run_until_parked();
     assert_eq!(position(&reader, cx), Some((2, 3)), "indicateur effacé par le délai du précédent");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C152 — a document of the history that no longer reads when reached is
+// named and leaves the history: the next one stays within reach.
+#[gpui::test]
+fn c152_unreadable_document_leaves_the_history(cx: &mut TestAppContext) {
+    let dir = three_files("c152");
+    std::fs::write(dir.join("image.md"), b"\x89PNG\r\n\x1a\n\xff\xfe").unwrap();
+    let (reader, cx) = open_files(cx, &dir, &["image.md", "c.md"]);
+    assert_eq!(position(&reader, cx), Some((1, 3)), "témoin : trois documents");
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Doc A"), "le document affiché a changé");
+    let said = reader.read_with(cx, |r, _| r.said.clone());
+    assert!(said.iter().any(|m| m.contains("image.md")), "document illisible non nommé : {said:?}");
+    assert_eq!(position(&reader, cx), Some((1, 2)), "« k/n » non recompté");
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Doc C"), "le document suivant n'est plus accessible");
     std::fs::remove_dir_all(&dir).ok();
 }

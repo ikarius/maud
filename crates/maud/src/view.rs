@@ -670,7 +670,7 @@ impl Reader {
     /// off the interface thread, replaces the document; none, or
     /// unreadable, and nothing changes.
     pub(crate) fn drop_files(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_in(move || dropped(&paths), Step::New(None), window, cx);
+        self.open_in(move || dropped(&paths).map_err(Unread::from), Step::New(None), window, cx);
     }
 
     /// The other files of the command line wait ahead in the history, in
@@ -727,14 +727,14 @@ impl Reader {
     fn step(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
         let list = if matches!(step, Step::Back) { &self.back } else { &self.forward };
         let Some(Place { path, .. }) = list.last().cloned() else { return };
-        self.open_in(move || load_doc(&path).map(|doc| (path, doc)), step, window, cx);
+        self.open_in(move || read_doc(&path).map(|doc| (path, doc)), step, window, cx);
     }
 
     /// Reads a document with `load`, off the interface thread, and opens it in
     /// place of the displayed one, at `anchor` if there is one; an error is said.
     fn open_in(
         &mut self,
-        load: impl FnOnce() -> Result<(PathBuf, Document), String> + Send + 'static,
+        load: impl FnOnce() -> Result<(PathBuf, Document), Unread> + Send + 'static,
         step: Step,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -775,7 +775,20 @@ impl Reader {
                         r.applied = None;
                     }
                 }
-                Err(e) => r.say(cx, e),
+                Err(e) => {
+                    // A document of the history that is no text leaves it:
+                    // otherwise it would stand in the way for good (C152). A
+                    // missing file stays, it may come back (C77).
+                    if e.not_text {
+                        match step {
+                            Step::Back => drop(r.back.pop()),
+                            Step::Forward => drop(r.forward.pop()),
+                            Step::New(_) => {}
+                        }
+                    }
+                    r.say(cx, e.message);
+                    r.show_position(cx);
+                }
             })
             .ok();
         })
@@ -1111,7 +1124,7 @@ impl Reader {
                     cx.open_url(&url);
                 } else if let Some((path, anchor)) = self.markdown_link(&url) {
                     // Another Markdown document takes the window (C76).
-                    self.open_in(move || load_doc(&path).map(|doc| (path, doc)), Step::New(anchor), window, cx);
+                    self.open_in(move || read_doc(&path).map(|doc| (path, doc)), Step::New(anchor), window, cx);
                 } else if let Some(leaf) = url.strip_prefix('#').and_then(|f| self.doc.target(f)) {
                     // An internal link brings its heading or its note to the top; an
                     // unknown anchor does nothing (C66).
@@ -1831,6 +1844,7 @@ impl Render for Reader {
                 let bottom = if self.status { status::status_height(self.base.status_size) } else { 0. };
                 d.child(
                     div()
+                        .debug_selector(|| "position-veil".into())
                         .absolute()
                         .top_0()
                         .right_0()
@@ -1839,7 +1853,7 @@ impl Render for Reader {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(round_label(format!("{k}/{n}"), &self.base).debug_selector(|| "position-label".into())),
+                        .child(round_label(place_text(k, n), &self.base).debug_selector(|| "position-label".into())),
                 )
             })
             .children(handles)
@@ -1988,9 +2002,27 @@ fn load_at(path: &Path) -> (PathBuf, Result<Document, String>) {
 
 /// The document at `path`, read and parsed.
 fn load_doc(path: &Path) -> Result<Document, String> {
-    std::fs::read_to_string(path)
-        .map(|s| maud_doc::parse(&s))
-        .map_err(|e| maud_doc::tr!("{} : {e}", "{}: {e}", path.display()))
+    read_doc(path).map_err(|u| u.message)
+}
+
+/// Why a document did not open: what to say, and whether it is no text at
+/// all, which no later attempt will change (C152).
+struct Unread {
+    message: String,
+    not_text: bool,
+}
+
+impl From<String> for Unread {
+    fn from(message: String) -> Self {
+        Unread { message, not_text: false }
+    }
+}
+
+fn read_doc(path: &Path) -> Result<Document, Unread> {
+    std::fs::read_to_string(path).map(|s| maud_doc::parse(&s)).map_err(|e| Unread {
+        not_text: e.kind() == std::io::ErrorKind::InvalidData,
+        message: maud_doc::tr!("{} : {e}", "{}: {e}", path.display()),
+    })
 }
 
 /// The projection of the block tree into elements; each drawn leaf
@@ -2759,6 +2791,11 @@ fn zoom_veil(zoom: i32, base: &Look) -> gpui::Div {
         .justify_center()
         .bg(gpui::rgba((p.muted << 8) | 0x40))
         .child(round_label(maud_doc::tr!("{} %", "{}%", zoom * 10), base).debug_selector(|| "zoom-label".into()))
+}
+
+/// The displayed document's place in the history: “2/3” (C147).
+fn place_text(k: usize, n: usize) -> String {
+    format!("{k}/{n}")
 }
 
 /// A short text in the centre of the page, in a round label: the zoom (C85),

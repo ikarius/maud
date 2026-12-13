@@ -55,18 +55,12 @@ fn main() -> ExitCode {
     }
     let (files, unreadable) = readable(args);
     unreadable.iter().for_each(|e| eprintln!("{e}"));
-    let mut files = files.into_iter();
-    let Some(path) = files.next() else {
+    // Read before any window: the first file whose text reads; none, and
+    // nothing opens.
+    let (first, ahead, unread) = first_text(files);
+    unread.iter().for_each(|e| eprintln!("{e}"));
+    let Some((path, source)) = first else {
         return ExitCode::from(2);
-    };
-    let ahead: Vec<PathBuf> = files.collect();
-    // Read before any window: an unreadable file opens nothing.
-    let source = match std::fs::read_to_string(&path) {
-        Ok(source) => source,
-        Err(err) => {
-            eprintln!("{}", maud_doc::tr!("maud : {} : {err}", "maud: {}: {err}", path.display()));
-            return ExitCode::from(2);
-        }
     };
     let title = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
     let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
@@ -103,9 +97,43 @@ fn readable(args: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<String>) {
     (files, unreadable)
 }
 
+/// The first of `files` whose text reads, the files after it, and a message
+/// for each one before it that did not read (not UTF-8 text, for one) (C150).
+fn first_text(files: Vec<PathBuf>) -> (Option<(PathBuf, String)>, Vec<PathBuf>, Vec<String>) {
+    let mut unread = Vec::new();
+    let mut files = files.into_iter();
+    while let Some(path) = files.next() {
+        match std::fs::read_to_string(&path) {
+            Ok(source) => return (Some((path, source)), files.collect(), unread),
+            Err(err) => unread.push(maud_doc::tr!("maud : {} : {err}", "maud: {}: {err}", path.display())),
+        }
+    }
+    (None, Vec::new(), unread)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::readable;
+    use super::{first_text, readable};
+
+    // C150 — a first file that opens but is no UTF-8 text is named, and the
+    // next readable one opens, the rest waiting after it.
+    #[test]
+    fn c150_first_file_that_does_not_read_gives_way() {
+        let dir = std::env::temp_dir().join(format!("maud-c150-text-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("image.png"), b"\x89PNG\r\n\x1a\n\xff\xfe").unwrap();
+        std::fs::write(dir.join("b.md"), "# B").unwrap();
+        std::fs::write(dir.join("c.md"), "# C").unwrap();
+        let files = ["image.png", "b.md", "c.md"].map(|n| dir.join(n)).to_vec();
+        let (first, ahead, unread) = first_text(files);
+        assert_eq!(first, Some((dir.join("b.md"), "# B".to_string())), "le premier lisible ne s'ouvre pas");
+        assert_eq!(ahead, [dir.join("c.md")], "la suite après le premier lisible");
+        assert!(unread.len() == 1 && unread[0].contains("image.png"), "fichier non nommé : {unread:?}");
+        let (first, _, unread) = first_text(vec![dir.join("image.png")]);
+        assert!(first.is_none() && unread.len() == 1, "aucun lisible : rien à ouvrir");
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     // C150 — an unreadable file of the command line is named and left out;
     // the others keep their order, the first readable one being opened.
