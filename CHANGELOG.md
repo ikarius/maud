@@ -10,6 +10,9 @@ All notable changes to Maud are documented in this file. The format follows
 
 - A Flatpak bundle, `maud-<version>-x86_64.flatpak`, on each release
   (`dev.ikarius.Maud`).
+- A "Copy" button on images, on hover: the image itself goes to the
+  clipboard, through `wl-copy` (wl-clipboard), and a remote image's address
+  as text.
 
 ## [0.2.0] - 2026-12-12
 

@@ -28,6 +28,7 @@ use maud_doc::lang::tr;
 
 mod frame;
 mod help;
+mod images;
 mod nav;
 mod page;
 mod play;
@@ -177,6 +178,11 @@ pub struct Reader {
     /// (C89).
     copied: Option<LeafId>,
     copied_task: Option<gpui::Task<()>>,
+    /// The image just copied by its button (C137).
+    copied_image: Option<ImageKey>,
+    /// What puts an image on the clipboard: `wl-copy`; the tests record
+    /// (C137).
+    image_clipboard: images::Clipboard,
     /// The last message said, for the time of its banner (C109).
     notice: Option<String>,
     notice_task: Option<gpui::Task<()>>,
@@ -447,6 +453,8 @@ impl Reader {
             help: false,
             copied: None,
             copied_task: None,
+            copied_image: None,
+            image_clipboard: images::wl_copy(),
             flash: Vec::new(),
             flash_task: None,
             notice: None,
@@ -1199,16 +1207,72 @@ impl Reader {
     /// “Copied” for 1.5 s on the button (C89).
     fn copy_code(&mut self, leaf: LeafId, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(self.doc.text(leaf).content.clone()));
+        self.copied_image = None;
         self.copied = Some(leaf);
+        self.forget_copied(cx);
+    }
+
+    /// “Copied” goes away from the buttons after 1.5 s (C89, C137).
+    fn forget_copied(&mut self, cx: &mut Context<Self>) {
         self.copied_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(COPIED_FOR).await;
             this.update(cx, |r, cx| {
                 r.copied = None;
+                r.copied_image = None;
                 cx.notify();
             })
             .ok();
         }));
         cx.notify();
+    }
+
+    /// The button of an image, `src` being the displayed source: a local
+    /// image's bytes to the clipboard with their type, read and handed over
+    /// away from the window (C137); a remote one's address as text (C139).
+    /// If the image cannot go, its path as text, and a message (C140).
+    fn copy_image(&mut self, key: ImageKey, src: String, cx: &mut Context<Self>) {
+        let local = match resolve(&src, &self.dir) {
+            maud_doc::ImageSrc::Remote(url) => {
+                cx.write_to_clipboard(ClipboardItem::new_string(url));
+                self.copied = None;
+                self.copied_image = Some(key);
+                return self.forget_copied(cx);
+            }
+            local => local,
+        };
+        let maud_doc::ImageSrc::Local(path) = &local else { unreachable!() };
+        let path = path.clone();
+        // Gone since it was shown, or grown past C39's limit: it does not go.
+        let readable = local.loadable().is_some();
+        let clipboard = self.image_clipboard.clone();
+        cx.spawn(async move |this, cx| {
+            let read = path.clone();
+            let put = if readable {
+                cx.background_executor().spawn(async move { images::put(&read, &clipboard) }).await
+            } else {
+                Err(maud_doc::tr!("fichier illisible", "unreadable file").to_string())
+            };
+            this.update(cx, |r, cx| match put {
+                Ok(()) => {
+                    r.copied = None;
+                    r.copied_image = Some(key);
+                    r.forget_copied(cx);
+                }
+                Err(e) => {
+                    let path = path.display().to_string();
+                    cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
+                    r.say(
+                        cx,
+                        maud_doc::tr!(
+                            "image non copiée ({e}) : son chemin l'est, {path}",
+                            "image not copied ({e}): its path is, {path}"
+                        ),
+                    );
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn toggle_help(&mut self, _: &ToggleHelp, _: &mut Window, cx: &mut Context<Self>) {
@@ -1883,6 +1947,13 @@ struct Paint<'a> {
     /// copied (C89).
     reader: gpui::WeakEntity<Reader>,
     copied: Option<LeafId>,
+    /// The image just copied (C137).
+    copied_image: Option<ImageKey>,
+    /// The top-level block being built, and the images met in it so far:
+    /// together they tell an image's button from another's, same source
+    /// included (C137).
+    top: usize,
+    images_met: usize,
     selection: &'a Selection,
     look: &'a Look,
     layouts: &'a mut Vec<Option<TextLayout>>,
@@ -1998,26 +2069,9 @@ impl Paint<'_> {
         // Top right, shown when the block is hovered (C89).
         let copy_button = copy;
         let reader = self.reader.clone();
-        let copy = div()
+        let copy = copy_chip(look, "code-block")
             .id(("copy", leaf))
             .debug_selector(move || format!("copy-{leaf}"))
-            .absolute()
-            .top(px(6.))
-            .right(px(6.))
-            .px(px(8.))
-            .py(px(2.))
-            .rounded(px(6.))
-            .border_1()
-            .border_color(rgb(look.palette.rule))
-            .bg(rgb(look.palette.background))
-            .text_color(rgb(look.palette.muted))
-            .font_family(look.body.clone())
-            .text_size(px(look.body_size * 0.75))
-            .cursor_pointer()
-            .opacity(0.)
-            .group_hover("code-block", |s| s.opacity(1.))
-            // The click copies; it does not start a selection in the page.
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(move |_, _, cx| {
                 reader.update(cx, |r, cx| r.copy_code(leaf, cx)).ok();
             })
@@ -2541,7 +2595,9 @@ impl Paint<'_> {
                     move || alt_text(&alt, muted).into_any_element()
                 };
                 // Neither remote, nor device, nor huge file: C39.
-                let image = match resolve(src, self.dir).loadable() {
+                let resolved = resolve(src, self.dir);
+                let loadable = resolved.loadable();
+                let image = match loadable {
                     Some(path) => img(path.to_path_buf())
                         // The requested width, otherwise the height, otherwise the original
                         // one, at the text zoom (C74); the other follows the
@@ -2572,7 +2628,25 @@ impl Paint<'_> {
                         .into_any_element(),
                     None => alt_box(),
                 };
-                if *center { div().flex().justify_center().child(image).into_any_element() } else { image }
+                // Top right, shown when the image is hovered: not on an image
+                // C39 refuses without its being remote, which is not shown (C137).
+                let key = (self.top, self.images_met);
+                self.images_met += 1;
+                let remote = matches!(resolved, maud_doc::ImageSrc::Remote(_));
+                let copy = (remote || loadable.is_some()).then(|| {
+                    let (reader, shown) = (self.reader.clone(), src.clone());
+                    copy_chip(&self.look, "image-block")
+                        .id(("copy-image", key.0 << 16 | key.1))
+                        .debug_selector(move || format!("copy-image:{}.{}", key.0, key.1))
+                        .on_click(move |_, _, cx| {
+                            reader.update(cx, |r, cx| r.copy_image(key, shown.clone(), cx)).ok();
+                        })
+                        .child(copy_label(self.copied_image == Some(key), remote))
+                });
+                // The button sits on the image's corner: the frame takes the
+                // image's width, not the column's.
+                let framed = div().group("image-block").relative().max_w_full().child(image).children(copy);
+                div().flex().when(*center, |d| d.justify_center()).child(framed).into_any_element()
             }
             // Small and grey, colour to be revisited (C80).
             Block::FrontMatter(inner) => {
@@ -2632,6 +2706,43 @@ fn zoom_veil(zoom: i32, base: &Look) -> gpui::Div {
                 .text_size(px(base.body_size * 1.5))
                 .child(maud_doc::tr!("{} %", "{}%", zoom * 10)),
         )
+}
+
+/// The “Copy” chip of a block, top right, shown when the `group` block is
+/// hovered (C89, C137). Its click copies; it does not start a selection in
+/// the page (C141).
+fn copy_chip(look: &Look, group: &'static str) -> gpui::Div {
+    div()
+        .absolute()
+        .top(px(6.))
+        .right(px(6.))
+        .px(px(8.))
+        .py(px(2.))
+        .rounded(px(6.))
+        .border_1()
+        .border_color(rgb(look.palette.rule))
+        .bg(rgb(look.palette.background))
+        .text_color(rgb(look.palette.muted))
+        .font_family(look.body.clone())
+        .text_size(px(look.body_size * 0.75))
+        .cursor_pointer()
+        .opacity(0.)
+        .group_hover(group, |s| s.opacity(1.))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+}
+
+/// An image, by its top-level block and its rank among that block's images
+/// (C137).
+type ImageKey = (usize, usize);
+
+/// The label of an image's button: “Copy”, then “Copied”, or “Address
+/// copied” for a remote image (C137, C139).
+fn copy_label(copied: bool, remote: bool) -> &'static str {
+    match (copied, remote) {
+        (false, _) => tr("Copier", "Copy"),
+        (true, false) => tr("Copié", "Copied"),
+        (true, true) => tr("Adresse copiée", "Address copied"),
+    }
 }
 
 /// What is displayed in place of a remote or missing image.

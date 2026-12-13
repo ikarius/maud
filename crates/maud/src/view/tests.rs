@@ -4,7 +4,7 @@
 //! (`position_for_index`), never in hard-coded pixels.
 
 use gpui::{
-    ClipboardItem, Entity, FontWeight, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point,
+    Bounds, ClipboardItem, Entity, FontWeight, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point,
     TestAppContext, VisualTestContext, point, px, rgb,
 };
 use maud_doc::Style;
@@ -4425,4 +4425,216 @@ fn c116_c117_english_on_reload(cx: &mut TestAppContext) {
     maud_doc::lang::set_local(None);
     assert!(left.ends_with("100 %") && right.contains("mots"), "retour au français manqué : {left} | {right}");
     assert!(dropped(cx).starts_with("aucun fichier Markdown"), "message de retour au français");
+}
+
+/// What the image clipboard received, in order (C137): its type and bytes.
+type Received = std::sync::Arc<std::sync::Mutex<Vec<(String, Vec<u8>)>>>;
+
+/// A document of `dir` whose image clipboard records, or refuses with `fails`.
+fn open_images<'a>(
+    cx: &'a mut TestAppContext,
+    dir: &std::path::Path,
+    md: &str,
+    fails: Option<&'static str>,
+) -> (Entity<Reader>, &'a mut VisualTestContext, Received) {
+    cx.update(bind_keys);
+    let doc = maud_doc::parse(md);
+    let d = dir.to_path_buf();
+    let (reader, cx) = cx.add_window_view(|window, cx| Reader::new(doc, d, Config::default(), fonts(), window, cx));
+    let received = Received::default();
+    let r = received.clone();
+    reader.update(cx, |reader, _| {
+        reader.image_clipboard = std::sync::Arc::new(move |mime: &str, bytes: &[u8]| match fails {
+            Some(e) => Err(e.to_string()),
+            None => {
+                r.lock().unwrap().push((mime.to_string(), bytes.to_vec()));
+                Ok(())
+            }
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    (reader, cx, received)
+}
+
+/// Hovers the copy button of the image `key` (top-level block, rank in it),
+/// then clicks it.
+fn click_copy_image(cx: &mut VisualTestContext, key: &str) {
+    let button = copy_button(cx, key).unwrap_or_else(|| panic!("pas de bouton sur l'image {key}"));
+    cx.simulate_mouse_move(button.center(), None, Modifiers::none());
+    cx.simulate_click(button.center(), Modifiers::none());
+    cx.run_until_parked();
+}
+
+fn copy_button(cx: &mut VisualTestContext, key: &str) -> Option<Bounds<Pixels>> {
+    // gpui wants a selector that lives as long as the test.
+    let selector: &'static str = Box::leak(format!("copy-image:{key}").into_boxed_str());
+    cx.debug_bounds(selector)
+}
+
+fn copied_image(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> Option<(usize, usize)> {
+    reader.read_with(cx, |r, _| r.copied_image)
+}
+
+/// The button is in the image's top right corner, not the column's.
+fn in_corner(button: Bounds<Pixels>, image: Bounds<Pixels>, what: &str) {
+    assert!(
+        button.right() <= image.right() + px(1.)
+            && button.right() > image.right() - px(20.)
+            && button.top() < image.top() + px(10.),
+        "bouton hors du coin haut droit de l'image {what} : {button:?} / {image:?}"
+    );
+}
+
+// C137 — a displayed local image has a "Copier" button in its corner, centred
+// image included; the click hands the file's bytes, as they are, to the
+// clipboard with their type, and the button says "Copié" for 1.5 s. Each
+// occurrence has its own button, same source twice included. An image C39
+// refuses has none. C141 — the click leaves the selection as it was.
+#[gpui::test]
+fn c137_copy_button_on_images(cx: &mut TestAppContext) {
+    let dir = scratch("copy-images");
+    let red = png(40, 20);
+    std::fs::write(dir.join("a.png"), &red).unwrap();
+    std::fs::write(dir.join("c.png"), png(40, 20)).unwrap();
+    let jpeg = b"\xff\xd8\xff\xe0\0\x10JFIF\0pas vraiment".to_vec();
+    std::fs::write(dir.join("photo.png"), &jpeg).unwrap();
+    std::fs::create_dir(dir.join("dossier")).unwrap();
+    // Blocks: 0 text, 1 a.png, 2 photo, 3 refused, 4 centred, 5 a.png again.
+    let md = "Avant.\n\n![a](a.png)\n\n![photo](photo.png)\n\n![dossier](dossier)\n\n<p align=\"center\"><img src=\"c.png\"></p>\n\n![a](a.png)\n\nFin.";
+    let (reader, cx, received) = open_images(cx, &dir, md, None);
+    let image = cx.debug_bounds("image:a.png").expect("image dessinée");
+    in_corner(copy_button(cx, "1.0").expect("pas de bouton sur l'image"), image, "a.png");
+    let centred = cx.debug_bounds("image:c.png").expect("image centrée dessinée");
+    in_corner(copy_button(cx, "4.0").expect("pas de bouton sur l'image centrée"), centred, "centrée");
+    assert!(copy_button(cx, "3.0").is_none(), "bouton sur une image refusée (C39)");
+    cx.simulate_keystrokes("ctrl-a");
+    let selection = reader.read_with(cx, |r, _| r.selection.clone());
+    click_copy_image(cx, "1.0");
+    {
+        let got = received.lock().unwrap();
+        let sizes: Vec<_> = got.iter().map(|(m, b)| (m.clone(), b.len())).collect();
+        assert!(
+            got.len() == 1 && got[0].0 == "image/png" && got[0].1 == red,
+            "type ou octets de l'image PNG : {sizes:?}, attendu {}",
+            red.len()
+        );
+    }
+    assert_eq!(reader.read_with(cx, |r, _| r.selection.clone()), selection, "le clic a touché à la sélection (C141)");
+    assert_eq!(copied_image(&reader, cx), Some((1, 0)), "« Copié » jamais dit");
+    cx.executor().advance_clock(super::COPIED_FOR);
+    cx.run_until_parked();
+    assert_eq!(copied_image(&reader, cx), None, "« Copié » laissé");
+    click_copy_image(cx, "2.0");
+    let last = received.lock().unwrap().last().map(|(m, b)| (m.clone(), *b == jpeg));
+    assert_eq!(last, Some(("image/jpeg".to_string(), true)), "type pris de l'extension, ou octets changés");
+    click_copy_image(cx, "5.0");
+    assert_eq!(received.lock().unwrap().len(), 3, "le bouton de la seconde a.png n'a rien copié");
+    assert_eq!(copied_image(&reader, cx), Some((5, 0)), "« Copié » pas sur la seconde a.png seule");
+    assert!(reader.read_with(cx, |r, _| r.said.is_empty()), "message alors que la copie a réussi");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C137 — the labels of an image's button.
+#[test]
+fn c137_copy_labels() {
+    assert_eq!(super::copy_label(false, false), "Copier");
+    assert_eq!(super::copy_label(false, true), "Copier");
+    assert_eq!(super::copy_label(true, false), "Copié");
+    assert_eq!(super::copy_label(true, true), "Adresse copiée");
+}
+
+// C137 — one button at a time says "Copié": a code block's, or an image's.
+#[gpui::test]
+fn c137_one_copied_at_a_time(cx: &mut TestAppContext) {
+    let dir = scratch("copy-one");
+    std::fs::write(dir.join("a.png"), png(4, 3)).unwrap();
+    let (reader, cx, _) = open_images(cx, &dir, "```\ncode\n```\n\n![a](a.png)\n\nFin.", None);
+    let code = cx.debug_bounds("copy-0").expect("bouton du bloc de code");
+    cx.simulate_mouse_move(code.center(), None, Modifiers::none());
+    cx.simulate_click(code.center(), Modifiers::none());
+    cx.run_until_parked();
+    click_copy_image(cx, "1.0");
+    assert_eq!(reader.read_with(cx, |r, _| r.copied), None, "le bloc de code dit encore « Copié »");
+    cx.simulate_mouse_move(code.center(), None, Modifiers::none());
+    cx.simulate_click(code.center(), Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(copied_image(&reader, cx), None, "l'image dit encore « Copié »");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C138 — in the dark theme, the copied image is the one shown: the dark
+// source of the HTML.
+#[gpui::test]
+fn c138_copy_follows_the_theme(cx: &mut TestAppContext) {
+    let dir = scratch("copy-dark");
+    std::fs::write(dir.join("a.png"), png(4, 3)).unwrap();
+    let dark = png(6, 5);
+    std::fs::write(dir.join("a-dark.png"), &dark).unwrap();
+    let md = "<picture>\n<source media=\"(prefers-color-scheme: dark)\" srcset=\"a-dark.png\">\n<img src=\"a.png\">\n</picture>\n\nFin.";
+    let (reader, cx, received) = open_images(cx, &dir, md, None);
+    reader.update(cx, |r, cx| r.appearance_changed(gpui::WindowAppearance::Dark, cx));
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    click_copy_image(cx, "0.0");
+    let dark_sent = received.lock().unwrap().first().map(|(_, b)| *b == dark);
+    assert_eq!(dark_sent, Some(true), "image claire copiée en thème sombre");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C139 — a remote image's button copies its address as text, and says
+// "Adresse copiée"; a local image of the same document copies its bytes.
+#[gpui::test]
+fn c139_remote_image_copies_its_address(cx: &mut TestAppContext) {
+    let dir = scratch("copy-remote");
+    std::fs::write(dir.join("a.png"), png(4, 3)).unwrap();
+    let url = "https://example.org/logo.png";
+    let md = format!("![logo]({url})\n\n![a](a.png)\n\nFin.");
+    let (reader, cx, received) = open_images(cx, &dir, &md, None);
+    click_copy_image(cx, "0.0");
+    assert_eq!(clipboard(cx).as_deref(), Some(url), "adresse non copiée");
+    assert_eq!(copied_image(&reader, cx), Some((0, 0)), "« Adresse copiée » jamais dit");
+    assert!(received.lock().unwrap().is_empty(), "une image distante est partie en octets");
+    click_copy_image(cx, "1.0");
+    assert_eq!(received.lock().unwrap().len(), 1, "témoin : l'image locale n'est pas partie");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C140 — when the image cannot go (wl-copy in error, file gone since it was
+// shown), the click copies the file's path as text, and a message says so.
+#[gpui::test]
+fn c140_image_that_cannot_go_copies_its_path(cx: &mut TestAppContext) {
+    let dir = scratch("copy-fails");
+    std::fs::write(dir.join("a.png"), png(4, 3)).unwrap();
+    let (reader, cx, _) = open_images(cx, &dir, "![a](a.png)\n\nFin.", Some("wl-copy: introuvable"));
+    click_copy_image(cx, "0.0");
+    let path = dir.join("a.png").display().to_string();
+    assert_eq!(clipboard(cx), Some(path.clone()), "chemin non copié");
+    let said = reader.read_with(cx, |r, _| r.said.clone());
+    assert!(
+        said.iter().any(|m| m.contains("wl-copy: introuvable") && m.contains(&path)),
+        "aucun message qui dise la cause et le chemin : {said:?}"
+    );
+    assert_eq!(copied_image(&reader, cx), None, "« Copié » dit alors que l'image n'est pas partie");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C140 — an image whose file is gone since it was shown does not go either.
+#[gpui::test]
+fn c140_vanished_image_says_so(cx: &mut TestAppContext) {
+    let dir = scratch("copy-vanished");
+    std::fs::write(dir.join("a.png"), png(4, 3)).unwrap();
+    let (reader, cx, received) = open_images(cx, &dir, "![a](a.png)\n\nFin.", None);
+    assert!(copy_button(cx, "0.0").is_some(), "pas de bouton sur l'image");
+    // Gone between the frame and the click: the click handler, called directly.
+    std::fs::remove_file(dir.join("a.png")).unwrap();
+    reader.update(cx, |r, cx| r.copy_image((0, 0), "a.png".into(), cx));
+    cx.run_until_parked();
+    let said = reader.read_with(cx, |r, _| r.said.clone());
+    assert!(received.lock().unwrap().is_empty(), "un fichier disparu est parti");
+    assert!(said.iter().any(|m| m.contains("fichier illisible")), "fichier disparu sans message : {said:?}");
+    assert_eq!(clipboard(cx), Some(dir.join("a.png").display().to_string()), "chemin non copié");
+    std::fs::remove_dir_all(&dir).ok();
 }

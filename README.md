@@ -84,7 +84,7 @@ settings.
 
 | | |
 |---|---|
-| **All of GitHub Markdown** | headings, emphasis, lists and task lists, quotes, alerts (`> [!NOTE]`…), aligned tables, footnotes, rules, local images, common HTML (`<kbd>`, `<sub>`, `<sup>`, `<br>`, light/dark `<picture>`), YAML front matter |
+| **All of GitHub Markdown** | headings, emphasis, lists and task lists, quotes, alerts (`> [!NOTE]`…), aligned tables, footnotes, rules, local images (copied in one click), common HTML (`<kbd>`, `<sub>`, `<sup>`, `<br>`, light/dark `<picture>`), YAML front matter |
 | **Code** | tree-sitter highlighting for 18 languages, byte-exact copy in one click, optional line numbers |
 | **Mermaid diagrams** | flowcharts, sequences, classes, states, entities, Gantt, pie charts, mind maps… rendered in Rust, in the theme's colours, without a browser |
 | **Formulas** | LaTeX (`$…$`, `$$…$$`) typeset by Typst, offline, on the text baseline |
