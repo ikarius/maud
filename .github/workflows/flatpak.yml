@@ -43,5 +43,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: flatpak
-          path: dist/*.flatpak
+          path: |
+            dist/*.flatpak
+            dist/*.flatpak.sha256
           if-no-files-found: error

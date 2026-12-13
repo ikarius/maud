@@ -69,4 +69,7 @@ bundle="$root/dist/maud-$version-x86_64.flatpak"
 # The runtime comes from Flathub: an installation without it offers to add it.
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
     "$work/repo" "$bundle" "$id"
+# Its sum names it by its bare name: `sha256sum -c` checks it wherever both
+# were downloaded (C145).
+(cd "$root/dist" && sha256sum "$(basename "$bundle")" > "$(basename "$bundle").sha256")
 echo "dist/$(basename "$bundle")"

@@ -86,7 +86,7 @@ later, a separate program, its licence in `share/licenses`): an image's copy
 button needs it, and `scripts/flatpak` fails without it.
 
 ```sh
-nice -n 19 scripts/flatpak <version>   # dist/maud-<version>-x86_64.flatpak
+nice -n 19 scripts/flatpak <version>   # dist/maud-<version>-x86_64.flatpak and its .sha256
 flatpak install --user dist/maud-<version>-x86_64.flatpak
 ```
 

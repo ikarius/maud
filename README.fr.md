@@ -115,9 +115,10 @@ libxcb, xkbcommon et un pilote Vulkan, présents sur un bureau ordinaire.
 
 ### En Flatpak
 
-Chaque release porte aussi `maud-<version>-x86_64.flatpak` :
+Chaque release porte aussi `maud-<version>-x86_64.flatpak` et son `.sha256` :
 
 ```sh
+sha256sum -c maud-<version>-x86_64.flatpak.sha256
 flatpak install --user maud-<version>-x86_64.flatpak
 flatpak run dev.ikarius.Maud notes.md
 ```
