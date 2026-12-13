@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Builds the Flatpak bundle: scripts/flatpak <version>. Produces
+# dist/maud-<version>-x86_64.flatpak, built offline from this repository with
+# packaging/flatpak/dev.ikarius.Maud.yml (C135), and checked by Flathub's
+# linter (C136). The version must be Cargo.toml's and have its <release> in the
+# AppStream entry; the cargo sources must match Cargo.lock (C133).
+#
+# Tools: flatpak-builder and flatpak-builder-lint when installed (Flathub's
+# build image), otherwise the org.flatpak.Builder application. Extra builder
+# options in FLATPAK_BUILDER_ARGS (default: install the SDK for the user).
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+version="${1:?usage: scripts/flatpak <version>}"
+id=dev.ikarius.Maud
+manifest="$root/packaging/flatpak/$id.yml"
+metainfo="$root/packaging/flatpak/$id.metainfo.xml"
+
+cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml" | head -1)"
+if [ "$version" != "$cargo_version" ]; then
+    echo "flatpak: version $version, but Cargo.toml says $cargo_version" >&2
+    exit 1
+fi
+if ! grep -q "<release version=\"$version\"" "$metainfo"; then
+    echo "flatpak: no <release version=\"$version\"> in $(basename "$metainfo")" >&2
+    exit 1
+fi
+"$root/scripts/flatpak-sources-check"
+[ "${FLATPAK_CHECK_ONLY:-}" = 1 ] && exit 0
+
+if command -v flatpak-builder >/dev/null; then
+    builder=(flatpak-builder)
+    lint=(flatpak-builder-lint)
+else
+    builder=(flatpak run org.flatpak.Builder)
+    lint=(flatpak run --command=flatpak-builder-lint org.flatpak.Builder)
+fi
+if command -v ostree >/dev/null; then ostree=(ostree); else ostree=(flatpak run --command=ostree org.flatpak.Builder); fi
+read -ra extra <<<"${FLATPAK_BUILDER_ARGS---user --install-deps-from=flathub}"
+
+work="$root/target/flatpak"
+# A fresh repository: an earlier build's AppStream data would stay in it.
+rm -rf "$work/repo"
+mkdir -p "$work"
+"${lint[@]}" manifest "$manifest"
+# The screenshots are mirrored as Flathub does, into a ref of the repository:
+# its linter checks them (docs.flathub.org, "Testing builds").
+"${builder[@]}" "${extra[@]}" --force-clean --state-dir="$work/state" --repo="$work/repo" \
+    --mirror-screenshots-url=https://dl.flathub.org/media/ "$work/build" "$manifest"
+mkdir -p "$work/build/files/share/app-info/media"
+"${ostree[@]}" commit --repo="$work/repo" --canonical-permissions --branch=screenshots/x86_64 \
+    "$work/build/files/share/app-info/media"
+# Only the checks that pass on Flathub's servers alone are excepted, each with
+# its reason (packaging/flatpak/lint-exceptions.json).
+"${lint[@]}" --exceptions --user-exceptions "$root/packaging/flatpak/lint-exceptions.json" repo "$work/repo"
+mkdir -p "$root/dist"
+bundle="$root/dist/maud-$version-x86_64.flatpak"
+flatpak build-bundle "$work/repo" "$bundle" "$id"
+echo "dist/$(basename "$bundle")"

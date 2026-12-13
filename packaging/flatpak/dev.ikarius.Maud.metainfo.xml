@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Flatpak's AppStream entry (C136): what software centres show. -->
+<component type="desktop-application">
+  <id>dev.ikarius.Maud</id>
+  <name>Maud</name>
+  <summary>Read Markdown documents in a minimal native window</summary>
+  <summary xml:lang="fr">Lire des documents Markdown dans une fenêtre native minimale</summary>
+  <developer id="dev.ikarius">
+    <name>Frédéric Vergez</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <description>
+    <p>
+      Maud reads GitHub Markdown in a native window, without web technology:
+      nothing but the text, a table of contents when you want one, and a
+      status bar you can hide.
+    </p>
+    <p>
+      Maud is not an editor. Write in your editor of choice; Maud reloads the
+      document on every save, follows the change if it falls out of view, and
+      briefly highlights the blocks that changed.
+    </p>
+    <ul>
+      <li>GitHub Markdown: tables, task lists, alerts, footnotes, local images</li>
+      <li>Code highlighted in 18 languages</li>
+      <li>Mermaid diagrams and LaTeX formulas, rendered offline</li>
+      <li>Search, zoom, back and forward history, light and dark themes</li>
+      <li>Interface in English and French</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dev.ikarius.Maud.desktop</launchable>
+  <provides>
+    <binary>maud</binary>
+  </provides>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Minimal mode: nothing but the text, in light and dark</caption>
+      <image>https://raw.githubusercontent.com/ikarius/maud/v0.2.0/docs/images/minimal.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>With the table of contents and the status bar</caption>
+      <image>https://raw.githubusercontent.com/ikarius/maud/v0.2.0/docs/images/complet.png</image>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/ikarius/maud</url>
+  <url type="bugtracker">https://github.com/ikarius/maud/issues</url>
+  <url type="vcs-browser">https://github.com/ikarius/maud</url>
+  <categories>
+    <category>Utility</category>
+    <category>TextTools</category>
+  </categories>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.2.0" date="2026-12-12">
+      <description>
+        <p>The changed blocks are briefly highlighted on reload, and the version shows in the help sheet and with maud --version.</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-11">
+      <description>
+        <p>First public release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

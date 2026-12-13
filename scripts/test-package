@@ -96,6 +96,41 @@ check "C127 without its heading" bash -c "! grep -q '^## ' <<<'$notes'"
 check "C127 without the next section" bash -c "! grep -q 'First' <<<'$notes'"
 check "C127 missing version refused" bash -c "cd '$repo' && ! scripts/release-notes 3.0.0"
 
+echo "C133 — Flatpak cargo sources in step with Cargo.lock"
+srcs="$repo/packaging/flatpak/cargo-sources.json"
+check "C133 the repository's sources pass" "$repo/scripts/flatpak-sources-check" "$repo/Cargo.lock" "$srcs"
+first="$(python3 -c 'import json,sys; print(next(e["url"].split("/")[-2] for e in json.load(open(sys.argv[1])) if e.get("type") == "archive"))' "$srcs")"
+python3 - "$srcs" "$work/missing.json" "$work/extra.json" "$work/checksum.json" <<'PY'
+import json, sys
+entries = json.load(open(sys.argv[1]))
+archives = [i for i, e in enumerate(entries) if e.get("type") == "archive"]
+missing = [e for i, e in enumerate(entries) if i != archives[0]]
+extra = entries + [dict(entries[archives[0]], url="https://static.crates.io/crates/unused/unused-1.0.0.crate")]
+checksum = json.loads(json.dumps(entries))
+checksum[archives[0]]["sha256"] = "0" * 64
+for path, data in zip(sys.argv[2:], (missing, extra, checksum)):
+    json.dump(data, open(path, "w"))
+PY
+for case in missing extra checksum; do
+    out_check="$("$repo/scripts/flatpak-sources-check" "$repo/Cargo.lock" "$work/$case.json" 2>&1)" \
+        && ko "C133 $case crate accepted" || ok "C133 $case crate refused"
+done
+check "C133 a missing crate is named" bash -c "'$repo/scripts/flatpak-sources-check' '$repo/Cargo.lock' '$work/missing.json' 2>&1 | grep -q '^flatpak-sources-check: $first '"
+check "C133 an extra crate is named" bash -c "'$repo/scripts/flatpak-sources-check' '$repo/Cargo.lock' '$work/extra.json' 2>&1 | grep -q 'unused 1.0.0'"
+
+echo "C135 — Flatpak bundle: version checks"
+check "C135 control: the right version passes" bash -c "cd '$repo' && FLATPAK_CHECK_ONLY=1 scripts/flatpak '$version'"
+meta="$repo/packaging/flatpak/dev.ikarius.Maud.metainfo.xml"
+cp "$meta" "$work/metainfo.xml"
+# 9.9.9 has its AppStream release: only the Cargo.toml check can refuse it.
+sed -i 's|<releases>|<releases><release version="9.9.9" date="2099-01-01"/>|' "$meta"
+check "C135 version 9.9.9 (not Cargo.toml's) refused" bash -c "cd '$repo' && ! FLATPAK_CHECK_ONLY=1 scripts/flatpak 9.9.9"
+cp "$work/metainfo.xml" "$meta"
+sed -i "s/<release version=\"$version\"/<release version=\"0.0.0\"/" "$meta"
+check "C135 version missing from the AppStream releases refused" \
+    bash -c "cd '$repo' && ! FLATPAK_CHECK_ONLY=1 scripts/flatpak '$version'"
+cp "$work/metainfo.xml" "$meta"
+
 if [ "$fails" -ne 0 ]; then
     echo "test-package: $fails failure(s)"
     exit 1
