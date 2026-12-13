@@ -35,9 +35,13 @@ jobs:
           persist-credentials: false
       - name: Bundle
         env:
-          FLATPAK_BUILDER_ARGS: --install-deps-from=flathub --disable-rofiles-fuse
+          # The SDK goes to the user installation: updating the image's own
+          # (overlay filesystem) fails with "Invalid cross-device link" as soon
+          # as Flathub publishes a newer one.
+          FLATPAK_BUILDER_ARGS: --user --install-deps-from=flathub --disable-rofiles-fuse
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
           scripts/flatpak "$version"
       - uses: actions/upload-artifact@v7
