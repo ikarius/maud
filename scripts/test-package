@@ -117,6 +117,7 @@ for case in missing extra checksum; do
 done
 check "C133 a missing crate is named" bash -c "'$repo/scripts/flatpak-sources-check' '$repo/Cargo.lock' '$work/missing.json' 2>&1 | grep -q '^flatpak-sources-check: $first '"
 check "C133 an extra crate is named" bash -c "'$repo/scripts/flatpak-sources-check' '$repo/Cargo.lock' '$work/extra.json' 2>&1 | grep -q 'unused 1.0.0'"
+check "C133 a differing checksum is named" bash -c "'$repo/scripts/flatpak-sources-check' '$repo/Cargo.lock' '$work/checksum.json' 2>&1 | grep -q '^flatpak-sources-check: $first .*checksum differs'"
 
 echo "C135 — Flatpak bundle: version checks"
 check "C135 control: the right version passes" bash -c "cd '$repo' && FLATPAK_CHECK_ONLY=1 scripts/flatpak '$version'"
@@ -130,6 +131,13 @@ sed -i "s/<release version=\"$version\"/<release version=\"0.0.0\"/" "$meta"
 check "C135 version missing from the AppStream releases refused" \
     bash -c "cd '$repo' && ! FLATPAK_CHECK_ONLY=1 scripts/flatpak '$version'"
 cp "$work/metainfo.xml" "$meta"
+sed -i "s/<release version=\"$version\"/<release version=\"$version-rc\"/" "$meta"
+check "C135 a release $version-rc is not $version" bash -c "cd '$repo' && ! FLATPAK_CHECK_ONLY=1 scripts/flatpak '$version'"
+cp "$work/metainfo.xml" "$meta"
+cp "$srcs" "$work/sources.json"
+cp "$work/missing.json" "$srcs"
+check "C135 drifted cargo sources refused" bash -c "cd '$repo' && ! FLATPAK_CHECK_ONLY=1 scripts/flatpak '$version'"
+cp "$work/sources.json" "$srcs"
 
 if [ "$fails" -ne 0 ]; then
     echo "test-package: $fails failure(s)"

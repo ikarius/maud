@@ -42,6 +42,11 @@ modules:
           done
         done
       - install -Dm644 -t /app/share/licenses/dev.ikarius.Maud LICENSE-MIT LICENSE-APACHE assets/LICENSE
+      # The third-party notices the archive carries: Typst's fonts and MiTeX
+      # are in the binary.
+      - install -Dm644 packaging/third-party/typst-assets-*-NOTICE /app/share/licenses/dev.ikarius.Maud/typst-assets-NOTICE
+      - install -Dm644 crates/maud-doc/assets/mitex/LICENSE /app/share/licenses/dev.ikarius.Maud/mitex-LICENSE
+      - install -Dm644 crates/maud-doc/assets/mitex/NOTICE /app/share/licenses/dev.ikarius.Maud/mitex-NOTICE
     sources:
       - type: dir
         path: ../..
@@ -49,6 +54,7 @@ modules:
         # of the package.
         skip:
           - .git
+          - .flatpak-builder
           - target
           - dist
           - notes

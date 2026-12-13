@@ -19,9 +19,8 @@ jobs:
   flatpak:
     uses: ./.github/workflows/flatpak.yml
 
-  release:
-    name: Build and publish
-    needs: flatpak
+  archive:
+    name: Archive
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
@@ -39,16 +38,28 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Packaging, checked first
         run: scripts/test-package
-      - name: Release notes
-        run: scripts/release-notes "${GITHUB_REF_NAME#v}" > notes.md
       - name: Build
         run: cargo build --release --locked
       - name: Archive
         run: scripts/package "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archive
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [archive, flatpak]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release notes
+        run: scripts/release-notes "${GITHUB_REF_NAME#v}" > notes.md
       - uses: actions/download-artifact@v8
         with:
-          name: flatpak
           path: dist
+          merge-multiple: true
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

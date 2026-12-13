@@ -66,8 +66,9 @@ Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: it builds on
 Ubuntu 22.04 (glibc 2.35, so the binary runs on current distributions),
 packages the archive with `scripts/package`, takes the notes from the
 `CHANGELOG.md` section of that version (`scripts/release-notes`) and publishes
-the release. The version must match `Cargo.toml`, and `CHANGELOG.md` must have
-a `## [X.Y.Z]` section. `scripts/test-package` checks the packaging on a dummy
+the release. The version must match `Cargo.toml`, `CHANGELOG.md` must have a
+`## [X.Y.Z]` section, and the AppStream entry
+(`packaging/flatpak/dev.ikarius.Maud.metainfo.xml`) its `<release>`. `scripts/test-package` checks the packaging on a dummy
 binary; `scripts/ci` and the CI run it.
 
 The release also publishes the Flatpak bundle, `maud-X.Y.Z-x86_64.flatpak`,

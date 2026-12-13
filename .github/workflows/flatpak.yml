@@ -6,11 +6,21 @@ name: Flatpak
 on:
   workflow_call:
   pull_request:
+    # Everything the manifest reads, and what calls this workflow.
     paths:
-      - "packaging/flatpak/**"
+      - "packaging/**"
+      - "assets/icons/**"
+      - "crates/maud-doc/assets/mitex/**"
+      - "LICENSE-*"
+      - "assets/LICENSE"
       - "scripts/flatpak*"
+      - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/flatpak.yml"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: read
 
 jobs:
   bundle:
@@ -21,6 +31,8 @@ jobs:
       options: --privileged
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Bundle
         env:
           FLATPAK_BUILDER_ARGS: --install-deps-from=flathub --disable-rofiles-fuse

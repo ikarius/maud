@@ -122,7 +122,9 @@ flatpak install --user maud-<version>-x86_64.flatpak
 flatpak run dev.ikarius.Maud notes.md
 ```
 
-Le Flatpak lit votre dossier personnel, en lecture seule (les images d'un
+Son runtime (freedesktop 26.08) vient de Flathub : s'il manque, `flatpak
+install` propose d'ajouter Flathub. Le Flatpak lit votre dossier personnel, en
+lecture seule (les images d'un
 document, ses liens vers d'autres documents), et votre
 `~/.config/maud/config.toml`. Depuis un terminal ou un éditeur, la commande est
 `flatpak run dev.ikarius.Maud` ; un alias garde le nom court

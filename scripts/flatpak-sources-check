@@ -9,21 +9,21 @@ missing crate breaks the build and an extra one ships unused code. On a
 mismatch, regenerate the file (docs/development.md).
 """
 import json
+import re
 import sys
-import tomllib
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 lock_path = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "Cargo.lock"
 sources_path = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "packaging/flatpak/cargo-sources.json"
 
-with open(lock_path, "rb") as f:
-    lock = tomllib.load(f)
-wanted = {
-    (p["name"], p["version"]): p["checksum"]
-    for p in lock["package"]
-    if p.get("source", "").startswith("registry+")
-}
+# Cargo.lock's [[package]] blocks, read as text: tomllib needs Python 3.11, and
+# the release runs on Ubuntu 22.04's Python 3.10.
+wanted = {}
+for block in lock_path.read_text().split("[[package]]")[1:]:
+    fields = dict(re.findall(r'^(name|version|source|checksum) = "(.*)"$', block, re.M))
+    if fields.get("source", "").startswith("registry+"):
+        wanted[(fields["name"], fields["version"])] = fields["checksum"]
 
 shipped = {}
 for entry in json.loads(sources_path.read_text()):
