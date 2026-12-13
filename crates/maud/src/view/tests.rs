@@ -4898,3 +4898,84 @@ fn c143_releasing_the_designated_image(cx: &mut TestAppContext) {
     assert_eq!(designated(&reader, cx), None, "le rechargement a gardé une image disparue");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+// C143 — Ctrl+A and a change of theme release the designated image: Ctrl+C
+// copies the text chosen after, never a source shown before the theme.
+#[gpui::test]
+fn c143_select_all_and_theme_release(cx: &mut TestAppContext) {
+    let dir = scratch("release-more");
+    std::fs::write(dir.join("a.png"), png(200, 100)).unwrap();
+    let (reader, cx, received) = open_images(cx, &dir, "Avant le texte.\n\n![a](a.png)\n\nFin.", None);
+    click_image(cx, "a.png");
+    assert_eq!(designated(&reader, cx), Some((1, 0)), "témoin : image désignée");
+    cx.simulate_keystrokes("ctrl-a ctrl-c");
+    cx.run_until_parked();
+    assert_eq!(designated(&reader, cx), None, "Ctrl+A ne l'a pas relâchée");
+    assert!(clipboard(cx).is_some_and(|t| t.contains("Avant le texte")), "Ctrl+C n'a pas copié le texte choisi");
+    assert!(received.lock().unwrap().is_empty(), "l'image est partie après Ctrl+A");
+    click_image(cx, "a.png");
+    cx.simulate_keystrokes("ctrl-i");
+    assert_eq!(designated(&reader, cx), None, "Ctrl+I ne l'a pas relâchée");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C143 — another document releases the designated image; C142 — of two
+// images, only the designated one has the outline and goes.
+#[gpui::test]
+fn c143_another_document_and_the_right_image(cx: &mut TestAppContext) {
+    let dir = scratch("release-doc");
+    let (small, big) = (png(4, 3), png(200, 100));
+    std::fs::write(dir.join("a.png"), &small).unwrap();
+    std::fs::write(dir.join("b.png"), &big).unwrap();
+    std::fs::write(dir.join("a.md"), "![a](a.png)\n\n![b](b.png)\n\nFin.").unwrap();
+    std::fs::write(dir.join("b.md"), "![a](a.png)\n\n![b](b.png)\n\nDoc B.").unwrap();
+    let (reader, cx) = open_files(cx, &dir, &["b.md"]);
+    let received = Received::default();
+    let r = received.clone();
+    reader.update(cx, |reader, _| {
+        reader.image_clipboard = std::sync::Arc::new(move |mime: &str, bytes: &[u8]| {
+            r.lock().unwrap().push((mime.to_string(), bytes.to_vec()));
+            Ok(())
+        })
+    });
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    click_image(cx, "b.png");
+    assert_eq!(designated(&reader, cx), Some((1, 0)), "la seconde image n'est pas désignée");
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("designated:1.0"), cx.debug_bounds("image:b.png"), "contour hors de l'image désignée");
+    assert!(cx.debug_bounds("designated:0.0").is_none(), "contour sur une image non désignée");
+    cx.simulate_keystrokes("ctrl-c");
+    cx.run_until_parked();
+    assert!(received.lock().unwrap().first().is_some_and(|(_, b)| *b == big), "pas les octets de l'image désignée");
+    // Alt+→: another document, the same keys; released.
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    assert!(
+        reader.read_with(cx, |r, _| r.doc.text(r.doc.leaves.len() - 1).content.starts_with("Doc B")),
+        "témoin : Doc B"
+    );
+    assert_eq!(designated(&reader, cx), None, "un autre document l'a gardée");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C142 — a remote image is designated too; Ctrl+C copies its address, as its
+// button does.
+#[gpui::test]
+fn c142_remote_image_designated_copies_its_address(cx: &mut TestAppContext) {
+    let dir = scratch("designate-remote");
+    let url = "https://example.org/logo.png";
+    let (reader, cx, received) =
+        open_images(cx, &dir, &format!("![le logo du projet, servi de loin]({url})\n\nFin."), None);
+    // Shown by its alternative text, away from its button.
+    let frame = cx.debug_bounds("image-frame:0.0").expect("image distante non dessinée");
+    cx.simulate_click(gpui::point(frame.left() + px(2.), frame.bottom() - px(2.)), Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(designated(&reader, cx), Some((0, 0)), "l'image distante n'est pas désignée");
+    cx.simulate_keystrokes("ctrl-c");
+    cx.run_until_parked();
+    assert_eq!(clipboard(cx).as_deref(), Some(url), "adresse non copiée");
+    assert!(received.lock().unwrap().is_empty(), "une image distante est partie en octets");
+    std::fs::remove_dir_all(&dir).ok();
+}

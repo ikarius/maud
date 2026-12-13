@@ -553,6 +553,8 @@ impl Reader {
         // revisit, no warnings to repeat (Wayland announces it in several goes).
         self.base.palette = self.shown_palette();
         self.look.palette = self.base.palette;
+        // The designated image may show another source now (C143).
+        self.designated = None;
         cx.notify();
     }
 
@@ -564,6 +566,8 @@ impl Reader {
         self.inverted = !self.inverted;
         self.base.palette = self.shown_palette();
         self.look.palette = self.base.palette;
+        // The designated image may show another source now (C143).
+        self.designated = None;
         cx.notify();
     }
 
@@ -578,6 +582,8 @@ impl Reader {
                 self.base = resolve_look(&config, &mut self.fonts, self.appearance);
                 // The inversion applies to the palette the configuration chooses (C87).
                 self.base.palette = shown_palette(config.theme.mode, self.appearance, self.inverted);
+                // Another theme may show another source (C143).
+                self.designated = None;
                 self.look = self.base.zoomed(self.zoom as f32 / 10.);
                 // A changed key applies; unchanged, the toggle holds (C80).
                 if config.layout.status_bar != self.config.layout.status_bar {
@@ -1180,6 +1186,8 @@ impl Reader {
     }
 
     fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
+        // The text chosen now is what Ctrl+C copies (C143).
+        self.designated = None;
         self.selection = self.doc.select_all();
         // Hidden, the front matter is not part of it (C80).
         if !self.front_matter && self.doc.front_matter > 0 && self.doc.front_matter < self.doc.leaves.len() {
@@ -2793,6 +2801,7 @@ impl Paint<'_> {
                 // The button sits on the image's corner: the frame takes the
                 // image's width, not the column's.
                 let framed = div()
+                    .debug_selector(move || format!("image-frame:{}.{}", key.0, key.1))
                     .group("image-block")
                     .relative()
                     .max_w_full()
