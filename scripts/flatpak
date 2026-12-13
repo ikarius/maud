@@ -53,7 +53,12 @@ mkdir -p "$work/build/files/share/app-info/media"
 # its reason (packaging/flatpak/lint-exceptions.json).
 "${lint[@]}" --exceptions --user-exceptions "$root/packaging/flatpak/lint-exceptions.json" repo "$work/repo"
 # The archive's third-party notices travel with the bundle too.
-for notice in LICENSE-MIT LICENSE-APACHE LICENSE typst-assets-NOTICE mitex-LICENSE mitex-NOTICE; do
+# wl-copy, through which an image is copied (C144).
+if [ ! -x "$work/build/files/bin/wl-copy" ]; then
+    echo "flatpak: wl-copy missing from the bundle" >&2
+    exit 1
+fi
+for notice in LICENSE-MIT LICENSE-APACHE LICENSE typst-assets-NOTICE mitex-LICENSE mitex-NOTICE wl-clipboard/COPYING; do
     if [ ! -f "$work/build/files/share/licenses/$id/$notice" ]; then
         echo "flatpak: $notice missing from share/licenses/$id" >&2
         exit 1
@@ -64,4 +69,7 @@ bundle="$root/dist/maud-$version-x86_64.flatpak"
 # The runtime comes from Flathub: an installation without it offers to add it.
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
     "$work/repo" "$bundle" "$id"
+# Its sum names it by its bare name: `sha256sum -c` checks it wherever both
+# were downloaded (C145).
+(cd "$root/dist" && sha256sum "$(basename "$bundle")" > "$(basename "$bundle").sha256")
 echo "dist/$(basename "$bundle")"

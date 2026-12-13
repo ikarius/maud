@@ -24,6 +24,23 @@ build-options:
     CARGO_HOME: /run/build/maud/cargo
     CARGO_NET_OFFLINE: 'true'
 modules:
+  # wl-copy, through which an image's copy button reaches the clipboard: gpui
+  # only writes text there (C137, C144). wl-clipboard is GPL-3.0-or-later, a
+  # separate program that Maud runs; flatpak-builder puts its licence in
+  # share/licenses/dev.ikarius.Maud/wl-clipboard.
+  - name: wl-clipboard
+    buildsystem: meson
+    config-opts:
+      - -Dzshcompletiondir=no
+      - -Dfishcompletiondir=no
+    cleanup:
+      - /bin/wl-paste
+      - /share/man
+      - /share/bash-completion
+    sources:
+      - type: archive
+        url: https://github.com/bugaevc/wl-clipboard/archive/refs/tags/v2.3.0.tar.gz
+        sha256: b4dc560973f0cd74e02f817ffa2fd44ba645a4f1ea94b7b9614dacc9f895f402
   - name: maud
     buildsystem: simple
     build-commands:

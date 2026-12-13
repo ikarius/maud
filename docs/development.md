@@ -80,10 +80,13 @@ touches the Flatpak or `Cargo.lock`: a release never meets it untested.
 
 `packaging/flatpak/` holds the manifest (`dev.ikarius.Maud.yml`), the AppStream
 entry (`dev.ikarius.Maud.metainfo.xml`), the offline cargo sources
-(`cargo-sources.json`) and the linter exceptions (`lint-exceptions.json`).
+(`cargo-sources.json`) and the linter exceptions (`lint-exceptions.json`). The
+bundle also carries `wl-copy`, built from wl-clipboard's sources (GPL-3.0 or
+later, a separate program, its licence in `share/licenses`): an image's copy
+button needs it, and `scripts/flatpak` fails without it.
 
 ```sh
-nice -n 19 scripts/flatpak <version>   # dist/maud-<version>-x86_64.flatpak
+nice -n 19 scripts/flatpak <version>   # dist/maud-<version>-x86_64.flatpak and its .sha256
 flatpak install --user dist/maud-<version>-x86_64.flatpak
 ```
 
