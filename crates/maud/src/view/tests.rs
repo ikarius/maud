@@ -4638,3 +4638,165 @@ fn c140_vanished_image_says_so(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx), Some(dir.join("a.png").display().to_string()), "chemin non copié");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A reader on `a.md` of `dir`, the files `ahead` waiting in its history as
+/// on the command line (C146).
+fn open_files<'a>(
+    cx: &'a mut TestAppContext,
+    dir: &std::path::Path,
+    ahead: &[&str],
+) -> (Entity<Reader>, &'a mut VisualTestContext) {
+    let first = dir.join("a.md");
+    let (reader, cx) = open_doc(cx, &std::fs::read_to_string(&first).unwrap());
+    let ahead: Vec<_> = ahead.iter().map(|n| dir.join(n)).collect();
+    reader.update(cx, |r, cx| {
+        r.dir = dir.to_path_buf();
+        r.watch_doc(first.clone(), cx);
+        r.queue_ahead(ahead, cx);
+    });
+    cx.run_until_parked();
+    (reader, cx)
+}
+
+fn position(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> Option<(usize, usize)> {
+    reader.read_with(cx, |r, _| r.place_shown)
+}
+
+/// Three documents, each starting with its name.
+fn three_files(name: &str) -> std::path::PathBuf {
+    let dir = scratch(name);
+    for (file, text) in [("a.md", "Doc A, vers [le suivant](b.md)."), ("b.md", "Doc B."), ("c.md", "Doc C.")] {
+        std::fs::write(dir.join(file), text).unwrap();
+    }
+    dir
+}
+
+// C146 — the other files of the command line wait ahead in the history:
+// Alt+→ opens them in order, Alt+← comes back. C147 — each change of
+// document shows "k/n" in the centre for 1.2 s, k from the oldest.
+#[gpui::test]
+fn c146_command_line_files_fill_the_history(cx: &mut TestAppContext) {
+    let dir = three_files("c146");
+    let (reader, cx) = open_files(cx, &dir, &["b.md", "c.md"]);
+    assert_eq!(super::POSITION_FOR, std::time::Duration::from_millis(1200), "durée de l'indicateur");
+    assert_eq!(position(&reader, cx), Some((1, 3)), "« 1/3 » absent au lancement");
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let (veil, label) = (cx.debug_bounds("position-veil").unwrap(), cx.debug_bounds("position-label").unwrap());
+    let window = cx.update(|window, _| window.viewport_size());
+    assert_eq!(veil.size, window, "l'indicateur ne se centre pas sur la page");
+    assert!(
+        (label.center().x - veil.center().x).abs() <= px(1.) && (label.center().y - veil.center().y).abs() <= px(1.),
+        "indicateur hors du centre : {label:?} / {veil:?}"
+    );
+    assert!(label.size.height < px(100.), "indicateur étiré sur la page, pas une étiquette : {label:?}");
+    assert_eq!(super::place_text(1, 3), "1/3", "texte de l'indicateur");
+    cx.executor().advance_clock(super::POSITION_FOR - std::time::Duration::from_millis(1));
+    cx.run_until_parked();
+    assert_eq!(position(&reader, cx), Some((1, 3)), "indicateur effacé avant 1,2 s");
+    cx.executor().advance_clock(std::time::Duration::from_millis(1));
+    cx.run_until_parked();
+    assert_eq!(position(&reader, cx), None, "indicateur jamais effacé");
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Doc B"), "Alt+→ n'a pas ouvert le deuxième fichier");
+    assert_eq!(position(&reader, cx), Some((2, 3)));
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Doc C"), "Alt+→ n'a pas ouvert le troisième fichier");
+    assert_eq!(position(&reader, cx), Some((3, 3)));
+    cx.simulate_keystrokes("alt-left");
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Doc B"), "Alt+← n'est pas revenu au deuxième");
+    assert_eq!(position(&reader, cx), Some((2, 3)));
+    // Table and bar open: centred on the page only.
+    cx.simulate_keystrokes("ctrl-t ctrl-b alt-right");
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let (veil, bar) = (cx.debug_bounds("position-veil").unwrap(), cx.debug_bounds("status").unwrap());
+    assert_eq!(veil.left(), px(super::TOC_WIDTH), "indicateur centré sur la table : {veil:?}");
+    assert_eq!(veil.bottom(), bar.top(), "indicateur centré sur la barre : {veil:?} / {bar:?}");
+    let label = cx.debug_bounds("position-label").unwrap();
+    assert!((label.center().x - veil.center().x).abs() <= px(1.), "indicateur hors du centre de la page");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C148 — a single document: no indicator, neither at launch nor on reload.
+#[gpui::test]
+fn c148_single_document_shows_nothing(cx: &mut TestAppContext) {
+    let dir = three_files("c148");
+    let (reader, cx) = open_files(cx, &dir, &[]);
+    assert_eq!(position(&reader, cx), None, "indicateur pour un seul document");
+    reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse("Doc A modifié.")), cx));
+    cx.run_until_parked();
+    assert_eq!(position(&reader, cx), None, "indicateur après un rechargement");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C148 — a reload never shows the indicator, two documents in memory
+// included.
+#[gpui::test]
+fn c148_reload_shows_nothing(cx: &mut TestAppContext) {
+    let dir = three_files("c148-reload");
+    let (reader, cx) = open_files(cx, &dir, &["b.md"]);
+    cx.executor().advance_clock(super::POSITION_FOR);
+    cx.run_until_parked();
+    assert_eq!(position(&reader, cx), None, "témoin : indicateur effacé");
+    reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse("Doc A modifié.")), cx));
+    cx.run_until_parked();
+    assert_eq!(position(&reader, cx), None, "indicateur après un rechargement");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C149 — following a link with files waiting ahead forgets them, as a
+// browser does: "2/2".
+#[gpui::test]
+fn c149_link_forgets_the_files_ahead(cx: &mut TestAppContext) {
+    let dir = three_files("c149");
+    let (reader, cx) = open_files(cx, &dir, &["b.md", "c.md"]);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let p = on_text(&reader, cx, 0, "suivant");
+    cx.simulate_click(p, Modifiers::none());
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Doc B"), "témoin : lien suivi");
+    assert_eq!(position(&reader, cx), Some((2, 2)), "l'avant n'a pas été oublié");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C151 — close changes start the delay again: the last "k/n" stays its whole
+// duration.
+#[gpui::test]
+fn c151_close_changes_restart_the_delay(cx: &mut TestAppContext) {
+    let dir = three_files("c151");
+    let (reader, cx) = open_files(cx, &dir, &["b.md", "c.md"]);
+    let part = std::time::Duration::from_millis(800);
+    cx.executor().advance_clock(part);
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    cx.executor().advance_clock(part);
+    cx.run_until_parked();
+    assert_eq!(position(&reader, cx), Some((2, 3)), "indicateur effacé par le délai du précédent");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C152 — a document of the history that no longer reads when reached is
+// named and leaves the history: the next one stays within reach.
+#[gpui::test]
+fn c152_unreadable_document_leaves_the_history(cx: &mut TestAppContext) {
+    let dir = three_files("c152");
+    std::fs::write(dir.join("image.md"), b"\x89PNG\r\n\x1a\n\xff\xfe").unwrap();
+    let (reader, cx) = open_files(cx, &dir, &["image.md", "c.md"]);
+    assert_eq!(position(&reader, cx), Some((1, 3)), "témoin : trois documents");
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Doc A"), "le document affiché a changé");
+    let said = reader.read_with(cx, |r, _| r.said.clone());
+    assert!(said.iter().any(|m| m.contains("image.md")), "document illisible non nommé : {said:?}");
+    assert_eq!(position(&reader, cx), Some((1, 2)), "« k/n » non recompté");
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Doc C"), "le document suivant n'est plus accessible");
+    std::fs::remove_dir_all(&dir).ok();
+}

@@ -167,6 +167,7 @@ Linux only, tested on GNOME (Wayland).
 
 ```sh
 maud notes.md         # open the document
+maud a.md b.md c.md   # the first; Alt+→ goes to the next, "2/3" shows where
 maud                  # start page: Ctrl+O, or drop a file
 maud --version        # the version, also shown by the Ctrl+H sheet
 ```

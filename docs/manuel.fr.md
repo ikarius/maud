@@ -23,6 +23,7 @@ Ce manuel décrit tout ce que Maud sait faire, geste par geste. La fiche
 | Comment | Effet |
 |---|---|
 | `maud fichier.md` | ouvre le document |
+| `maud a.md b.md c.md` | ouvre le premier ; les autres attendent devant dans l'historique, Alt+→ les ouvre tour à tour. Un fichier illisible est nommé dans le terminal et laissé de côté |
 | `maud`, ou depuis le lanceur du bureau | page d'accueil, le logo au centre |
 | Ctrl+O | sélecteur de fichiers de GNOME ; le fichier choisi remplace le document affiché |
 | déposer un fichier sur la fenêtre | l'ouvre à la place ; parmi plusieurs, le premier Markdown |
@@ -110,6 +111,11 @@ Le curseur devient une main au survol d'un lien.
 **Alt+←** / **Alt+→** (ou Ctrl+←, Ctrl+→, ou les boutons précédent/suivant de
 la souris) reviennent au document précédent, suivant, à l'endroit où on le
 lisait.
+
+Dès deux documents dans l'historique, chaque changement de document montre un
+instant sa place au centre : **2/3** sur le deuxième de trois, compté depuis
+le plus ancien. Suivre un lien depuis un document qui en a d'autres devant les
+oublie, comme un navigateur. Un seul document ne montre rien.
 
 ## Zoom, thème, affichage
 
