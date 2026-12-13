@@ -2,8 +2,11 @@
 # Runs cargo in the build container: scripts/cargo build, scripts/cargo test…
 # The image follows the Containerfile (rebuilt on every call, free thanks to the
 # layer cache); the crate cache lives in a volume.
+# The repository is mounted with a shared label (:z): with a private one (:Z),
+# each container relabels it for itself alone, and two containers on it at once
+# (a build and the tests) lose access to each other's files.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 image=maud-build
 podman build -q -t "$image" -f "$root/Containerfile" "$root" >/dev/null
-exec podman run --rm -v "$root:/src:Z" -v maud-cargo:/root/.cargo -w /src "$image" cargo "$@"
+exec podman run --rm -v "$root:/src:z" -v maud-cargo:/root/.cargo -w /src "$image" cargo "$@"
