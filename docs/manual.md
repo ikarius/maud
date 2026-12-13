@@ -161,6 +161,14 @@ after-delay.enable = true
 after-delay.timeout = 1000   # milliseconds
 ```
 
+With the Flatpak, the command is `flatpak run dev.ikarius.Maud` instead of
+`maud`:
+
+```toml
+[keys.normal.space]
+m = ":sh setsid -f flatpak run dev.ikarius.Maud %{buffer_name} >/dev/null 2>&1"
+```
+
 ### With Neovim
 
 The same shortcut (the *leader* key, here Space, then m) and the same

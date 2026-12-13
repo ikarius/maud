@@ -6,6 +6,11 @@ All notable changes to Maud are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A Flatpak bundle, `maud-<version>-x86_64.flatpak`, on each release
+  (`dev.ikarius.Maud`).
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

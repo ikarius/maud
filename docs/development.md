@@ -70,6 +70,44 @@ the release. The version must match `Cargo.toml`, and `CHANGELOG.md` must have
 a `## [X.Y.Z]` section. `scripts/test-package` checks the packaging on a dummy
 binary; `scripts/ci` and the CI run it.
 
+The release also publishes the Flatpak bundle, `maud-X.Y.Z-x86_64.flatpak`,
+built by `.github/workflows/flatpak.yml` (`scripts/flatpak` in Flathub's build
+image). That workflow also runs, without publishing, on every pull request that
+touches the Flatpak or `Cargo.lock`: a release never meets it untested.
+
+## The Flatpak
+
+`packaging/flatpak/` holds the manifest (`dev.ikarius.Maud.yml`), the AppStream
+entry (`dev.ikarius.Maud.metainfo.xml`), the offline cargo sources
+(`cargo-sources.json`) and the linter exceptions (`lint-exceptions.json`).
+
+```sh
+nice -n 19 scripts/flatpak <version>   # dist/maud-<version>-x86_64.flatpak
+flatpak install --user dist/maud-<version>-x86_64.flatpak
+```
+
+Locally, the script uses the `org.flatpak.Builder` application
+(`flatpak install --user flathub org.flatpak.Builder`) and installs the SDK for
+the user. It refuses a version that is not `Cargo.toml`'s or has no
+`<release>` in the AppStream entry, then lints the manifest and the built
+repository with Flathub's linter. Only the screenshot and icon mirroring checks
+are excepted: Flathub's servers do that mirroring, a local build cannot.
+
+The build is offline: every crate of `Cargo.lock` comes from
+`cargo-sources.json`. `scripts/flatpak-sources-check` (run by
+`scripts/test-package`) fails when they drift apart. After changing
+dependencies, regenerate the file with flatpak-builder-tools' generator, which
+needs Python with `aiohttp` and `tomlkit`:
+
+```sh
+curl -LO https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
+python3 flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
+```
+
+Under Flatpak, the window's Wayland app id is `FLATPAK_ID` (`dev.ikarius.Maud`),
+so that the launcher of that name gives it its icon; elsewhere, `maud`.
+A new release adds its `<release>` to the AppStream entry.
+
 ## The method: contract first
 
 Every feature or behaviour fix follows the same path:
@@ -108,7 +146,7 @@ goes into the manuals' TOML block, with its default.
 | `crates/maud/src/pictures.rs` | the cache of rendered diagrams and formulas |
 | `patches/xattr-0.2.3` | a one-line fix to a gpui 0.2.2 dependency (`ENOATTR` missing from the libc on Linux) |
 | `assets/`, `packaging/` | visual identity, icons, `.desktop` launcher, third-party notices |
-| `scripts/` | `cargo` (containerised build), `ci`, `install`, `package`, `release-notes`, `test-package`, `samples` |
+| `scripts/` | `cargo` (containerised build), `ci`, `install`, `package`, `flatpak`, `flatpak-sources-check`, `release-notes`, `test-package`, `samples` |
 
 ## gpui 0.2.2 pitfalls
 
