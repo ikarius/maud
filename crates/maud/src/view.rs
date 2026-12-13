@@ -96,6 +96,9 @@ enum Step {
 const ZOOM_MIN: i32 = 5;
 /// The delay that groups ready pictures into a single render (C96).
 const PICTURES_SETTLE: std::time::Duration = std::time::Duration::from_millis(80);
+/// How long the position in the history shows after a change of document
+/// (C147).
+const POSITION_FOR: std::time::Duration = std::time::Duration::from_millis(1200);
 /// How long the button of a code block says “Copied” (C89).
 const COPIED_FOR: std::time::Duration = std::time::Duration::from_millis(1500);
 /// How long a changed block stays highlighted after a reload (C129).
@@ -178,6 +181,10 @@ pub struct Reader {
     /// (C89).
     copied: Option<LeafId>,
     copied_task: Option<gpui::Task<()>>,
+    /// The position in the history shown after a change of document, and
+    /// what will hide it (C147).
+    place_shown: Option<(usize, usize)>,
+    place_task: Option<gpui::Task<()>>,
     /// The image just copied by its button (C137).
     copied_image: Option<ImageKey>,
     /// What puts an image on the clipboard: `wl-copy`; the tests record
@@ -328,6 +335,7 @@ pub fn open(
     config: Config,
     config_path: Option<PathBuf>,
     demo: Option<Vec<crate::demo::Step>>,
+    ahead: Vec<PathBuf>,
 ) {
     Application::new().run(move |cx: &mut App| {
         bind_keys(cx);
@@ -350,7 +358,10 @@ pub fn open(
             .expect("opening the window");
         window
             .update(cx, |reader, _, cx| match doc_path {
-                Some(path) => reader.watch_doc(path, cx),
+                Some(path) => {
+                    reader.watch_doc(path, cx);
+                    reader.queue_ahead(ahead, cx);
+                }
                 None => reader.welcome = true,
             })
             .ok();
@@ -454,6 +465,8 @@ impl Reader {
             copied: None,
             copied_task: None,
             copied_image: None,
+            place_shown: None,
+            place_task: None,
             image_clipboard: images::wl_copy(),
             flash: Vec::new(),
             flash_task: None,
@@ -660,6 +673,40 @@ impl Reader {
         self.open_in(move || dropped(&paths), Step::New(None), window, cx);
     }
 
+    /// The other files of the command line wait ahead in the history, in
+    /// their order, read when reached (C146).
+    pub(crate) fn queue_ahead(&mut self, ahead: Vec<PathBuf>, cx: &mut Context<Self>) {
+        self.forward = ahead.into_iter().rev().map(|path| Place { path, mark: scroll::mark(&[], 0.) }).collect();
+        self.show_position(cx);
+    }
+
+    /// The displayed document's place in the history, from the oldest, and
+    /// the history's length; none with a single document (C147, C148).
+    fn history_position(&self) -> Option<(usize, usize)> {
+        self.path.as_ref()?;
+        let total = self.back.len() + 1 + self.forward.len();
+        (total >= 2).then_some((self.back.len() + 1, total))
+    }
+
+    /// After a change of document, its place “k/n” for 1.2 s; a later change
+    /// starts the delay again (C147, C151).
+    fn show_position(&mut self, cx: &mut Context<Self>) {
+        self.place_shown = self.history_position();
+        if self.place_shown.is_none() {
+            self.place_task = None;
+            return;
+        }
+        self.place_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(POSITION_FOR).await;
+            this.update(cx, |r, cx| {
+                r.place_shown = None;
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
     /// The previous document (C77), at the place where it was being read.
     fn back(&mut self, _: &Back, window: &mut Window, cx: &mut Context<Self>) {
         self.step(Step::Back, window, cx);
@@ -720,6 +767,7 @@ impl Reader {
                         }
                     };
                     r.replace_doc(path, doc, window, cx);
+                    r.show_position(cx);
                     r.anchor = anchor;
                     // Back in the history: where we were reading (C15, C77).
                     if mark.is_some() {
@@ -1777,6 +1825,23 @@ impl Render for Reader {
                 let bottom = if self.status { status::status_height(self.base.status_size) } else { 0. };
                 d.child(zoom_veil(zoom, &self.base).left(px(left)).bottom(px(bottom)))
             })
+            .when_some(self.place_shown, |d, (k, n)| {
+                // Over the page, like the zoom, without its veil (C147).
+                let left = if self.toc { TOC_WIDTH } else { 0. };
+                let bottom = if self.status { status::status_height(self.base.status_size) } else { 0. };
+                d.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .right_0()
+                        .left(px(left))
+                        .bottom(px(bottom))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(round_label(format!("{k}/{n}"), &self.base).debug_selector(|| "position-label".into())),
+                )
+            })
             .children(handles)
     }
 }
@@ -2693,19 +2758,23 @@ fn zoom_veil(zoom: i32, base: &Look) -> gpui::Div {
         .items_center()
         .justify_center()
         .bg(gpui::rgba((p.muted << 8) | 0x40))
-        .child(
-            div()
-                .debug_selector(|| "zoom-label".into())
-                .px(px(20.))
-                .py(px(10.))
-                .rounded(px(12.))
-                .bg(rgb(p.code_background))
-                .border_1()
-                .border_color(rgb(p.rule))
-                .text_color(rgb(p.ink))
-                .text_size(px(base.body_size * 1.5))
-                .child(maud_doc::tr!("{} %", "{}%", zoom * 10)),
-        )
+        .child(round_label(maud_doc::tr!("{} %", "{}%", zoom * 10), base).debug_selector(|| "zoom-label".into()))
+}
+
+/// A short text in the centre of the page, in a round label: the zoom (C85),
+/// the position in the history (C147).
+fn round_label(text: String, base: &Look) -> gpui::Div {
+    let p = base.palette;
+    div()
+        .px(px(20.))
+        .py(px(10.))
+        .rounded(px(12.))
+        .bg(rgb(p.code_background))
+        .border_1()
+        .border_color(rgb(p.rule))
+        .text_color(rgb(p.ink))
+        .text_size(px(base.body_size * 1.5))
+        .child(text)
 }
 
 /// The “Copy” chip of a block, top right, shown when the `group` block is

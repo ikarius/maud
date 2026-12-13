@@ -6,6 +6,12 @@ All notable changes to Maud are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `maud a.md b.md c.md` opens the first document, the others waiting ahead in
+  the history (Alt+→). With two documents or more, each change of document
+  shows its place, "2/3", for a moment.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

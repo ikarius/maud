@@ -1,5 +1,5 @@
-//! `maud <file.md>`: opens the document in a window; `maud` alone, the
-//! welcome page (C108); `maud --demo <scenario> <file.md>`, a demo that
+//! `maud <file.md>…`: opens the first document in a window, the others waiting
+//! ahead in its history (C146); `maud` alone, the welcome page (C108); `maud --demo <scenario> <file.md>`, a demo that
 //! plays by itself, to be filmed (C111); `maud --version`, the version (C128).
 
 mod config;
@@ -48,11 +48,18 @@ fn main() -> ExitCode {
     } else {
         None
     };
-    let Some(path) = args.into_iter().next() else {
+    if args.is_empty() {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        view::open("Maud".into(), || maud_doc::parse(""), None, home, config.0, config.1, demo);
+        view::open("Maud".into(), || maud_doc::parse(""), None, home, config.0, config.1, demo, Vec::new());
         return ExitCode::SUCCESS;
+    }
+    let (files, unreadable) = readable(args);
+    unreadable.iter().for_each(|e| eprintln!("{e}"));
+    let mut files = files.into_iter();
+    let Some(path) = files.next() else {
+        return ExitCode::from(2);
     };
+    let ahead: Vec<PathBuf> = files.collect();
     // Read before any window: an unreadable file opens nothing.
     let source = match std::fs::read_to_string(&path) {
         Ok(source) => source,
@@ -65,8 +72,63 @@ fn main() -> ExitCode {
     let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
     // Parsing (highlighting included) runs while the window initializes.
     let parsing = std::thread::spawn(move || maud_doc::parse(&source));
-    view::open(title, move || parsing.join().expect("document parsing"), Some(path), dir, config.0, config.1, demo);
+    view::open(
+        title,
+        move || parsing.join().expect("document parsing"),
+        Some(path),
+        dir,
+        config.0,
+        config.1,
+        demo,
+        ahead,
+    );
     ExitCode::SUCCESS
+}
+
+/// The files of the command line that can be opened, in their order, and a
+/// message for each of the others: they are left out, the rest opens (C150).
+fn readable(args: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<String>) {
+    let mut files = Vec::new();
+    let mut unreadable = Vec::new();
+    for path in args {
+        let opened = std::fs::File::open(&path).and_then(|f| f.metadata());
+        match opened {
+            Ok(meta) if meta.is_file() => files.push(path),
+            Ok(_) => {
+                unreadable.push(maud_doc::tr!("maud : {} : pas un fichier", "maud: {}: not a file", path.display()))
+            }
+            Err(err) => unreadable.push(maud_doc::tr!("maud : {} : {err}", "maud: {}: {err}", path.display())),
+        }
+    }
+    (files, unreadable)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::readable;
+
+    // C150 — an unreadable file of the command line is named and left out;
+    // the others keep their order, the first readable one being opened.
+    #[test]
+    fn c150_unreadable_files_are_named_and_left_out() {
+        let dir = std::env::temp_dir().join(format!("maud-c150-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("dossier")).unwrap();
+        for name in ["b.md", "d.md"] {
+            std::fs::write(dir.join(name), "# texte").unwrap();
+        }
+        let args = ["absent.md", "b.md", "dossier", "d.md"].map(|n| dir.join(n)).to_vec();
+        let (files, unreadable) = readable(args);
+        assert_eq!(files, [dir.join("b.md"), dir.join("d.md")], "fichiers lisibles, dans l'ordre");
+        assert_eq!(unreadable.len(), 2, "un message par fichier illisible : {unreadable:?}");
+        assert!(
+            unreadable[0].contains("absent.md") && unreadable[1].contains("dossier"),
+            "fichier non nommé : {unreadable:?}"
+        );
+        let (files, unreadable) = readable(vec![dir.join("absent.md")]);
+        assert!(files.is_empty() && unreadable.len() == 1, "tous illisibles : rien à ouvrir");
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
 
 /// An unreadable or invalid configuration does not prevent opening (C12).

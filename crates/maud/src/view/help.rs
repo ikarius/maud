@@ -61,8 +61,8 @@ pub(super) const HELP: &[(&[&str], (&str, &str), (&str, &str))] = &[
         &["alt-left", "alt-right", "ctrl-left", "ctrl-right"],
         ("Alt ou Ctrl + ←, →", "Alt or Ctrl + ←, →"),
         (
-            "document précédent, suivant (aussi les boutons de la souris)",
-            "previous, next document (also the mouse buttons)",
+            "document précédent, suivant (aussi les boutons de la souris) ; « 2/3 » : sa place",
+            "previous, next document (also the mouse buttons); \"2/3\": its place",
         ),
     ),
     (&["ctrl-c"], ("Ctrl+C", "Ctrl+C"), ("copier la sélection", "copy the selection")),

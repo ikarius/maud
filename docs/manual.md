@@ -23,6 +23,7 @@ This manual describes everything Maud can do, gesture by gesture. The
 | How | Effect |
 |---|---|
 | `maud file.md` | opens the document |
+| `maud a.md b.md c.md` | opens the first; the others wait ahead in the history, Alt+→ opens them in turn. An unreadable file is named on the terminal and left out |
 | `maud`, or from the desktop launcher | welcome page, the logo in the middle |
 | Ctrl+O | GNOME file chooser; the chosen file replaces the displayed document |
 | drop a file on the window | opens it instead; among several, the first Markdown one |
@@ -109,6 +110,11 @@ The cursor turns into a hand when hovering over a link.
 **Alt+←** / **Alt+→** (or Ctrl+←, Ctrl+→, or the mouse back/forward buttons)
 go back to the previous, next document, at the place where it was being
 read.
+
+With two documents or more in the history, each change of document shows its
+place in the centre for a moment: **2/3** on the second of three, counted
+from the oldest. Following a link from a document that has others ahead
+forgets them, as a browser does. A single document shows nothing.
 
 ## Zoom, theme, display
 
