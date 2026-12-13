@@ -6,6 +6,8 @@ All notable changes to Maud are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 
 - A Flatpak bundle, `maud-<version>-x86_64.flatpak`, on each release

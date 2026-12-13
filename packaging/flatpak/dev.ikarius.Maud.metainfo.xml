@@ -56,6 +56,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0" date="2026-12-13">
+      <description>
+        <p>Images get a copy button: the image itself goes to the clipboard, ready to paste into another application. First Flatpak release.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-12">
       <description>
         <p>The changed blocks are briefly highlighted on reload, and the version shows in the help sheet and with maud --version.</p>
