@@ -6,6 +6,8 @@ All notable changes to Maud are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Added
 
 - `maud a.md b.md c.md` opens the first document, the others waiting ahead in
