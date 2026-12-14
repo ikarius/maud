@@ -89,6 +89,7 @@ restante.
 | Ctrl+C | copie en texte brut : un item de liste par ligne, les cellules séparées par des tabulations, le LaTeX d'une formule |
 | clic du milieu (dans une autre application) | colle la sélection, qui suit la sélection primaire de Linux |
 | « Copier » sur un bloc de code (au survol, en haut à droite) | copie sa source exacte, sans numéros de ligne |
+| clic sur une image, puis Ctrl+C | copie l'image, comme son bouton « Copier » ; un contour montre l'image désignée. Un clic ailleurs, Ctrl+A, Échap, un changement de document ou de thème la relâchent |
 | « Copier » sur une image (au survol, en haut à droite) | copie l'image elle-même, les octets de son fichier, à coller dans un éditeur d'images, un document, un courriel ; une image distante copie son adresse |
 
 La copie d'une image passe par `wl-copy`, de

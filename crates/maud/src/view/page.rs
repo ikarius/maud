@@ -310,6 +310,7 @@ impl Reader {
                 reader: cx.entity().downgrade(),
                 copied: self.copied,
                 copied_image: self.copied_image,
+                designated: self.designated.as_ref().map(|(key, _)| *key),
                 top: ix,
                 images_met: 0,
                 selection: &self.selection,

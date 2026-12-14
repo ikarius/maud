@@ -88,6 +88,7 @@ space.
 | Ctrl+C | copies as plain text: one list item per line, cells separated by tabs, the LaTeX of a formula |
 | middle click (in another application) | pastes the selection, which follows the Linux primary selection |
 | "Copy" on a code block (on hover, top right) | copies its exact source, without line numbers |
+| click an image, then Ctrl+C | copies the image, as its "Copy" button does; an outline shows the designated image. A click elsewhere, Ctrl+A, Escape, or a change of document or theme releases it |
 | "Copy" on an image (on hover, top right) | copies the image itself, its file's bytes, to paste into an image editor, a document, an email; a remote image copies its address |
 
 Copying an image goes through `wl-copy`, from
