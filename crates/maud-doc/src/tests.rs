@@ -697,3 +697,97 @@ fn c113_block_located_by_its_print() {
     assert_eq!(doc(&["C.", "Y.", "A.", "C.", "D.", "Z.", "W.", "V."]).locate(&c), Some(3), "le plus proche");
     assert_eq!(doc(&["A.", "B.", "C modifié.", "D.", "E."]).locate(&c), None, "modifié : introuvable");
 }
+
+/// The paragraph of `md` read in `flavor`.
+fn paragraph_in(md: &str, flavor: Flavor) -> Text {
+    let doc = parse_with(md, flavor);
+    match doc.blocks.as_slice() {
+        [Block::Paragraph(leaf), ..] => doc.text(*leaf).clone(),
+        other => panic!("un paragraphe attendu, obtenu {other:?}"),
+    }
+}
+
+/// The links of a text: (text, url).
+fn links(t: &Text) -> Vec<(String, String)> {
+    pieces(t).into_iter().filter_map(|(s, st)| st.link.map(|l| (s.to_owned(), l))).collect()
+}
+
+// C153 — in GitHub's flavor, Obsidian's syntax stays text, exactly as with
+// `parse`; the same document in Obsidian's flavor gives a link.
+#[test]
+fn c153_github_flavor_is_unchanged() {
+    let md = "Voir [[note]], ![[doc.pdf]], ==fort== et %%caché%%.\n\n> [!info]\n> Dedans.\n";
+    let gfm = parse_with(md, Flavor::Gfm);
+    assert_eq!(gfm, parse(md), "parse et la saveur GitHub divergent");
+    let text = paragraph_in(md, Flavor::Gfm);
+    assert_eq!(text.content, "Voir [[note]], ![[doc.pdf]], ==fort== et %%caché%%.", "syntaxe Obsidian lue en GitHub");
+    assert!(links(&text).is_empty(), "un lien en saveur GitHub : {:?}", links(&text));
+    assert!(matches!(gfm.blocks[1], Block::Quote(_)), "[!info] n'est pas une citation : {:?}", gfm.blocks[1]);
+    let obsidian = paragraph_in(md, Flavor::Obsidian);
+    assert_eq!(links(&obsidian)[0], ("note".to_owned(), "wiki:note".to_owned()), "témoin : pas de lien en Obsidian");
+}
+
+// C155 — `[[note]]` is a link labelled `note`, `[[note|label]]` labelled `label`.
+#[test]
+fn c155_wikilink_label() {
+    let text = paragraph_in("Voir [[note]] et [[dossier/autre|une autre]].", Flavor::Obsidian);
+    assert_eq!(
+        links(&text),
+        [("note".to_owned(), "wiki:note".to_owned()), ("une autre".to_owned(), "wiki:dossier/autre".to_owned())]
+    );
+}
+
+// C157 — the heading written in clear becomes its anchor; alone, an anchor of
+// this document.
+#[test]
+fn c157_wikilink_heading_is_an_anchor() {
+    let text = paragraph_in("[[note#Un Titre]] et [[#Plus bas]].", Flavor::Obsidian);
+    let urls: Vec<String> = links(&text).into_iter().map(|(_, u)| u).collect();
+    assert_eq!(urls, ["wiki:note#un-titre", "#plus-bas"]);
+}
+
+/// The image block of `md`: (src, alt, width, height).
+fn image_in(md: &str, flavor: Flavor) -> (String, String, Option<f32>, Option<f32>) {
+    match parse_with(md, flavor).blocks.as_slice() {
+        [Block::Image { src, alt, width, height, .. }] => (src.clone(), alt.clone(), *width, *height),
+        other => panic!("une image attendue, obtenu {other:?}"),
+    }
+}
+
+// C159 — `![[image.png]]` alone is an image of the vault; `|300` its width,
+// `|300x200` too, the height along.
+#[test]
+fn c159_embedded_image_and_its_size() {
+    let o = Flavor::Obsidian;
+    assert_eq!(image_in("![[photo.png]]", o), ("wiki:photo.png".into(), "photo.png".into(), None, None));
+    assert_eq!(image_in("![[photo.png|300]]", o).2, Some(300.), "taille ignorée");
+    assert_eq!(
+        image_in("![[photo.PNG|300x200]]", o).2..=image_in("![[photo.PNG|300x200]]", o).3,
+        Some(300.)..=Some(200.)
+    );
+}
+
+// C160 — `![text|300](x.png)`: in both flavors, a width (and a height), the
+// alt text without it; no number after the last bar, the alt text whole.
+#[test]
+fn c160_size_in_alt_text_in_both_flavors() {
+    for flavor in [Flavor::Gfm, Flavor::Obsidian] {
+        assert_eq!(
+            image_in("![Le logo|300](logo.png)", flavor),
+            ("logo.png".into(), "Le logo".into(), Some(300.), None)
+        );
+        assert_eq!(image_in("![a|b|120x80](x.png)", flavor), ("x.png".into(), "a|b".into(), Some(120.), Some(80.)));
+        assert_eq!(image_in("![a|b](x.png)", flavor).1, "a|b", "texte alternatif coupé");
+        assert_eq!(image_in("![a|0](x.png)", flavor).1, "a|0", "taille nulle acceptée");
+    }
+}
+
+// C161 — another embedded file, or a note, is a link to it.
+#[test]
+fn c161_other_embeds_are_links() {
+    for md in ["![[rapport.pdf]]", "![[une note]]"] {
+        let text = paragraph_in(md, Flavor::Obsidian);
+        let name = md.trim_start_matches("![[").trim_end_matches("]]");
+        assert_eq!(links(&text), [(name.to_owned(), format!("wiki:{name}"))], "{md}");
+    }
+}

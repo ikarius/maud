@@ -4979,3 +4979,77 @@ fn c142_remote_image_designated_copies_its_address(cx: &mut TestAppContext) {
     assert!(received.lock().unwrap().is_empty(), "une image distante est partie en octets");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A vault in a scratch folder: `.obsidian/` and the files `(path, content)`.
+fn vault(name: &str, files: &[(&str, &[u8])]) -> std::path::PathBuf {
+    let root = scratch(name);
+    std::fs::create_dir_all(root.join(".obsidian")).unwrap();
+    for (rel, content) in files {
+        let path = root.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    root
+}
+
+/// The document `rel` of a vault, opened as Maud opens a file.
+fn open_in_vault<'a>(
+    cx: &'a mut TestAppContext,
+    root: &std::path::Path,
+    rel: &str,
+) -> (Entity<Reader>, &'a mut VisualTestContext) {
+    cx.update(bind_keys);
+    let path = root.join(rel);
+    let doc = crate::vault::parse_at(&path, &std::fs::read_to_string(&path).unwrap());
+    let dir = path.parent().unwrap().to_path_buf();
+    let (reader, cx) = cx.add_window_view(|window, cx| Reader::new(doc, dir, Config::default(), fonts(), window, cx));
+    reader.update(cx, |r, cx| r.watch_doc(path, cx));
+    show_pictures(cx);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    (reader, cx)
+}
+
+// C155, C158 — a click on `[[name]]` opens the note of that name, wherever it is
+// in the vault, and Alt+← comes back; a note that is not there opens nothing,
+// and a message names it.
+#[gpui::test]
+fn c155_wikilink_opens_the_note_of_the_vault(cx: &mut TestAppContext) {
+    let root = vault(
+        "wikilink",
+        &[("index.md", b"Voir [[Cible]] ou [[Absente]].\n\nFin."), ("sous/dossier/cible.md", b"Doc cible.")],
+    );
+    let (reader, cx) = open_in_vault(cx, &root, "index.md");
+    let p = on_text(&reader, cx, 0, "Absente");
+    cx.simulate_click(p, Modifiers::none());
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Voir"), "une note absente a ouvert un document");
+    let said = reader.read_with(cx, |r, _| r.said.clone());
+    assert!(said.iter().any(|m| m.contains("Absente")), "note absente non nommée : {said:?}");
+    let p = on_text(&reader, cx, 0, "Cible");
+    cx.simulate_click(p, Modifiers::none());
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Doc cible"), "[[Cible]] n'a pas ouvert la note");
+    cx.simulate_keystrokes("alt-left");
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Voir"), "Alt+← n'est pas revenu");
+    std::fs::remove_dir_all(&root).ok();
+}
+
+// C159 — `![[photo.png|120]]` shows the image found in the vault, 120 px wide.
+#[gpui::test]
+fn c159_embedded_image_of_the_vault(cx: &mut TestAppContext) {
+    let photo = png(400, 200);
+    let root = vault("embed", &[("notes/index.md", b"![[photo.png|120]]\n\nFin."), ("pieces/photo.png", &photo)]);
+    let (reader, cx) = open_in_vault(cx, &root, "notes/index.md");
+    let src = reader.read_with(cx, |r, _| match &r.doc.blocks[0] {
+        maud_doc::Block::Image { src, .. } => src.clone(),
+        other => panic!("une image attendue : {other:?}"),
+    });
+    assert_eq!(src, root.join("pieces/photo.png").display().to_string(), "image non trouvée dans le coffre");
+    let selector: &'static str = Box::leak(format!("image:{src}").into_boxed_str());
+    let image = cx.debug_bounds(selector).expect("image non dessinée");
+    assert_eq!(image.size.width, px(120.), "largeur |120 ignorée");
+    assert_eq!(image.size.height, px(60.), "ratio non gardé");
+    std::fs::remove_dir_all(&root).ok();
+}

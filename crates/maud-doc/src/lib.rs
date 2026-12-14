@@ -189,17 +189,38 @@ impl Document {
     }
 }
 
+/// The Markdown a document is written in: GitHub's, or Obsidian's, which
+/// adds `[[links]]` and `![[embeds]]` (note 0009).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Flavor {
+    #[default]
+    Gfm,
+    Obsidian,
+}
+
+/// The prefix of a `[[link]]`'s target, and of an `![[image]]`'s source: a
+/// name to look for in the vault, not a path (C155, C159).
+pub const WIKI: &str = "wiki:";
+
+/// A document in GitHub's Markdown.
 pub fn parse(markdown: &str) -> Document {
+    parse_with(markdown, Flavor::Gfm)
+}
+
+/// A document in `flavor`: in GitHub's, exactly as `parse` (C153).
+pub fn parse_with(markdown: &str, flavor: Flavor) -> Document {
     let arena = Arena::new();
-    let root = parse_document(&arena, markdown, &options());
+    let root = parse_document(&arena, markdown, &options(flavor));
     let mut b = Builder { budget: syntax::BUDGET, ..Builder::default() };
     let blocks = b.blocks(root);
     Document { blocks, leaves: b.leaves, front_matter: b.front_matter }
 }
 
-fn options() -> Options<'static> {
+fn options(flavor: Flavor) -> Options<'static> {
     let mut o = Options::default();
     let e = &mut o.extension;
+    // `[[note|label]]`, as Obsidian writes it (C155).
+    e.wikilinks_title_after_pipe = flavor == Flavor::Obsidian;
     e.strikethrough = true;
     e.table = true;
     e.autolink = true;
@@ -253,7 +274,17 @@ impl Builder {
             }
             NodeValue::Paragraph => match lone_image(node) {
                 Some((src, alt)) => {
-                    out.push(Block::Image { src, alt, dark: None, width: None, height: None, center: false })
+                    // `![text|300](x.png)`: a size, in both flavors (C160).
+                    let (alt, width, height) = sized_alt(alt);
+                    out.push(Block::Image { src, alt, dark: None, width, height, center: false })
+                }
+                // `![[image.png|300]]` alone: an image of the vault (C159).
+                None if let Some((target, label)) = lone_embed(node)
+                    && is_image(&target) =>
+                {
+                    let (width, height) = size(&label).map_or((None, None), |(w, h)| (Some(w), h));
+                    let src = format!("{WIKI}{target}");
+                    out.push(Block::Image { src, alt: target, dark: None, width, height, center: false })
                 }
                 // `$$x$$` alone in its paragraph: a block formula.
                 None if let Some(tex) = lone_display_math(node) => {
@@ -441,6 +472,72 @@ fn lone_image<'a>(paragraph: &'a AstNode<'a>) -> Option<(String, String)> {
         return None;
     };
     Some((link.url.clone(), plain_text(only)))
+}
+
+/// The `![[embed]]` of a paragraph that contains only it: (target, label).
+fn lone_embed<'a>(paragraph: &'a AstNode<'a>) -> Option<(String, String)> {
+    let mut children = paragraph.children();
+    let (only, None) = (children.next()?, children.next()) else {
+        return None;
+    };
+    let NodeValue::WikiLink(link) = &only.data.borrow().value else {
+        return None;
+    };
+    link.embed.then(|| (link.url.clone(), plain_text(only)))
+}
+
+/// An image, by the extension of its name (C159); another embedded file is a
+/// link (C161).
+fn is_image(name: &str) -> bool {
+    let ext = name.rsplit_once('.').map_or("", |(_, e)| e).to_ascii_lowercase();
+    ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"].contains(&ext.as_str())
+}
+
+/// `300` or `300x200`: a width, and a height, in px (C159, C160).
+fn size(s: &str) -> Option<(f32, Option<f32>)> {
+    let px = |v: &str| v.trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.);
+    match s.split_once('x') {
+        Some((w, h)) => Some((px(w)?, Some(px(h)?))),
+        None => Some((px(s)?, None)),
+    }
+}
+
+/// The alt text of `![text|300](x)`, and the size after its last bar; without
+/// a size there, the alt text whole (C160).
+fn sized_alt(alt: String) -> (String, Option<f32>, Option<f32>) {
+    match alt.rsplit_once('|').and_then(|(text, s)| Some((text, size(s)?))) {
+        Some((text, (w, h))) => (text.to_owned(), Some(w), h),
+        None => (alt, None, None),
+    }
+}
+
+/// The URL of a `[[target]]`: `wiki:note#anchor`, the heading written in clear
+/// turned into its anchor; `[[#Heading]]`, an anchor of this document (C157).
+fn wiki_url(target: &str) -> String {
+    let (file, heading) = target.split_once('#').map_or((target, None), |(f, h)| (f, Some(h)));
+    let anchor = heading.map(|h| Anchorizer::new().anchorize(h.trim()));
+    match (file.trim(), anchor) {
+        ("", Some(a)) => format!("#{a}"),
+        (f, Some(a)) => format!("{WIKI}{f}#{a}"),
+        (f, None) => format!("{WIKI}{f}"),
+    }
+}
+
+/// Each image source of `blocks`, at any depth, for `f` to rewrite (C159).
+pub fn image_sources(blocks: &mut [Block], f: &mut impl FnMut(&mut String)) {
+    for block in blocks {
+        match block {
+            Block::Image { src, dark, .. } => {
+                f(src);
+                if let Some(dark) = dark {
+                    f(dark);
+                }
+            }
+            Block::Quote(body) | Block::Alert { body, .. } | Block::Footnote { body, .. } => image_sources(body, f),
+            Block::List { items, .. } => items.iter_mut().for_each(|i| image_sources(&mut i.body, f)),
+            _ => {}
+        }
+    }
 }
 
 /// Where to find an image.
@@ -738,6 +835,8 @@ fn collect_inlines<'a>(node: &'a AstNode<'a>, outer: &Style, out: &mut Text) {
             NodeValue::Strong(_) => inner.strong = true,
             NodeValue::Strikethrough(_) => inner.strike = true,
             NodeValue::Link(l) => inner.link = Some(l.url.clone()),
+            // `[[note]]`, and an `![[embed]]` within text: a link (C155, C161).
+            NodeValue::WikiLink(w) => inner.link = Some(wiki_url(&w.url)),
             _ => {}
         }
         collect_inlines(child, &inner, out);

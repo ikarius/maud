@@ -577,6 +577,7 @@ impl Reader {
         match loaded {
             Ok((config, ignored)) => {
                 apply_language(&config);
+                crate::vault::set(&config);
                 ignored.iter().for_each(|m| self.say(cx, m.clone()));
                 // The current zoom survives a reloaded configuration (C71).
                 self.base = resolve_look(&config, &mut self.fonts, self.appearance);
@@ -1136,6 +1137,8 @@ impl Reader {
             {
                 if is_external(&url) {
                     cx.open_url(&url);
+                } else if let Some(target) = url.strip_prefix(maud_doc::WIKI) {
+                    self.open_wiki(target, window, cx);
                 } else if let Some((path, anchor)) = self.markdown_link(&url) {
                     // Another Markdown document takes the window (C76).
                     self.open_in(move || read_doc(&path).map(|doc| (path, doc)), Step::New(anchor), window, cx);
@@ -1149,9 +1152,33 @@ impl Reader {
         }
     }
 
+    /// A `[[link]]`: the note of the vault by that name, at its heading (C155,
+    /// C156, C157); none, and a message names it (C158). Another file is left
+    /// alone, as a Markdown link to it (C161).
+    fn open_wiki(&mut self, target: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (name, anchor) = target.split_once('#').map_or((target, None), |(n, a)| (n, Some(a.to_owned())));
+        let here = self.path.clone().unwrap_or_else(|| self.dir.join("."));
+        let root = crate::vault::root_of(&here).unwrap_or_else(|| self.dir.clone());
+        match crate::vault::find(&root, name) {
+            Some(path) if is_markdown(&path) => {
+                self.open_in(move || read_doc(&path).map(|doc| (path, doc)), Step::New(anchor), window, cx)
+            }
+            Some(_) => {}
+            None => self.say(
+                cx,
+                maud_doc::tr!(
+                    "« {} » : aucune note de ce nom dans le coffre",
+                    "\"{}\": no note by that name in the vault",
+                    name
+                ),
+            ),
+        }
+    }
+
     /// A click on this link would do something: open it, or go to its target.
     fn follows(&self, url: &str) -> bool {
         is_external(url)
+            || url.starts_with(maud_doc::WIKI)
             || url.strip_prefix('#').is_some_and(|f| self.doc.target(f).is_some())
             || self.markdown_link(url).is_some()
     }
@@ -1993,7 +2020,7 @@ fn changed_images(doc: &Document, dir: &Path, stamps: &mut HashMap<PathBuf, Stam
 }
 
 /// A Markdown file, by its extension (C75).
-fn is_markdown(path: &Path) -> bool {
+pub(crate) fn is_markdown(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| ["md", "markdown", "mdown", "mkd"].iter().any(|m| e.eq_ignore_ascii_case(m)))
@@ -2057,7 +2084,7 @@ impl From<String> for Unread {
 }
 
 fn read_doc(path: &Path) -> Result<Document, Unread> {
-    std::fs::read_to_string(path).map(|s| maud_doc::parse(&s)).map_err(|e| Unread {
+    std::fs::read_to_string(path).map(|s| crate::vault::parse_at(path, &s)).map_err(|e| Unread {
         not_text: e.kind() == std::io::ErrorKind::InvalidData,
         message: maud_doc::tr!("{} : {e}", "{}: {e}", path.display()),
     })
