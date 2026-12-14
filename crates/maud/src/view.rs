@@ -3213,7 +3213,11 @@ fn run(
     let background = if selected {
         Some(rgb(palette.selection).into())
     } else {
-        style.code.then(|| rgb(palette.code_background).into())
+        match (style.code, style.highlight) {
+            (true, _) => Some(rgb(palette.code_background).into()),
+            (false, true) => Some(rgb(palette.mark).into()),
+            (false, false) => None,
+        }
     };
     TextRun {
         len,

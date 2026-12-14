@@ -716,11 +716,14 @@ fn links(t: &Text) -> Vec<(String, String)> {
 // `parse`; the same document in Obsidian's flavor gives a link.
 #[test]
 fn c153_github_flavor_is_unchanged() {
-    let md = "Voir [[note]], ![[doc.pdf]], ==fort== et %%caché%%.\n\n> [!info]\n> Dedans.\n";
+    let md = "Voir [[note]], ![[doc.pdf]], ==fort== et %%caché%%. ^abc123\n\n> [!info]\n> Dedans.\n";
     let gfm = parse_with(md, Flavor::Gfm);
     assert_eq!(gfm, parse(md), "parse et la saveur GitHub divergent");
     let text = paragraph_in(md, Flavor::Gfm);
-    assert_eq!(text.content, "Voir [[note]], ![[doc.pdf]], ==fort== et %%caché%%.", "syntaxe Obsidian lue en GitHub");
+    assert_eq!(
+        text.content, "Voir [[note]], ![[doc.pdf]], ==fort== et %%caché%%. ^abc123",
+        "syntaxe Obsidian lue en GitHub"
+    );
     assert!(links(&text).is_empty(), "un lien en saveur GitHub : {:?}", links(&text));
     assert!(matches!(gfm.blocks[1], Block::Quote(_)), "[!info] n'est pas une citation : {:?}", gfm.blocks[1]);
     let obsidian = paragraph_in(md, Flavor::Obsidian);
@@ -799,4 +802,112 @@ fn c161_other_embeds_are_links() {
         let name = md.trim_start_matches("![[").trim_end_matches("]]");
         assert_eq!(links(&text), [(name.to_owned(), format!("wiki:{name}"))], "{md}");
     }
+}
+
+/// The alert of `md` in Obsidian's flavor: (kind, title, body's first text).
+fn callout(md: &str) -> (AlertKind, Option<String>, String) {
+    let doc = parse_with(md, Flavor::Obsidian);
+    match doc.blocks.as_slice() {
+        [Block::Alert { kind, title, body }] => {
+            let first = match body.first() {
+                Some(Block::Paragraph(leaf)) => doc.text(*leaf).content.clone(),
+                other => panic!("corps inattendu : {other:?}"),
+            };
+            (*kind, title.map(|t| doc.text(t).content.clone()), first)
+        }
+        other => panic!("un encadré attendu pour {md:?}, obtenu {other:?}"),
+    }
+}
+
+// C162 — Obsidian's callouts: the alert of the nearest colour, its written
+// title, or else its type's name; unknown, a note; folded, open.
+#[test]
+fn c162_obsidian_callouts() {
+    assert_eq!(callout("> [!info] Mon titre\n> Corps."), (AlertKind::Note, Some("Mon titre".into()), "Corps.".into()));
+    assert_eq!(callout("> [!bug]\n> Corps."), (AlertKind::Caution, Some("Bug".into()), "Corps.".into()));
+    assert_eq!(
+        callout("> [!état-des-lieux]\n> Corps."),
+        (AlertKind::Note, Some("État des lieux".into()), "Corps.".into())
+    );
+    assert_eq!(callout("> [!note]-\n> Corps."), (AlertKind::Note, None, "Corps.".into()), "replié non ouvert");
+    assert_eq!(callout("> [!NOTE]\n> Corps.").1, None, "une alerte GitHub garde son libellé");
+    use AlertKind::*;
+    let table = [
+        (Note, &["note", "info", "todo", "quote", "cite"][..]),
+        (Tip, &["tip", "hint", "abstract", "summary", "tldr", "success", "check", "done"]),
+        (Important, &["important", "example"]),
+        (Warning, &["warning", "caution", "attention", "question", "help", "faq"]),
+        (Caution, &["failure", "fail", "missing", "danger", "error", "bug"]),
+    ];
+    for (kind, names) in table {
+        for name in names {
+            assert_eq!(callout(&format!("> [!{name}]\n> x")).0, kind, "{name}");
+        }
+    }
+    // Maud's translated label for GitHub's four; the others, their name.
+    for name in ["note", "tip", "important", "warning"] {
+        assert_eq!(callout(&format!("> [!{name}]\n> x")).1, None, "{name} sans son libellé traduit");
+    }
+    assert_eq!(callout("> [!caution]\n> x").1.as_deref(), Some("Caution"), "caution pris pour un type GitHub");
+    assert_eq!(callout("> [!CAUTION]\n> x"), (Warning, Some("Caution".into()), "x".into()), "CAUTION hors d'Obsidian");
+    assert_eq!(callout("> [! ]\n> x"), (Note, None, "x".into()), "type vide");
+    assert_eq!(callout("> [!note]+\n> x"), (Note, None, "x".into()), "déplié");
+    assert_eq!(callout("> [!info|large] Titre\n> x").1.as_deref(), Some("Titre"), "métadonnée dans le titre");
+    // Nested, and in a list.
+    let doc = parse_with("> [!tip] Dehors\n> > [!bug] Dedans\n> > x", Flavor::Obsidian);
+    let nested = match doc.blocks.as_slice() {
+        [Block::Alert { kind: Tip, body, .. }] => matches!(body.as_slice(), [Block::Alert { kind: Caution, .. }]),
+        _ => false,
+    };
+    assert!(nested, "encadré imbriqué : {:?}", doc.blocks);
+    let doc = parse_with("- Point\n\n  > [!info]\n  > x", Flavor::Obsidian);
+    let Block::List { items, .. } = &doc.blocks[0] else { panic!("liste attendue") };
+    assert!(items[0].body.iter().any(|b| matches!(b, Block::Alert { kind: Note, .. })), "encadré dans une liste");
+}
+
+// C163 — `%%comments%%`, inline or as a block, are not in the document: not
+// drawn, searched or copied.
+#[test]
+fn c163_comments_are_left_out() {
+    let doc = parse_with("Avant %%caché%% après.\n\n%%\nBloc caché.\n%%\n\nFin.", Flavor::Obsidian);
+    let all = doc.selected_text(&doc.select_all());
+    assert!(!all.contains("caché"), "commentaire présent : {all:?}");
+    assert!(
+        all.contains("Avant") && all.contains("après") && all.contains("Fin"),
+        "témoin : le texte autour : {all:?}"
+    );
+    // Alone on its line: no empty paragraph.
+    let doc = parse_with("Avant.\n\n%% à faire %%\n\nFin.", Flavor::Obsidian);
+    assert_eq!(doc.selected_text(&doc.select_all()), "Avant.\n\nFin.", "paragraphe vide laissé");
+    // At the end of a heading: no space, the anchor of the text.
+    assert_eq!(anchors_in("# Plan %%à revoir%%\n"), ["plan"], "ancre faussée par le commentaire");
+}
+
+/// The heading anchors of `md` in Obsidian's flavor.
+fn anchors_in(md: &str) -> Vec<String> {
+    parse_with(md, Flavor::Obsidian)
+        .blocks
+        .iter()
+        .filter_map(|b| match b {
+            Block::Heading { anchor, .. } => Some(anchor.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+// C164 — `==text==` is highlighted, and its text is plain text.
+#[test]
+fn c164_highlight() {
+    let text = paragraph_in("Un ==mot fort== ici.", Flavor::Obsidian);
+    assert_eq!(text.content, "Un mot fort ici.");
+    let marked: Vec<&str> = pieces(&text).into_iter().filter(|(_, st)| st.highlight).map(|(s, _)| s).collect();
+    assert_eq!(marked, ["mot fort"], "surlignage perdu");
+}
+
+// C165 — a block id at the end of a paragraph is not drawn.
+#[test]
+fn c165_block_id_is_hidden() {
+    let text = paragraph_in("Une idée. ^abc123", Flavor::Obsidian);
+    assert_eq!(text.content, "Une idée.", "identifiant ou espace dessiné");
+    assert_eq!(anchors_in("# Plan ^abc\n"), ["plan"], "ancre faussée par l'identifiant");
 }

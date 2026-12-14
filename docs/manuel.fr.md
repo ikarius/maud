@@ -229,6 +229,10 @@ comme dans Obsidian.
 | `[[dossier/note]]` | le chemin à partir de la racine du coffre |
 | `[[note#Un titre]]`, `[[#Un titre]]` | la note, ouverte sur ce titre ; ou ce titre dans le document affiché |
 | `![[image.png]]`, `![[image.png\|300]]` | l'image, cherchée dans tout le coffre, à 300 px de large |
+| `> [!info] Titre`, `> [!bug]`, `> [!todo]-`… | un encadré, à la couleur de l'alerte GitHub la plus proche, titre écrit ou nom du type ; replié dans Obsidian, ouvert ici |
+| `%%commentaire%%`, en ligne ou en bloc | masqué : ni dessiné, ni cherché, ni copié |
+| `==surligné==` | surligné, d'une teinte plus douce qu'un résultat de recherche |
+| `^id-du-bloc` en fin de paragraphe | masqué |
 | `![[rapport.pdf]]`, `![[note]]` | un lien vers le fichier ; une note n'est pas insérée dans une autre, et un clic sur un fichier joint dit que Maud n'ouvre que les notes |
 
 Une note absente se dessine en lien ; un clic dit qu'elle n'existe pas, sans

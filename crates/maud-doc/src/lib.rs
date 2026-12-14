@@ -158,6 +158,8 @@ pub struct Style {
     pub token: Option<syntax::Token>,
     /// An inline formula: the range is its source, `$` delimiters included (C56).
     pub math: bool,
+    /// `==text==`, in Obsidian's flavor (C164).
+    pub highlight: bool,
 }
 
 /// The LaTeX source of a formula, without its `$` or `$$` delimiters (C56).
@@ -220,7 +222,13 @@ fn options(flavor: Flavor) -> Options<'static> {
     let mut o = Options::default();
     let e = &mut o.extension;
     // `[[note|label]]`, as Obsidian writes it (C155).
-    e.wikilinks_title_after_pipe = flavor == Flavor::Obsidian;
+    let obsidian = flavor == Flavor::Obsidian;
+    e.wikilinks_title_after_pipe = obsidian;
+    // Callouts, `%%comments%%`, `^block-ids`, `==highlights==` (C162–C165).
+    e.ofm_callouts = obsidian;
+    e.ofm_comments = obsidian;
+    e.ofm_block_ids = obsidian;
+    e.highlight = obsidian;
     e.strikethrough = true;
     e.table = true;
     e.autolink = true;
@@ -268,7 +276,8 @@ impl Builder {
             NodeValue::Heading(h) => {
                 let text = inline_text(node);
                 // As on GitHub, the anchor ignores HTML tags.
-                let anchor = self.anchors.anchorize(&plain_text(node));
+                // A hidden `^id` or `%%comment%%` at the end leaves no space (C163, C165).
+                let anchor = self.anchors.anchorize(plain_text(node).trim_end());
                 let leaf = self.leaf(text);
                 out.push(Block::Heading { level: h.level, leaf, anchor });
             }
@@ -286,6 +295,8 @@ impl Builder {
                     let src = format!("{WIKI}{target}");
                     out.push(Block::Image { src, alt: target, dark: None, width, height, center: false })
                 }
+                // Only `%%comments%%` or `^ids`: nothing to show (C163).
+                None if only_hidden(node) => {}
                 // `$$x$$` alone in its paragraph: a block formula.
                 None if let Some(tex) = lone_display_math(node) => {
                     let leaf = self.leaf(math_block(&tex));
@@ -343,6 +354,31 @@ impl Builder {
                     self.leaf(text)
                 });
                 out.push(Block::Alert { kind, title, body: self.blocks(node) });
+            }
+            // An Obsidian callout: the GitHub alert of the nearest colour; its
+            // title, or else its type's name; folded or not, open (C162).
+            NodeValue::Callout(c) => {
+                let (kind, named) = callout_kind(&c.callout_type);
+                let written = node.children().find(|n| matches!(n.data.borrow().value, NodeValue::CalloutTitle));
+                let title = match written {
+                    Some(t) => Some(self.leaf(inline_text(t))),
+                    None if !named && !c.callout_type.is_empty() => {
+                        let mut text = Text::default();
+                        text.push(&c.default_title(), &Style::default());
+                        Some(self.leaf(text))
+                    }
+                    None => None,
+                };
+                let body = node
+                    .children()
+                    .filter(|n| !matches!(n.data.borrow().value, NodeValue::CalloutTitle))
+                    .flat_map(|n| {
+                        let mut out = Vec::new();
+                        self.block(n, &mut out);
+                        out
+                    })
+                    .collect();
+                out.push(Block::Alert { kind, title, body });
             }
             NodeValue::List(l) => out.push(self.list(node, &l)),
             NodeValue::Table(t) => out.push(self.table(node, &t.alignments)),
@@ -472,6 +508,20 @@ fn lone_image<'a>(paragraph: &'a AstNode<'a>) -> Option<(String, String)> {
         return None;
     };
     Some((link.url.clone(), plain_text(only)))
+}
+
+/// The GitHub alert of an Obsidian callout type, by the nearest colour, and
+/// whether it is one of GitHub's five, whose label the view knows (C162).
+fn callout_kind(name: &str) -> (AlertKind, bool) {
+    let kind = match name {
+        "note" | "info" | "todo" | "quote" | "cite" => AlertKind::Note,
+        "tip" | "hint" | "abstract" | "summary" | "tldr" | "success" | "check" | "done" => AlertKind::Tip,
+        "important" | "example" => AlertKind::Important,
+        "warning" | "caution" | "attention" | "question" | "help" | "faq" => AlertKind::Warning,
+        "failure" | "fail" | "missing" | "danger" | "error" | "bug" => AlertKind::Caution,
+        _ => AlertKind::Note,
+    };
+    (kind, ["note", "tip", "important", "warning"].contains(&name))
 }
 
 /// The `![[embed]]` of a paragraph that contains only it: (target, label).
@@ -787,7 +837,35 @@ fn literal(s: &str) -> Text {
 fn inline_text<'a>(node: &'a AstNode<'a>) -> Text {
     let mut text = Text::default();
     collect_inlines(node, &Style::default(), &mut text);
+    // A hidden `^id` or `%%comment%%` at the end leaves no space (C163, C165).
+    if node.last_child().is_some_and(|c| is_hidden(&c.data.borrow().value)) {
+        let end = text.content.trim_end().len();
+        text.content.truncate(end);
+        text.spans.retain(|s| s.range.start < end);
+        if let Some(last) = text.spans.last_mut() {
+            last.range.end = last.range.end.min(end);
+        }
+    }
     text
+}
+
+/// What Obsidian's flavor hides: a block id, a comment (C163, C165).
+fn is_hidden(value: &NodeValue) -> bool {
+    matches!(value, NodeValue::BlockId(_) | NodeValue::CommentInline(_) | NodeValue::MultilineComment(_))
+}
+
+/// A paragraph of nothing but hidden marks, and blanks between them (C163).
+fn only_hidden<'a>(paragraph: &'a AstNode<'a>) -> bool {
+    let mut hidden = false;
+    for child in paragraph.children() {
+        match &child.data.borrow().value {
+            v if is_hidden(v) => hidden = true,
+            NodeValue::Text(t) if t.trim().is_empty() => {}
+            NodeValue::SoftBreak | NodeValue::LineBreak => {}
+            _ => return false,
+        }
+    }
+    hidden
 }
 
 fn collect_inlines<'a>(node: &'a AstNode<'a>, outer: &Style, out: &mut Text) {
@@ -834,6 +912,7 @@ fn collect_inlines<'a>(node: &'a AstNode<'a>, outer: &Style, out: &mut Text) {
             NodeValue::Emph(_) => inner.emphasis = true,
             NodeValue::Strong(_) => inner.strong = true,
             NodeValue::Strikethrough(_) => inner.strike = true,
+            NodeValue::Highlight => inner.highlight = true,
             NodeValue::Link(l) => inner.link = Some(l.url.clone()),
             // `[[note]]`, and an `![[embed]]` within text: a link (C155, C161).
             NodeValue::WikiLink(w) => inner.link = Some(wiki_url(&w.url)),

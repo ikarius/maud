@@ -5104,3 +5104,18 @@ fn c159_embedded_image_of_the_vault(cx: &mut TestAppContext) {
     assert_eq!(image.size.height, px(60.), "ratio non gardé");
     std::fs::remove_dir_all(&root).ok();
 }
+
+// C164 — highlighted text is painted on the highlight colour, softer than a
+// search match; selected, the selection's.
+#[test]
+fn c164_highlight_has_its_colour() {
+    let marked = Style { highlight: true, ..Style::default() };
+    let l = look(&Config::default());
+    let bg = |s: &Style, on| run(3, s, FontWeight::NORMAL, on, LIGHT.ink, &"Inter".into(), &l).background_color;
+    assert_eq!(bg(&marked, false), Some(rgb(LIGHT.mark).into()), "surlignage sans couleur");
+    assert_ne!(LIGHT.mark, LIGHT.found, "surlignage confondu avec une recherche");
+    assert_ne!(crate::look::DARK.mark, crate::look::DARK.found, "surlignage confondu avec une recherche, en sombre");
+    let both = Style { highlight: true, code: true, ..Style::default() };
+    assert_eq!(bg(&both, false), Some(rgb(LIGHT.code_background).into()), "surlignage avant le code");
+    assert_eq!(bg(&marked, true), Some(rgb(LIGHT.selection).into()), "sélection masquée par le surlignage");
+}
