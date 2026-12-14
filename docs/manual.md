@@ -212,6 +212,24 @@ code blocks; horizontal rules; footnotes; local images.
 lone `<picture>` or `<img>` block is shown as an image, its light or dark
 variant depending on the theme.
 
+**Image size without HTML**: `![The logo|300](logo.png)` shows it 300 px
+wide, its ratio kept; `|300x200` too, the width winning. Elsewhere (GitHub,
+another reader), the `|300` stays in the alt text, unseen.
+
+**Obsidian vaults**: a document in a vault (a parent folder holds
+`.obsidian/`, or the configuration names the vault) reads as in Obsidian.
+
+| Writing | Effect |
+|---|---|
+| `[[note]]`, `[[note\|label]]` | a link to the note of that name, wherever it is in the vault, `.md` optional, case ignored; several of that name: the shortest path |
+| `[[folder/note]]` | the path from the vault's root |
+| `[[note#A heading]]`, `[[#A heading]]` | the note, opened at that heading; or that heading in the displayed document |
+| `![[image.png]]`, `![[image.png\|300]]` | the image, looked for in the whole vault, 300 px wide |
+| `![[report.pdf]]`, `![[note]]` | a link to the file; a note is not inserted in another, and a click on an attachment says Maud opens only notes |
+
+A missing note is drawn as a link; a click says it does not exist, and creates
+nothing. Outside a vault, `[[x]]` stays text, as on GitHub.
+
 **YAML front matter**: as a table at the top of the document, or hidden
 (configuration, or Ctrl+M).
 
@@ -255,6 +273,10 @@ line_numbers = false
 
 [theme]
 mode = "auto"         # auto (follows the system) | light | dark
+
+[obsidian]
+flavor = "auto"       # auto (Obsidian's in a vault) | github | obsidian
+vaults = []           # vaults without .obsidian/: ["~/Documents/obsidian2"]
 ```
 
 The file is read again as soon as it changes, whether from an editor or not,
@@ -267,6 +289,7 @@ symbolic links included (to a dotfiles repository, for example).
 | file becomes invalid while reading | the current look stays; same message |
 | unknown key (typo) | ``unknown key `section.key`, ignored``; the rest applies |
 | unknown language (`language = "de"`) | the environment's, stated |
+| missing Obsidian vault (`vaults`) | ``Obsidian vault … not found, ignored``; the others apply |
 | non-finite value (`nan`) or out of bounds | its default or its bound, stated |
 | font not found | the system font of the same category (fontconfig: `monospace` for code, `sans-serif` otherwise), stated once; a heading without its font takes the body font |
 

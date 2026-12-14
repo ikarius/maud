@@ -214,6 +214,26 @@ blocs de code ; filets ; notes de bas de page ; images locales.
 masqués ; un bloc `<picture>` ou `<img>` seul s'affiche en image, sa variante
 claire ou sombre selon le thème.
 
+**Taille d'une image sans HTML** : `![Le logo|300](logo.png)` l'affiche à
+300 px de large, le ratio gardé ; `|300x200` aussi, la largeur l'emportant.
+Ailleurs (GitHub, un autre lecteur), le `|300` reste dans le texte
+alternatif, invisible.
+
+**Coffres Obsidian** : un document placé dans un coffre (un dossier parent
+contient `.obsidian/`, ou un coffre est nommé dans la configuration) se lit
+comme dans Obsidian.
+
+| Écriture | Effet |
+|---|---|
+| `[[note]]`, `[[note\|libellé]]` | un lien vers la note de ce nom, où qu'elle soit dans le coffre, `.md` facultatif, sans égard à la casse ; plusieurs du même nom : le chemin le plus court |
+| `[[dossier/note]]` | le chemin à partir de la racine du coffre |
+| `[[note#Un titre]]`, `[[#Un titre]]` | la note, ouverte sur ce titre ; ou ce titre dans le document affiché |
+| `![[image.png]]`, `![[image.png\|300]]` | l'image, cherchée dans tout le coffre, à 300 px de large |
+| `![[rapport.pdf]]`, `![[note]]` | un lien vers le fichier ; une note n'est pas insérée dans une autre, et un clic sur un fichier joint dit que Maud n'ouvre que les notes |
+
+Une note absente se dessine en lien ; un clic dit qu'elle n'existe pas, sans
+rien créer. Hors coffre, `[[x]]` reste du texte, comme sur GitHub.
+
 **Front matter** YAML : en tableau en tête du document, ou masqué
 (configuration, ou Ctrl+M).
 
@@ -257,6 +277,10 @@ line_numbers = false
 
 [theme]
 mode = "auto"         # auto (suit le système) | light | dark
+
+[obsidian]
+flavor = "auto"       # auto (Obsidian dans un coffre) | github | obsidian
+vaults = []           # coffres sans .obsidian/ : ["~/Documents/obsidian2"]
 ```
 
 Le fichier est relu dès qu'il change, éditeur ou non, lien symbolique compris
@@ -269,6 +293,7 @@ Le fichier est relu dès qu'il change, éditeur ou non, lien symbolique compris
 | fichier devenu invalide pendant la lecture | l'aspect en cours reste ; même message |
 | clé inconnue (faute de frappe) | ``clé inconnue `section.clé`, ignorée`` ; le reste s'applique |
 | langue inconnue (`language = "de"`) | celle de l'environnement, dite |
+| coffre Obsidian absent (`vaults`) | ``coffre Obsidian … introuvable, ignoré`` ; les autres valent |
 | valeur non finie (`nan`) ou hors bornes | son défaut ou sa borne, dit |
 | police introuvable | la police système de la même catégorie (fontconfig : `monospace` pour le code, `sans-serif` sinon), dite une fois ; un titre sans sa police prend celle du corps |
 

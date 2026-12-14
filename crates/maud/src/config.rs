@@ -22,6 +22,42 @@ pub struct Config {
     pub layout: Layout,
     pub code: Code,
     pub theme: Theme,
+    pub obsidian: Obsidian,
+}
+
+/// Obsidian vaults (C154): where a document is read in Obsidian's Markdown.
+#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+#[serde(default)]
+pub struct Obsidian {
+    pub flavor: FlavorChoice,
+    /// Vaults without a `.obsidian/` folder, or found that way anyway; `~`
+    /// stands for the home folder.
+    pub vaults: Vec<String>,
+}
+
+/// `auto`: Obsidian's Markdown in a vault, GitHub's elsewhere; the others force it.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FlavorChoice {
+    #[default]
+    Auto,
+    Github,
+    Obsidian,
+}
+
+impl Obsidian {
+    /// The configured vaults, `~` expanded with `home` (C154).
+    pub fn roots(&self, home: Option<&Path>) -> Vec<PathBuf> {
+        self.vaults.iter().map(|v| expand(v, home)).collect()
+    }
+}
+
+/// `~` and `~/…` from `home`; any other path as it is.
+fn expand(path: &str, home: Option<&Path>) -> PathBuf {
+    match (path.strip_prefix('~'), home) {
+        (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with('/') => home.join(rest.trim_start_matches('/')),
+        _ => PathBuf::from(path),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
@@ -214,6 +250,14 @@ pub fn parse(path: &Path, text: &str) -> Loaded {
                 "{}: unknown language \"{name}\" (fr or en), using the session's language instead",
                 path.display()
             ),
+        });
+    }
+    // A configured vault that is not there: said, and ignored (C154).
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    for root in config.obsidian.roots(home.as_deref()).iter().filter(|r| !r.is_dir()) {
+        ignored.push(match lang {
+            Lang::Fr => format!("{} : coffre Obsidian {} introuvable, ignoré", path.display(), root.display()),
+            Lang::En => format!("{}: Obsidian vault {} not found, ignored", path.display(), root.display()),
         });
     }
     Ok((config, ignored))

@@ -165,3 +165,26 @@ fn c129_flash_edits_key() {
     let (config, ignored) = ok("[layout]\nflash_edits = false\n");
     assert!(!config.layout.flash_edits && ignored.is_empty(), "{ignored:?}");
 }
+
+// C154 — `[obsidian]`: the flavor, and the vaults, `~` expanded; a vault that is
+// not there is said and ignored.
+#[test]
+fn c154_obsidian_keys() {
+    let (config, ignored) = ok("[obsidian]\nflavor = \"github\"\nvaults = [\"/nulle/part/coffre\"]\n");
+    assert_eq!(config.obsidian.flavor, FlavorChoice::Github);
+    assert!(ignored.iter().any(|m| m.contains("/nulle/part/coffre")), "coffre absent non signalé : {ignored:?}");
+    let here = std::env::temp_dir();
+    let (_, ignored) = ok(&format!("[obsidian]\nvaults = [\"{}\"]\n", here.display()));
+    assert!(ignored.is_empty(), "coffre présent signalé : {ignored:?}");
+    let tilde = Obsidian { vaults: vec!["~moi/x".into()], ..Default::default() };
+    assert_eq!(tilde.roots(Some(Path::new("/home/moi"))), [PathBuf::from("~moi/x")], "~moi pris pour ~");
+    let home = Path::new("/home/moi");
+    let obsidian =
+        Obsidian { vaults: vec!["~/Documents/obsidian2".into(), "~".into(), "/abs".into()], ..Default::default() };
+    assert_eq!(
+        obsidian.roots(Some(home)),
+        [home.join("Documents/obsidian2"), home.to_path_buf(), PathBuf::from("/abs")],
+        "~ non développé"
+    );
+    assert_eq!(ok("").0.obsidian, Obsidian::default(), "défaut : auto, aucun coffre");
+}

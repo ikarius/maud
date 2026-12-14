@@ -13,6 +13,12 @@ All notable changes to Maud are documented in this file. The format follows
   shows its place, "2/3", for a moment.
 - A click on an image designates it, with an outline; Ctrl+C then copies the
   image, as its "Copy" button does.
+- Obsidian vaults: in a vault (a `.obsidian/` folder above, or
+  `[obsidian] vaults` in the configuration), `[[note]]` links to the note of
+  that name anywhere in the vault, `[[note#Heading]]` to its heading, and
+  `![[image.png|300]]` shows the vault's image 300 px wide. Elsewhere,
+  nothing changes.
+- `![alt|300](image.png)` sets an image's width without HTML.
 
 ## [0.3.0] - 2026-12-13
 

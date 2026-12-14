@@ -8,6 +8,7 @@ mod hit;
 mod look;
 mod pictures;
 mod scroll;
+mod vault;
 mod view;
 mod watch;
 
@@ -65,7 +66,10 @@ fn main() -> ExitCode {
     let title = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
     let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
     // Parsing (highlighting included) runs while the window initializes.
-    let parsing = std::thread::spawn(move || maud_doc::parse(&source));
+    let parsing = {
+        let path = path.clone();
+        std::thread::spawn(move || vault::parse_at(&path, &source))
+    };
     view::open(
         title,
         move || parsing.join().expect("document parsing"),
@@ -176,5 +180,6 @@ fn user_config() -> (config::Config, Option<PathBuf>) {
         None => config::Config::default(),
     };
     view::apply_language(&config);
+    vault::set(&config);
     (config, config_path)
 }
