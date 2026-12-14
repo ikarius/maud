@@ -5114,5 +5114,8 @@ fn c164_highlight_has_its_colour() {
     let bg = |s: &Style, on| run(3, s, FontWeight::NORMAL, on, LIGHT.ink, &"Inter".into(), &l).background_color;
     assert_eq!(bg(&marked, false), Some(rgb(LIGHT.mark).into()), "surlignage sans couleur");
     assert_ne!(LIGHT.mark, LIGHT.found, "surlignage confondu avec une recherche");
+    assert_ne!(crate::look::DARK.mark, crate::look::DARK.found, "surlignage confondu avec une recherche, en sombre");
+    let both = Style { highlight: true, code: true, ..Style::default() };
+    assert_eq!(bg(&both, false), Some(rgb(LIGHT.code_background).into()), "surlignage avant le code");
     assert_eq!(bg(&marked, true), Some(rgb(LIGHT.selection).into()), "sélection masquée par le surlignage");
 }

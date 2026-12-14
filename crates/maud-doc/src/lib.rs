@@ -276,7 +276,8 @@ impl Builder {
             NodeValue::Heading(h) => {
                 let text = inline_text(node);
                 // As on GitHub, the anchor ignores HTML tags.
-                let anchor = self.anchors.anchorize(&plain_text(node));
+                // A hidden `^id` or `%%comment%%` at the end leaves no space (C163, C165).
+                let anchor = self.anchors.anchorize(plain_text(node).trim_end());
                 let leaf = self.leaf(text);
                 out.push(Block::Heading { level: h.level, leaf, anchor });
             }
@@ -294,6 +295,8 @@ impl Builder {
                     let src = format!("{WIKI}{target}");
                     out.push(Block::Image { src, alt: target, dark: None, width, height, center: false })
                 }
+                // Only `%%comments%%` or `^ids`: nothing to show (C163).
+                None if only_hidden(node) => {}
                 // `$$x$$` alone in its paragraph: a block formula.
                 None if let Some(tex) = lone_display_math(node) => {
                     let leaf = self.leaf(math_block(&tex));
@@ -361,10 +364,7 @@ impl Builder {
                     Some(t) => Some(self.leaf(inline_text(t))),
                     None if !named && !c.callout_type.is_empty() => {
                         let mut text = Text::default();
-                        let name = c.callout_type.replace('-', " ");
-                        let mut chars = name.chars();
-                        let first = chars.next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
-                        text.push(&format!("{first}{}", chars.as_str()), &Style::default());
+                        text.push(&c.default_title(), &Style::default());
                         Some(self.leaf(text))
                     }
                     None => None,
@@ -837,7 +837,35 @@ fn literal(s: &str) -> Text {
 fn inline_text<'a>(node: &'a AstNode<'a>) -> Text {
     let mut text = Text::default();
     collect_inlines(node, &Style::default(), &mut text);
+    // A hidden `^id` or `%%comment%%` at the end leaves no space (C163, C165).
+    if node.last_child().is_some_and(|c| is_hidden(&c.data.borrow().value)) {
+        let end = text.content.trim_end().len();
+        text.content.truncate(end);
+        text.spans.retain(|s| s.range.start < end);
+        if let Some(last) = text.spans.last_mut() {
+            last.range.end = last.range.end.min(end);
+        }
+    }
     text
+}
+
+/// What Obsidian's flavor hides: a block id, a comment (C163, C165).
+fn is_hidden(value: &NodeValue) -> bool {
+    matches!(value, NodeValue::BlockId(_) | NodeValue::CommentInline(_) | NodeValue::MultilineComment(_))
+}
+
+/// A paragraph of nothing but hidden marks, and blanks between them (C163).
+fn only_hidden<'a>(paragraph: &'a AstNode<'a>) -> bool {
+    let mut hidden = false;
+    for child in paragraph.children() {
+        match &child.data.borrow().value {
+            v if is_hidden(v) => hidden = true,
+            NodeValue::Text(t) if t.trim().is_empty() => {}
+            NodeValue::SoftBreak | NodeValue::LineBreak => {}
+            _ => return false,
+        }
+    }
+    hidden
 }
 
 fn collect_inlines<'a>(node: &'a AstNode<'a>, outer: &Style, out: &mut Text) {
