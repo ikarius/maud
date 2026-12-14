@@ -800,3 +800,75 @@ fn c161_other_embeds_are_links() {
         assert_eq!(links(&text), [(name.to_owned(), format!("wiki:{name}"))], "{md}");
     }
 }
+
+/// The alert of `md` in Obsidian's flavor: (kind, title, body's first text).
+fn callout(md: &str) -> (AlertKind, Option<String>, String) {
+    let doc = parse_with(md, Flavor::Obsidian);
+    match doc.blocks.as_slice() {
+        [Block::Alert { kind, title, body }] => {
+            let first = match body.first() {
+                Some(Block::Paragraph(leaf)) => doc.text(*leaf).content.clone(),
+                other => panic!("corps inattendu : {other:?}"),
+            };
+            (*kind, title.map(|t| doc.text(t).content.clone()), first)
+        }
+        other => panic!("un encadré attendu pour {md:?}, obtenu {other:?}"),
+    }
+}
+
+// C162 — Obsidian's callouts: the alert of the nearest colour, its written
+// title, or else its type's name; unknown, a note; folded, open.
+#[test]
+fn c162_obsidian_callouts() {
+    assert_eq!(callout("> [!info] Mon titre\n> Corps."), (AlertKind::Note, Some("Mon titre".into()), "Corps.".into()));
+    assert_eq!(callout("> [!bug]\n> Corps."), (AlertKind::Caution, Some("Bug".into()), "Corps.".into()));
+    assert_eq!(
+        callout("> [!état-des-lieux]\n> Corps."),
+        (AlertKind::Note, Some("État des lieux".into()), "Corps.".into())
+    );
+    assert_eq!(callout("> [!note]-\n> Corps."), (AlertKind::Note, None, "Corps.".into()), "replié non ouvert");
+    assert_eq!(callout("> [!NOTE]\n> Corps.").1, None, "une alerte GitHub garde son libellé");
+    for (name, kind) in [
+        ("todo", AlertKind::Note),
+        ("abstract", AlertKind::Tip),
+        ("success", AlertKind::Tip),
+        ("example", AlertKind::Important),
+        ("question", AlertKind::Warning),
+        ("caution", AlertKind::Warning),
+        ("failure", AlertKind::Caution),
+        ("danger", AlertKind::Caution),
+        ("quote", AlertKind::Note),
+    ] {
+        assert_eq!(callout(&format!("> [!{name}]\n> x")).0, kind, "{name}");
+    }
+}
+
+// C163 — `%%comments%%`, inline or as a block, are not in the document: not
+// drawn, searched or copied.
+#[test]
+fn c163_comments_are_left_out() {
+    let doc = parse_with("Avant %%caché%% après.\n\n%%\nBloc caché.\n%%\n\nFin.", Flavor::Obsidian);
+    let all = doc.selected_text(&doc.select_all());
+    assert!(!all.contains("caché"), "commentaire présent : {all:?}");
+    assert!(
+        all.contains("Avant") && all.contains("après") && all.contains("Fin"),
+        "témoin : le texte autour : {all:?}"
+    );
+}
+
+// C164 — `==text==` is highlighted, and its text is plain text.
+#[test]
+fn c164_highlight() {
+    let text = paragraph_in("Un ==mot fort== ici.", Flavor::Obsidian);
+    assert_eq!(text.content, "Un mot fort ici.");
+    let marked: Vec<&str> = pieces(&text).into_iter().filter(|(_, st)| st.highlight).map(|(s, _)| s).collect();
+    assert_eq!(marked, ["mot fort"], "surlignage perdu");
+}
+
+// C165 — a block id at the end of a paragraph is not drawn.
+#[test]
+fn c165_block_id_is_hidden() {
+    let text = paragraph_in("Une idée. ^abc123", Flavor::Obsidian);
+    assert!(!text.content.contains("abc123"), "identifiant dessiné : {:?}", text.content);
+    assert!(text.content.starts_with("Une idée."), "témoin : {:?}", text.content);
+}

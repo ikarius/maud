@@ -158,6 +158,8 @@ pub struct Style {
     pub token: Option<syntax::Token>,
     /// An inline formula: the range is its source, `$` delimiters included (C56).
     pub math: bool,
+    /// `==text==`, in Obsidian's flavor (C164).
+    pub highlight: bool,
 }
 
 /// The LaTeX source of a formula, without its `$` or `$$` delimiters (C56).
@@ -220,7 +222,13 @@ fn options(flavor: Flavor) -> Options<'static> {
     let mut o = Options::default();
     let e = &mut o.extension;
     // `[[note|label]]`, as Obsidian writes it (C155).
-    e.wikilinks_title_after_pipe = flavor == Flavor::Obsidian;
+    let obsidian = flavor == Flavor::Obsidian;
+    e.wikilinks_title_after_pipe = obsidian;
+    // Callouts, `%%comments%%`, `^block-ids`, `==highlights==` (C162–C165).
+    e.ofm_callouts = obsidian;
+    e.ofm_comments = obsidian;
+    e.ofm_block_ids = obsidian;
+    e.highlight = obsidian;
     e.strikethrough = true;
     e.table = true;
     e.autolink = true;
@@ -343,6 +351,34 @@ impl Builder {
                     self.leaf(text)
                 });
                 out.push(Block::Alert { kind, title, body: self.blocks(node) });
+            }
+            // An Obsidian callout: the GitHub alert of the nearest colour; its
+            // title, or else its type's name; folded or not, open (C162).
+            NodeValue::Callout(c) => {
+                let (kind, named) = callout_kind(&c.callout_type);
+                let written = node.children().find(|n| matches!(n.data.borrow().value, NodeValue::CalloutTitle));
+                let title = match written {
+                    Some(t) => Some(self.leaf(inline_text(t))),
+                    None if !named && !c.callout_type.is_empty() => {
+                        let mut text = Text::default();
+                        let name = c.callout_type.replace('-', " ");
+                        let mut chars = name.chars();
+                        let first = chars.next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
+                        text.push(&format!("{first}{}", chars.as_str()), &Style::default());
+                        Some(self.leaf(text))
+                    }
+                    None => None,
+                };
+                let body = node
+                    .children()
+                    .filter(|n| !matches!(n.data.borrow().value, NodeValue::CalloutTitle))
+                    .flat_map(|n| {
+                        let mut out = Vec::new();
+                        self.block(n, &mut out);
+                        out
+                    })
+                    .collect();
+                out.push(Block::Alert { kind, title, body });
             }
             NodeValue::List(l) => out.push(self.list(node, &l)),
             NodeValue::Table(t) => out.push(self.table(node, &t.alignments)),
@@ -472,6 +508,20 @@ fn lone_image<'a>(paragraph: &'a AstNode<'a>) -> Option<(String, String)> {
         return None;
     };
     Some((link.url.clone(), plain_text(only)))
+}
+
+/// The GitHub alert of an Obsidian callout type, by the nearest colour, and
+/// whether it is one of GitHub's five, whose label the view knows (C162).
+fn callout_kind(name: &str) -> (AlertKind, bool) {
+    let kind = match name {
+        "note" | "info" | "todo" | "quote" | "cite" => AlertKind::Note,
+        "tip" | "hint" | "abstract" | "summary" | "tldr" | "success" | "check" | "done" => AlertKind::Tip,
+        "important" | "example" => AlertKind::Important,
+        "warning" | "caution" | "attention" | "question" | "help" | "faq" => AlertKind::Warning,
+        "failure" | "fail" | "missing" | "danger" | "error" | "bug" => AlertKind::Caution,
+        _ => AlertKind::Note,
+    };
+    (kind, ["note", "tip", "important", "warning"].contains(&name))
 }
 
 /// The `![[embed]]` of a paragraph that contains only it: (target, label).
@@ -834,6 +884,7 @@ fn collect_inlines<'a>(node: &'a AstNode<'a>, outer: &Style, out: &mut Text) {
             NodeValue::Emph(_) => inner.emphasis = true,
             NodeValue::Strong(_) => inner.strong = true,
             NodeValue::Strikethrough(_) => inner.strike = true,
+            NodeValue::Highlight => inner.highlight = true,
             NodeValue::Link(l) => inner.link = Some(l.url.clone()),
             // `[[note]]`, and an `![[embed]]` within text: a link (C155, C161).
             NodeValue::WikiLink(w) => inner.link = Some(wiki_url(&w.url)),

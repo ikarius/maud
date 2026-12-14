@@ -47,6 +47,8 @@ pub struct Palette {
     pub selection: u32,
     /// The matches of a search, and the current one (C61).
     pub found: u32,
+    /// `==highlighted==` text (C164), softer than a search match.
+    pub mark: u32,
     pub current: u32,
     pub rule: u32,
     pub header_background: u32,
@@ -70,6 +72,7 @@ pub const LIGHT: Palette = Palette {
     code_background: 0xeff1f3,
     selection: 0xb4d5fe,
     found: 0xfbe9a0,
+    mark: 0xfdf3c8,
     current: 0xf5b14c,
     rule: 0xd1d9e0,
     header_background: 0xf6f8fa,
@@ -92,6 +95,7 @@ pub const DARK: Palette = Palette {
     code_background: 0x151b23,
     selection: 0x264f78,
     found: 0x5a4a14,
+    mark: 0x3d3518,
     current: 0x9a6b10,
     rule: 0x3d444d,
     header_background: 0x151b23,

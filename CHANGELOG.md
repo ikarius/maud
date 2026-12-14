@@ -19,6 +19,8 @@ All notable changes to Maud are documented in this file. The format follows
   `![[image.png|300]]` shows the vault's image 300 px wide. Elsewhere,
   nothing changes.
 - `![alt|300](image.png)` sets an image's width without HTML.
+- In a vault, too: Obsidian's callouts (`> [!info]`, `> [!bug]`…), hidden
+  `%%comments%%` and `^block-ids`, and `==highlighted==` text.
 
 ## [0.3.0] - 2026-12-13
 
