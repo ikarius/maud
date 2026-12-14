@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use maud_doc::{Document, Flavor, WIKI};
 
@@ -42,7 +42,7 @@ pub fn set(config: &Config) {
     LOCAL.with(|l| *l.borrow_mut() = Some(settings));
 }
 
-fn settings() -> Settings {
+pub fn settings() -> Settings {
     LOCAL.with(|l| l.borrow().clone()).or_else(|| SETTINGS.read().unwrap().clone()).unwrap_or_default()
 }
 
@@ -50,9 +50,13 @@ fn settings() -> Settings {
 /// that contains it, otherwise the nearest folder above it holding
 /// `.obsidian/`; the configuration may force the flavor (C154).
 pub fn flavor_of(path: &Path, settings: &Settings) -> (Flavor, Option<PathBuf>) {
-    let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    let dir = path.parent().unwrap_or(Path::new("/"));
-    let configured = settings.vaults.iter().filter(|v| dir.starts_with(v)).max_by_key(|v| v.components().count());
+    // Compared as they really are: `/home` may be a link to `/var/home`.
+    let real =
+        |p: &Path| std::fs::canonicalize(p).or_else(|_| std::path::absolute(p)).unwrap_or_else(|_| p.to_path_buf());
+    let dir = real(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")));
+    let dir = dir.as_path();
+    let vaults: Vec<PathBuf> = settings.vaults.iter().map(|v| real(v)).collect();
+    let configured = vaults.iter().filter(|v| dir.starts_with(v)).max_by_key(|v| v.components().count());
     let root =
         configured.cloned().or_else(|| dir.ancestors().find(|a| a.join(".obsidian").is_dir()).map(Path::to_path_buf));
     match (settings.choice, root) {
@@ -77,10 +81,8 @@ pub fn parse_at(path: &Path, source: &str) -> Document {
         maud_doc::image_sources(&mut doc.blocks, &mut |src| {
             if let Some(name) = src.strip_prefix(WIKI) {
                 // A path, which `resolve` decodes: its `%` kept as such.
-                *src = match find(&root, name) {
-                    Some(found) => found.display().to_string().replace('%', "%25"),
-                    None => name.to_owned(),
-                };
+                let path = find(&root, name).map_or_else(|| name.to_owned(), |found| found.display().to_string());
+                *src = path.replace('%', "%25");
             }
         });
     }
@@ -88,38 +90,37 @@ pub fn parse_at(path: &Path, source: &str) -> Document {
 }
 
 /// The files of each vault already walked, relative to its root (C156).
-static INDEX: Mutex<Option<HashMap<PathBuf, Vec<PathBuf>>>> = Mutex::new(None);
+static INDEX: Mutex<Option<HashMap<PathBuf, Arc<Vec<PathBuf>>>>> = Mutex::new(None);
 
 /// The file `target` designates in the vault `root`, as Obsidian finds it:
 /// the file whose path ends with it, `.md` optional, case ignored; several,
 /// the shortest path, then the first in alphabetical order. The vault is
-/// walked the first time; a name not found walks it again, once (C156).
+/// walked the first time; a name not found, or found where the file no longer
+/// is, walks it again, once. The walk holds no lock (C156).
 pub fn find(root: &Path, target: &str) -> Option<PathBuf> {
     let target = target.trim().trim_start_matches('/').to_lowercase();
     if target.is_empty() {
         return None;
     }
-    let mut index = INDEX.lock().unwrap();
-    let index = index.get_or_insert_with(HashMap::new);
-    let mut walked = false;
-    if !index.contains_key(root) {
-        index.insert(root.to_path_buf(), walk(root));
-        walked = true;
-    }
-    loop {
-        let best = index[root]
-            .iter()
-            .filter(|rel| designates(rel, &target))
-            .min_by_key(|rel| (rel.components().count(), rel.to_path_buf()));
-        if let Some(best) = best {
-            return Some(root.join(best));
-        }
-        if walked {
-            return None;
-        }
-        index.insert(root.to_path_buf(), walk(root));
-        walked = true;
-    }
+    let cached = INDEX.lock().unwrap().get_or_insert_with(HashMap::new).get(root).cloned();
+    let walked = cached.is_none();
+    let files = cached.unwrap_or_else(|| store(root, walk(root)));
+    best(root, &files, &target).or_else(|| if walked { None } else { best(root, &store(root, walk(root)), &target) })
+}
+
+fn store(root: &Path, files: Vec<PathBuf>) -> Arc<Vec<PathBuf>> {
+    let files = Arc::new(files);
+    INDEX.lock().unwrap().get_or_insert_with(HashMap::new).insert(root.to_path_buf(), files.clone());
+    files
+}
+
+/// The best of `files` for `target`, among those still there.
+fn best(root: &Path, files: &[PathBuf], target: &str) -> Option<PathBuf> {
+    files
+        .iter()
+        .filter(|rel| designates(rel, target) && root.join(rel).is_file())
+        .min_by_key(|rel| (rel.components().count(), rel.to_string_lossy().to_lowercase()))
+        .map(|rel| root.join(rel))
 }
 
 /// `rel`, relative to the vault, is what `target` (lowercase) names.

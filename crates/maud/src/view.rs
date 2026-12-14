@@ -577,6 +577,16 @@ impl Reader {
         match loaded {
             Ok((config, ignored)) => {
                 apply_language(&config);
+                // Another flavor, or other vaults: the document is read again (C154).
+                if crate::vault::Settings::of(&config) != crate::vault::settings()
+                    && let Some(path) = self.path.clone()
+                {
+                    cx.spawn(async move |this, cx| {
+                        let loaded = cx.background_executor().spawn(async move { load_at(&path) }).await;
+                        this.update(cx, |r, cx| r.reload_at(loaded, cx)).ok();
+                    })
+                    .detach();
+                }
                 crate::vault::set(&config);
                 ignored.iter().for_each(|m| self.say(cx, m.clone()));
                 // The current zoom survives a reloaded configuration (C71).
@@ -1137,8 +1147,10 @@ impl Reader {
             {
                 if is_external(&url) {
                     cx.open_url(&url);
-                } else if let Some(target) = url.strip_prefix(maud_doc::WIKI) {
-                    self.open_wiki(target, window, cx);
+                } else if let Some(target) = url.strip_prefix(maud_doc::WIKI)
+                    && let Some(root) = self.vault()
+                {
+                    self.open_wiki(root, target, window, cx);
                 } else if let Some((path, anchor)) = self.markdown_link(&url) {
                     // Another Markdown document takes the window (C76).
                     self.open_in(move || read_doc(&path).map(|doc| (path, doc)), Step::New(anchor), window, cx);
@@ -1152,33 +1164,42 @@ impl Reader {
         }
     }
 
+    /// The vault of the displayed document, if it is read in Obsidian's flavor.
+    fn vault(&self) -> Option<PathBuf> {
+        self.path.as_deref().and_then(crate::vault::root_of)
+    }
+
     /// A `[[link]]`: the note of the vault by that name, at its heading (C155,
-    /// C156, C157); none, and a message names it (C158). Another file is left
-    /// alone, as a Markdown link to it (C161).
-    fn open_wiki(&mut self, target: &str, window: &mut Window, cx: &mut Context<Self>) {
+    /// C156, C157), looked for off the interface thread; none, and a message
+    /// names it (C158); another file, and a message says Maud opens only notes
+    /// (C161).
+    fn open_wiki(&mut self, root: PathBuf, target: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (name, anchor) = target.split_once('#').map_or((target, None), |(n, a)| (n, Some(a.to_owned())));
-        let here = self.path.clone().unwrap_or_else(|| self.dir.join("."));
-        let root = crate::vault::root_of(&here).unwrap_or_else(|| self.dir.clone());
-        match crate::vault::find(&root, name) {
-            Some(path) if is_markdown(&path) => {
-                self.open_in(move || read_doc(&path).map(|doc| (path, doc)), Step::New(anchor), window, cx)
-            }
-            Some(_) => {}
-            None => self.say(
-                cx,
-                maud_doc::tr!(
+        let name = name.to_owned();
+        let load = move || {
+            let Some(path) = crate::vault::find(&root, &name) else {
+                return Err(Unread::from(maud_doc::tr!(
                     "« {} » : aucune note de ce nom dans le coffre",
                     "\"{}\": no note by that name in the vault",
                     name
-                ),
-            ),
-        }
+                )));
+            };
+            if !is_markdown(&path) {
+                return Err(Unread::from(maud_doc::tr!(
+                    "« {} » : Maud n'ouvre que les notes",
+                    "\"{}\": Maud opens only notes",
+                    name
+                )));
+            }
+            read_doc(&path).map(|doc| (path, doc))
+        };
+        self.open_in(load, Step::New(anchor), window, cx);
     }
 
     /// A click on this link would do something: open it, or go to its target.
     fn follows(&self, url: &str) -> bool {
         is_external(url)
-            || url.starts_with(maud_doc::WIKI)
+            || url.starts_with(maud_doc::WIKI) && self.vault().is_some()
             || url.strip_prefix('#').is_some_and(|f| self.doc.target(f).is_some())
             || self.markdown_link(url).is_some()
     }

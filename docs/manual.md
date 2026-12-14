@@ -225,7 +225,7 @@ another reader), the `|300` stays in the alt text, unseen.
 | `[[folder/note]]` | the path from the vault's root |
 | `[[note#A heading]]`, `[[#A heading]]` | the note, opened at that heading; or that heading in the displayed document |
 | `![[image.png]]`, `![[image.png\|300]]` | the image, looked for in the whole vault, 300 px wide |
-| `![[report.pdf]]`, `![[note]]` | a link to the file; a note is not inserted in another |
+| `![[report.pdf]]`, `![[note]]` | a link to the file; a note is not inserted in another, and a click on an attachment says Maud opens only notes |
 
 A missing note is drawn as a link; a click says it does not exist, and creates
 nothing. Outside a vault, `[[x]]` stays text, as on GitHub.

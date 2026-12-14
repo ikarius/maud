@@ -173,6 +173,11 @@ fn c154_obsidian_keys() {
     let (config, ignored) = ok("[obsidian]\nflavor = \"github\"\nvaults = [\"/nulle/part/coffre\"]\n");
     assert_eq!(config.obsidian.flavor, FlavorChoice::Github);
     assert!(ignored.iter().any(|m| m.contains("/nulle/part/coffre")), "coffre absent non signalé : {ignored:?}");
+    let here = std::env::temp_dir();
+    let (_, ignored) = ok(&format!("[obsidian]\nvaults = [\"{}\"]\n", here.display()));
+    assert!(ignored.is_empty(), "coffre présent signalé : {ignored:?}");
+    let tilde = Obsidian { vaults: vec!["~moi/x".into()], ..Default::default() };
+    assert_eq!(tilde.roots(Some(Path::new("/home/moi"))), [PathBuf::from("~moi/x")], "~moi pris pour ~");
     let home = Path::new("/home/moi");
     let obsidian =
         Obsidian { vaults: vec!["~/Documents/obsidian2".into(), "~".into(), "/abs".into()], ..Default::default() };

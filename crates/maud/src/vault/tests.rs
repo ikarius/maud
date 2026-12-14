@@ -41,6 +41,15 @@ fn c154_flavor_of_a_document() {
     assert_eq!(flavor_of(&deep, &settings(FlavorChoice::Github, &[])).0, Flavor::Gfm, "saveur GitHub non forcée");
     let forced = flavor_of(&other, &settings(FlavorChoice::Obsidian, &[]));
     assert_eq!(forced, (Flavor::Obsidian, Some(dir.join("ailleurs/x"))), "saveur Obsidian non forcée");
+    // Compared as they really are: through a link, or with `..`.
+    std::os::unix::fs::symlink(dir.join("ailleurs"), dir.join("lien")).unwrap();
+    let linked = dir.join("lien/x/note.md");
+    assert_eq!(flavor_of(&linked, &configured).0, Flavor::Obsidian, "chemin non comparé sous sa forme réelle");
+    let dotted = dir.join("coffre/a/../a/b/note.md");
+    assert_eq!(flavor_of(&dotted, &auto).1, Some(dir.join("coffre")), "chemin pris tel quel");
+    // Nested configured vaults: the deepest.
+    let nested = settings(FlavorChoice::Auto, &[&dir, &dir.join("ailleurs")]);
+    assert_eq!(flavor_of(&other, &nested).1, Some(dir.join("ailleurs")), "coffre le moins profond");
     std::fs::remove_dir_all(&dir).ok();
 }
 
@@ -68,5 +77,50 @@ fn c156_names_resolve_as_in_obsidian() {
     assert_eq!(find(&root, "aud"), None, "un bout de nom désigne un fichier");
     touch(&root, "nouvelle.md");
     assert_eq!(find(&root, "nouvelle"), Some(root.join("nouvelle.md")), "note créée après le parcours introuvable");
+    // Moved after the walk: found where it is now.
+    std::fs::create_dir_all(root.join("archives")).unwrap();
+    std::fs::rename(root.join("nouvelle.md"), root.join("archives/nouvelle.md")).unwrap();
+    assert_eq!(find(&root, "nouvelle"), Some(root.join("archives/nouvelle.md")), "note déplacée perdue");
+    std::fs::remove_dir_all(&root).ok();
+}
+
+// C156 — hidden folders are left out, links not followed, an attachment named
+// only with its extension, ties ordered without case.
+#[test]
+fn c156_what_the_walk_leaves_out() {
+    let root = scratch("walk");
+    for rel in ["Projets/Maud.md", ".trash/maud.md", ".obsidian/maud.md", "pièces/schéma.png", "B/égal.md", "a/égal.md"]
+    {
+        touch(&root, rel);
+    }
+    std::os::unix::fs::symlink(&root, root.join("boucle")).unwrap();
+    assert_eq!(find(&root, "maud"), Some(root.join("Projets/Maud.md")), "dossier caché parcouru, ou boucle suivie");
+    assert_eq!(find(&root, ".trash/maud"), None, "corbeille parcourue");
+    assert!(!walk(&root).iter().any(|rel| rel.starts_with("boucle")), "lien symbolique suivi");
+    assert_eq!(find(&root, "schéma"), None, "fichier joint désigné sans son extension");
+    assert_eq!(find(&root, "égal"), Some(root.join("a/égal.md")), "ordre sensible à la casse");
+    std::fs::remove_dir_all(&root).ok();
+}
+
+// C159 — an image of the vault in a list, a quote or a footnote is found too;
+// a `%` in its name is kept, found or not.
+#[test]
+fn c159_images_found_at_any_depth() {
+    let root = scratch("depth");
+    std::fs::create_dir_all(root.join(".obsidian")).unwrap();
+    for rel in ["pieces/a.png", "pieces/b.png", "pieces/c.png", "pieces/100%.png"] {
+        touch(&root, rel);
+    }
+    let md = "- ![[a.png]]\n\n> ![[b.png]]\n\nVoir[^n].\n\n[^n]: ![[c.png]]\n\n![[100%.png]]\n\n![[50%.png]]\n";
+    let mut doc = parse_at(&root.join("index.md"), md);
+    let mut srcs = Vec::new();
+    maud_doc::image_sources(&mut doc.blocks, &mut |src| srcs.push(src.clone()));
+    let pieces = root.join("pieces");
+    let at = |n: &str| pieces.join(n).display().to_string();
+    assert_eq!(
+        srcs,
+        [at("a.png"), at("b.png"), at("100%25.png"), "50%25.png".to_owned(), at("c.png")],
+        "images en profondeur non trouvées, ou % décodé"
+    );
     std::fs::remove_dir_all(&root).ok();
 }

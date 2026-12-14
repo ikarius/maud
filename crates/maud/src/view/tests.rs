@@ -5010,30 +5010,81 @@ fn open_in_vault<'a>(
     (reader, cx)
 }
 
-// C155, C158 — a click on `[[name]]` opens the note of that name, wherever it is
-// in the vault, and Alt+← comes back; a note that is not there opens nothing,
-// and a message names it.
+// C155, C158, C161 — a click on `[[name]]` opens the note of that name,
+// wherever it is in the vault, read in Obsidian's flavor too, and Alt+← comes
+// back; a hand shows over it; a note that is not there opens nothing and a
+// message names it; another file is not read, and a message says so.
 #[gpui::test]
 fn c155_wikilink_opens_the_note_of_the_vault(cx: &mut TestAppContext) {
     let root = vault(
         "wikilink",
-        &[("index.md", b"Voir [[Cible]] ou [[Absente]].\n\nFin."), ("sous/dossier/cible.md", b"Doc cible.")],
+        &[
+            ("index.md", b"Voir [[Cible]], [[Absente]] ou [[rapport.pdf]].\n\nFin."),
+            ("sous/dossier/cible.md", b"Doc cible, vers [[index]]."),
+            ("rapport.pdf", b"%PDF-1.4"),
+        ],
     );
     let (reader, cx) = open_in_vault(cx, &root, "index.md");
+    let said = |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| r.said.clone());
     let p = on_text(&reader, cx, 0, "Absente");
     cx.simulate_click(p, Modifiers::none());
     cx.run_until_parked();
     assert!(first_leaf(&reader, cx).starts_with("Voir"), "une note absente a ouvert un document");
-    let said = reader.read_with(cx, |r, _| r.said.clone());
-    assert!(said.iter().any(|m| m.contains("Absente")), "note absente non nommée : {said:?}");
+    assert!(said(cx).iter().any(|m| m.contains("Absente")), "note absente non nommée : {:?}", said(cx));
+    let p = on_text(&reader, cx, 0, "rapport");
+    cx.simulate_click(p, Modifiers::none());
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Voir"), "le PDF a été lu comme une note");
+    assert!(said(cx).iter().any(|m| m.contains("rapport.pdf") && m.contains("notes")), "clic muet : {:?}", said(cx));
     let p = on_text(&reader, cx, 0, "Cible");
+    cx.simulate_mouse_move(p, None, Modifiers::none());
+    assert_eq!(reader.read_with(cx, |r, _| r.cursor.get()), gpui::CursorStyle::PointingHand, "pas de main");
     cx.simulate_click(p, Modifiers::none());
     cx.run_until_parked();
     assert!(first_leaf(&reader, cx).starts_with("Doc cible"), "[[Cible]] n'a pas ouvert la note");
+    let link = reader.read_with(cx, |r, _| r.doc.text(0).spans.iter().find_map(|s| s.style.link.clone()));
+    assert_eq!(link.as_deref(), Some("wiki:index"), "la note ouverte a perdu la saveur Obsidian");
     cx.simulate_keystrokes("alt-left");
     cx.run_until_parked();
     assert!(first_leaf(&reader, cx).starts_with("Voir"), "Alt+← n'est pas revenu");
     std::fs::remove_dir_all(&root).ok();
+}
+
+// C157 — `[[note#A heading]]` opens the note at that heading.
+#[gpui::test]
+fn c157_wikilink_opens_at_its_heading(cx: &mut TestAppContext) {
+    let long = format!("Ici.\n\n{}## Plus bas\n\nLà.\n\n{}", sections(12, ""), sections(10, "Fin.\n\n"));
+    let root =
+        vault("wiki-anchor", &[("index.md", b"Vers [[longue#Plus bas]].\n\nFin."), ("longue.md", long.as_bytes())]);
+    let (reader, cx) = open_in_vault(cx, &root, "index.md");
+    let p = on_text(&reader, cx, 0, "longue");
+    cx.simulate_click(p, Modifiers::none());
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(first_leaf(&reader, cx).starts_with("Ici"), "la note n'est pas ouverte");
+    let at = heading_offset(&reader, cx, "plus-bas");
+    assert!(at.abs() <= px(1.), "ancre : « Plus bas » à {at:?} du haut");
+    std::fs::remove_dir_all(&root).ok();
+}
+
+// C154 — a reloaded configuration that changes the flavor reads the displayed
+// document again.
+#[gpui::test]
+fn c154_reloaded_flavor_reads_the_document_again(cx: &mut TestAppContext) {
+    let dir = scratch("reflavor");
+    std::fs::write(dir.join("doc.md"), "Voir [[x]].").unwrap();
+    let (reader, cx) = open_in_vault(cx, &dir, "doc.md");
+    let link = |cx: &mut VisualTestContext| {
+        reader.read_with(cx, |r, _| r.doc.text(0).spans.iter().find_map(|s| s.style.link.clone()))
+    };
+    assert_eq!(link(cx), None, "témoin : hors coffre, du texte");
+    let mut config = Config::default();
+    config.obsidian.flavor = crate::config::FlavorChoice::Obsidian;
+    reader.update(cx, |r, cx| r.reload(Ok((config, Vec::new())), cx));
+    cx.run_until_parked();
+    assert_eq!(link(cx).as_deref(), Some("wiki:x"), "document non relu dans la nouvelle saveur");
+    std::fs::remove_dir_all(&dir).ok();
 }
 
 // C159 — `![[photo.png|120]]` shows the image found in the vault, 120 px wide.

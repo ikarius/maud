@@ -737,6 +737,13 @@ fn c155_wikilink_label() {
     );
 }
 
+// C155 — `[[photo.png]]` alone stays a link: only `![[…]]` is an image.
+#[test]
+fn c155_lone_wikilink_stays_a_link() {
+    let text = paragraph_in("[[photo.png]]", Flavor::Obsidian);
+    assert_eq!(links(&text), [("photo.png".to_owned(), "wiki:photo.png".to_owned())]);
+}
+
 // C157 — the heading written in clear becomes its anchor; alone, an anchor of
 // this document.
 #[test]
@@ -779,6 +786,8 @@ fn c160_size_in_alt_text_in_both_flavors() {
         assert_eq!(image_in("![a|b|120x80](x.png)", flavor), ("x.png".into(), "a|b".into(), Some(120.), Some(80.)));
         assert_eq!(image_in("![a|b](x.png)", flavor).1, "a|b", "texte alternatif coupé");
         assert_eq!(image_in("![a|0](x.png)", flavor).1, "a|0", "taille nulle acceptée");
+        assert_eq!(image_in("![a| 300](x.png)", flavor).2, Some(300.), "espaces refusés");
+        assert_eq!(image_in("![a|300x](x.png)", flavor).1, "a|300x", "300x pris pour une taille");
     }
 }
 
