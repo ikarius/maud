@@ -36,10 +36,12 @@ pub(crate) fn guarded<T>(engine: &str, work: impl FnOnce() -> Result<T, String>)
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_else(|p| Err(panic_message(engine, p)))
 }
 
-/// The system fonts, loaded once for all images.
+/// The system fonts and those of the reading mode (C173), loaded once for all
+/// images.
 static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
     let mut db = usvg::fontdb::Database::new();
     db.load_system_fonts();
+    crate::fonts::FILES.iter().for_each(|f| db.load_font_data(f.to_vec()));
     Arc::new(db)
 });
 

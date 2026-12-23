@@ -183,6 +183,7 @@ The essential keys; the full sheet opens with **Ctrl+H**:
 | Ctrl+= Ctrl+- Ctrl+0, Ctrl+wheel | zoom |
 | Alt+← Alt+→ | previous, next document |
 | Ctrl+I | switch light/dark theme |
+| Ctrl+L | reading mode for low vision: highly legible font, larger, high contrast |
 | Ctrl+B | status bar |
 
 To see everything at once, [`examples/complet.md`](examples/complet.md)
@@ -230,7 +231,8 @@ seen to fail by breaking the code on purpose. More than 250 tests guard it.
 ## License
 
 Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at
-your option. The bundled MiTeX files (`crates/maud-doc/assets/mitex/`) and the
-`xattr` patch (`patches/xattr-0.2.3/`) keep their own license, included next to
-them. The logo, icons and visual identity (`assets/`) are licensed under
+your option. The bundled MiTeX files (`crates/maud-doc/assets/mitex/`), the
+Atkinson Hyperlegible Next and Mono fonts (`crates/maud-doc/assets/fonts/`, SIL
+OFL 1.1, Braille Institute) and the `xattr` patch (`patches/xattr-0.2.3/`) keep
+their own license, included next to them. The logo, icons and visual identity (`assets/`) are licensed under
 [CC BY-SA 4.0](assets/LICENSE).

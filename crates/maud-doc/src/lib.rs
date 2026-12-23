@@ -16,6 +16,7 @@ use comrak::{Anchorizer, Arena, Options, parse_document};
 
 pub mod diagram;
 pub mod find;
+pub mod fonts;
 pub mod lang;
 pub mod math;
 pub mod raster;

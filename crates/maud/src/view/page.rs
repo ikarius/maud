@@ -43,9 +43,10 @@ pub(super) struct Page {
     tops: Vec<f32>,
     /// The blocks whose height comes from gpui, not from an estimate (C106).
     measured: Vec<bool>,
-    /// What the table was estimated for: document, zoom, text size, column
-    /// width, front matter and status bar (C103).
-    pub(super) made_for: Option<(usize, i32, u32, u32, bool, bool)>,
+    /// What the table was estimated for: document, zoom, text size, line
+    /// height, reading mode, column width, front matter and status bar (C103,
+    /// C174).
+    pub(super) made_for: Option<(usize, i32, u32, u32, bool, u32, bool, bool)>,
 }
 
 impl Page {
@@ -194,8 +195,16 @@ impl Reader {
     /// Before a frame: the table of heights follows the document and the zoom;
     /// the layouts of the previous frame are dropped (C99).
     pub(super) fn begin_page(&mut self, width: f32) {
-        let key =
-            (self.doc_gen, self.zoom, self.look.body_size.to_bits(), width.to_bits(), self.front_matter, self.status);
+        let key = (
+            self.doc_gen,
+            self.zoom,
+            self.look.body_size.to_bits(),
+            self.look.line_height.to_bits(),
+            self.reading,
+            width.to_bits(),
+            self.front_matter,
+            self.status,
+        );
         let remake = self.scroll.made_for != Some(key);
         // Same document, different layout: the view holds to the heading
         // it was showing, taken while the previous layouts are still valid

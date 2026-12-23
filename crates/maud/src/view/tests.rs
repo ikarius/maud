@@ -11,7 +11,7 @@ use maud_doc::Style;
 
 use super::{Place, Reader, Step, alert_label, alt_label, bind_keys, is_external, line_numbers, marker, run, runs};
 use crate::config::{self, Config};
-use crate::look::{DARK, FontPicker, LIGHT, Look};
+use crate::look::{DARK, FontPicker, LIGHT, Look, READING_DARK, READING_LIGHT};
 use maud_doc::AlertKind;
 use maud_doc::syntax::Token;
 
@@ -5118,4 +5118,179 @@ fn c164_highlight_has_its_colour() {
     let both = Style { highlight: true, code: true, ..Style::default() };
     assert_eq!(bg(&both, false), Some(rgb(LIGHT.code_background).into()), "surlignage avant le code");
     assert_eq!(bg(&marked, true), Some(rgb(LIGHT.selection).into()), "sélection masquée par le surlignage");
+}
+
+// C166 — Ctrl+L enters the reading mode and leaves it: same document, not read
+// again, same section at the top; the look comes back exactly, that of the
+// configuration and at the current zoom.
+#[gpui::test]
+fn c166_ctrl_l_toggles_the_reading_mode(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, &sections(20, ""));
+    let config = "[fonts.body]\nfamily = \"Noto Serif\"\nsize = 15\n[layout]\nline_height = 1.4\n";
+    reader.update(cx, |r, cx| r.reload(parse_config(config), cx));
+    cx.simulate_keystrokes("ctrl-=");
+    settle(cx);
+    let s5 = heading_offset(&reader, cx, "section-5");
+    reader.update(cx, |r, cx| {
+        r.scroll.set_offset(point(px(0.), -(s5 + px(40.))));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let at_top = heading_offset(&reader, cx, "section-5");
+    let state = |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| (r.look.clone(), r.base.clone(), r.doc_gen));
+    let (look, base, doc) = state(cx);
+    assert_eq!((look.body.as_ref(), look.body_size), ("Noto Serif", 16.5), "témoin : configuration et zoom");
+
+    cx.simulate_keystrokes("ctrl-l");
+    settle(cx);
+    let (reading, _, doc_reading) = state(cx);
+    assert_eq!((reading.body.as_ref(), reading.body_size), ("Atkinson Hyperlegible Next", 22.));
+    assert_eq!(doc_reading, doc, "document relu");
+    let moved = heading_offset(&reader, cx, "section-5") - at_top;
+    assert!(moved.abs() < px(1.), "section déplacée à l'entrée : {moved:?}");
+
+    cx.simulate_keystrokes("ctrl-l");
+    settle(cx);
+    assert_eq!(state(cx), (look, base, doc), "l'aspect d'avant n'est pas rendu");
+    let moved = heading_offset(&reader, cx, "section-5") - at_top;
+    assert!(moved.abs() < px(1.), "section déplacée à la sortie : {moved:?}");
+}
+
+// C166, C167 — what the window paints: heading, body and code in the embedded
+// families, in the ink of the reading palette.
+#[gpui::test]
+fn c167_window_paints_the_embedded_families(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, "# Titre\n\nTexte.\n\n```\ncode\n```");
+    cx.simulate_keystrokes("ctrl-l");
+    cx.run_until_parked();
+    let families = [0, 1, 2].map(|leaf| drawn(&reader, cx, leaf)[0].font.family.to_string());
+    assert_eq!(families, ["Atkinson Hyperlegible Next", "Atkinson Hyperlegible Next", "Atkinson Hyperlegible Mono"]);
+    assert_eq!(drawn(&reader, cx, 1)[0].color, rgb(READING_LIGHT.ink).into());
+}
+
+// C168 — the zoom applies in the reading mode, and on what is drawn.
+#[gpui::test]
+fn c168_zoom_applies_in_the_reading_mode(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, DOC);
+    cx.simulate_keystrokes("ctrl-l");
+    cx.run_until_parked();
+    assert_eq!(line_and_width(&reader, cx, 1).0, px(20. * 1.8));
+    cx.simulate_keystrokes("ctrl-=");
+    settle(cx);
+    assert_eq!(reader.read_with(cx, |r, _| (r.look.body_size, r.look.code_size)), (22., 19.25));
+    assert_eq!(line_and_width(&reader, cx, 1).0, px(22. * 1.8));
+}
+
+// C169 — in the reading mode, emphasis is upright and bold, and an image's
+// alternative text upright; control: both in italics otherwise.
+#[gpui::test]
+fn c169_no_italics_in_the_reading_mode(cx: &mut TestAppContext) {
+    use gpui::{FontStyle, Styled};
+    let (reader, cx) = open_doc(cx, "Un *mot* ici.");
+    let face = |cx: &mut VisualTestContext| {
+        let f = drawn(&reader, cx, 0)[1].font.clone();
+        (f.style, f.weight)
+    };
+    let alt = |cx: &mut VisualTestContext| {
+        let italics = reader.read_with(cx, |r, _| r.look.italics);
+        super::alt_text("x", 0, italics).text_style().as_ref().and_then(|s| s.font_style)
+    };
+    assert_eq!(face(cx), (FontStyle::Italic, FontWeight::NORMAL), "témoin : italique");
+    assert_eq!(alt(cx), Some(FontStyle::Italic), "témoin : alternative en italique");
+    cx.simulate_keystrokes("ctrl-l");
+    cx.run_until_parked();
+    let (style, weight) = face(cx);
+    assert_eq!(style, FontStyle::Normal, "emphase en italique");
+    assert_eq!(weight, FontWeight::BOLD, "emphase sans gras");
+    assert_eq!(drawn(&reader, cx, 0)[0].font.weight, FontWeight::NORMAL, "témoin : texte courant");
+    assert_eq!(alt(cx), None, "alternative en italique");
+}
+
+// C170 — the reading mode wears its palettes: with the system appearance, and
+// inverted by Ctrl+I.
+#[gpui::test]
+fn c170_reading_palette_follows_the_theme(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, DOC);
+    let shown = |cx: &mut VisualTestContext| reader.read_with(cx, |r, _| (r.look.palette, r.base.palette));
+    cx.simulate_keystrokes("ctrl-l");
+    assert_eq!(shown(cx), (&READING_LIGHT, &READING_LIGHT));
+    cx.simulate_keystrokes("ctrl-i");
+    assert_eq!(shown(cx), (&READING_DARK, &READING_DARK), "Ctrl+I");
+    cx.simulate_keystrokes("ctrl-l");
+    assert_eq!(shown(cx), (&DARK, &DARK), "inversion perdue à la sortie");
+    cx.simulate_keystrokes("ctrl-l ctrl-i");
+    reader.update(cx, |r, cx| r.appearance_changed(gpui::WindowAppearance::Dark, cx));
+    assert_eq!(shown(cx), (&READING_DARK, &READING_DARK), "apparence du système");
+}
+
+// C73, C170 — in the dark palette of the reading mode, a <picture> shows its
+// dark source.
+#[gpui::test]
+fn c170_dark_picture_in_the_reading_mode(cx: &mut TestAppContext) {
+    let dir = std::env::temp_dir().join(format!("maud-c170-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["c.png", "d.png"] {
+        std::fs::write(dir.join(name), png(40, 20)).unwrap();
+    }
+    let md = "<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"d.png\">\n  <img src=\"c.png\" alt=\"i\">\n</picture>\n\nFin.";
+    cx.update(bind_keys);
+    let (doc, d) = (maud_doc::parse(md), dir.clone());
+    let (_reader, cx) = cx.add_window_view(|window, cx| Reader::new(doc, d, Config::default(), fonts(), window, cx));
+    let draw = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    };
+    cx.simulate_keystrokes("ctrl-l");
+    draw(cx);
+    assert!(cx.debug_bounds("image:d.png").is_none(), "témoin : image sombre sur la palette claire");
+    cx.simulate_keystrokes("ctrl-i");
+    draw(cx);
+    assert!(cx.debug_bounds("image:d.png").is_some(), "image sombre absente de la palette de lecture sombre");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C171 — `enabled = true` opens in the reading mode; reread, a changed key
+// applies, an unchanged one leaves the toggle.
+#[gpui::test]
+fn c171_reading_enabled_on_opening_and_on_reload(cx: &mut TestAppContext) {
+    cx.update(bind_keys);
+    let (config, _) = parse_config("[reading]\nenabled = true").unwrap();
+    let doc = maud_doc::parse(DOC);
+    let (reader, cx) = cx
+        .add_window_view(|window, cx| Reader::new(doc, std::path::PathBuf::from("/tmp"), config, fonts(), window, cx));
+    cx.run_until_parked();
+    let body = |cx: &mut VisualTestContext| {
+        reader.read_with(cx, |r, _| (r.look.body.to_string(), r.look.body_size, r.look.palette))
+    };
+    let (next, inter) = ("Atkinson Hyperlegible Next".to_string(), "Inter".to_string());
+    assert_eq!(body(cx), (next.clone(), 20., &READING_LIGHT), "`enabled` ignoré à l'ouverture");
+    reader.update(cx, |r, cx| r.reload(parse_config("[reading]\nenabled = true\nbody_size = 30"), cx));
+    assert_eq!(body(cx), (next.clone(), 30., &READING_LIGHT), "réglage relu non appliqué");
+    cx.simulate_keystrokes("ctrl-l");
+    reader.update(cx, |r, cx| r.reload(parse_config("[reading]\nenabled = true"), cx));
+    assert_eq!(body(cx), (inter.clone(), 16., &LIGHT), "clé inchangée : la bascule doit tenir");
+    reader.update(cx, |r, cx| r.reload(parse_config(""), cx));
+    cx.simulate_keystrokes("ctrl-l");
+    reader.update(cx, |r, cx| r.reload(parse_config("[reading]\nenabled = false"), cx));
+    assert_eq!(body(cx).0, next, "clé inchangée : la bascule doit tenir");
+    reader.update(cx, |r, cx| r.reload(parse_config("[reading]\nenabled = true"), cx));
+    reader.update(cx, |r, cx| r.reload(parse_config("[reading]\nenabled = false"), cx));
+    assert_eq!(body(cx).0, inter, "clé changée non appliquée");
+}
+
+// C174 — when only the line height changes, the heights of the page are made
+// again: the total follows.
+#[gpui::test]
+fn c174_line_height_alone_remakes_the_heights(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, &sections(40, ""));
+    let total = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        reader.read_with(cx, |r, _| (f32::from(r.scroll.max_offset().height), r.scroll.made_for))
+    };
+    let (before, made) = total(cx);
+    reader.update(cx, |r, cx| r.reload(parse_config("[layout]\nline_height = 3"), cx));
+    let (after, remade) = total(cx);
+    assert_ne!(made, remade, "table des hauteurs gardée");
+    assert!(after > before * 1.3, "hauteurs périmées : {before} → {after}");
 }

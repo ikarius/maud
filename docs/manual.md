@@ -124,6 +124,7 @@ forgets them, as a browser does. A single document shows nothing.
 | Ctrl+=, Ctrl++, Ctrl+-, Ctrl+wheel | enlarges, shrinks text and images in steps of 10 %, from 50 % to 300 % |
 | Ctrl+0 | returns to the configured size |
 | Ctrl+I | toggles the light/dark theme, for the session |
+| Ctrl+L | the reading mode, for low vision; again, back to the ordinary look |
 | Ctrl+M | shows or hides the front matter |
 | Ctrl+B | status bar: file, section, position, zoom, size, encoding and line endings, words and reading time, last modification |
 | Ctrl+H | the help sheet; Ctrl+H, Esc or a click closes it |
@@ -135,6 +136,25 @@ size.
 
 Under GNOME, the window draws its own borders: drag from the top to move it,
 double-click to maximize it, drag its edges and corners to resize it.
+
+### The reading mode
+
+Ctrl+L sets the document for low vision, and Ctrl+L again brings back the
+ordinary look; the view stays on the same section. In this mode:
+
+- the text is in **Atkinson Hyperlegible Next** and the code in **Atkinson
+  Hyperlegible Mono**, fonts drawn by the Braille Institute so that letters are
+  not mistaken for one another. They come with Maud: nothing to install;
+- the text is larger (20 px), the lines further apart (1.8) and shorter (60
+  characters);
+- nothing is in italics: emphasis is in bold;
+- the colors are more contrasted, 7:1 at least (WCAG AAA) for every text, on a
+  cream page in the light theme.
+
+The theme (Ctrl+I) and the zoom work as elsewhere. The `[reading]` section of
+the [configuration](#configuration) sets the sizes, and opens Maud directly in
+this mode with `enabled = true`. The table of contents and the status bar keep
+their sizes: `[fonts] toc` and `status`.
 
 ## Writing alongside: reloading
 
@@ -278,6 +298,12 @@ line_numbers = false
 [theme]
 mode = "auto"         # auto (follows the system) | light | dark
 
+[reading]             # the reading mode, for low vision
+enabled     = false   # in this mode when opening; Ctrl+L toggles
+body_size   = 20      # in px; the code follows
+line_height = 1.8
+max_width   = 60      # in characters
+
 [obsidian]
 flavor = "auto"       # auto (Obsidian's in a vault) | github | obsidian
 vaults = []           # vaults without .obsidian/: ["~/Documents/obsidian2"]
@@ -294,7 +320,7 @@ symbolic links included (to a dotfiles repository, for example).
 | unknown key (typo) | ``unknown key `section.key`, ignored``; the rest applies |
 | unknown language (`language = "de"`) | the environment's, stated |
 | missing Obsidian vault (`vaults`) | ``Obsidian vault … not found, ignored``; the others apply |
-| non-finite value (`nan`) or out of bounds | its default or its bound, stated |
+| non-finite value (`nan`) or out of bounds | its default or its bound, stated; under `[reading]`, always its default |
 | font not found | the system font of the same category (fontconfig: `monospace` for code, `sans-serif` otherwise), stated once; a heading without its font takes the body font |
 
 ### Language

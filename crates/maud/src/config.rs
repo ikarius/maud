@@ -22,6 +22,7 @@ pub struct Config {
     pub layout: Layout,
     pub code: Code,
     pub theme: Theme,
+    pub reading: Reading,
     pub obsidian: Obsidian,
 }
 
@@ -192,6 +193,24 @@ pub enum Mode {
     Auto,
     Light,
     Dark,
+}
+
+/// The reading mode, for low vision: what it changes over the rest (C168).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Reading {
+    /// In the mode on opening; Ctrl+L toggles (C166, C171).
+    pub enabled: bool,
+    pub body_size: f32,
+    pub line_height: f32,
+    /// In characters of its body font.
+    pub max_width: f32,
+}
+
+impl Default for Reading {
+    fn default() -> Self {
+        Reading { enabled: false, body_size: 20., line_height: 1.8, max_width: 60. }
+    }
 }
 
 /// A configuration read, and what it ignored (unknown keys).

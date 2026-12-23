@@ -58,7 +58,8 @@ if [ ! -x "$work/build/files/bin/wl-copy" ]; then
     echo "flatpak: wl-copy missing from the bundle" >&2
     exit 1
 fi
-for notice in LICENSE-MIT LICENSE-APACHE LICENSE typst-assets-NOTICE mitex-LICENSE mitex-NOTICE wl-clipboard/COPYING; do
+for notice in LICENSE-MIT LICENSE-APACHE LICENSE typst-assets-NOTICE mitex-LICENSE mitex-NOTICE \
+    atkinson-hyperlegible-next-OFL atkinson-hyperlegible-mono-OFL wl-clipboard/COPYING; do
     if [ ! -f "$work/build/files/share/licenses/$id/$notice" ]; then
         echo "flatpak: $notice missing from share/licenses/$id" >&2
         exit 1
