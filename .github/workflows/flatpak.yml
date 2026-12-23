@@ -10,7 +10,7 @@ on:
     paths:
       - "packaging/**"
       - "assets/icons/**"
-      - "crates/maud-doc/assets/mitex/**"
+      - "crates/maud-doc/assets/**"
       - "LICENSE-*"
       - "assets/LICENSE"
       - "scripts/flatpak*"

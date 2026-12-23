@@ -911,3 +911,23 @@ fn c165_block_id_is_hidden() {
     assert_eq!(text.content, "Une idée.", "identifiant ou espace dessiné");
     assert_eq!(anchors_in("# Plan ^abc\n"), ["plan"], "ancre faussée par l'identifiant");
 }
+
+// C173 — the diagrams' engine has the fonts of the reading mode too: a text in
+// each family is not drawn as that of a missing one.
+#[test]
+fn c173_images_know_the_reading_fonts() {
+    let drawn = |family: &str, weight: u32| {
+        let svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"40\">\
+             <text x=\"5\" y=\"30\" font-size=\"24\" font-weight=\"{weight}\" font-family=\"{family}\">Il1 0O mg</text></svg>"
+        );
+        crate::raster::rasterize(&svg, 1.).unwrap().rgba
+    };
+    let missing = drawn("Famille Absente", 400);
+    for family in [crate::fonts::TEXT, crate::fonts::CODE] {
+        let regular = drawn(family, 400);
+        assert!(regular.iter().any(|&b| b != 0), "{family} : rien de dessiné");
+        assert_ne!(regular, missing, "{family} inconnue du moteur d'images");
+        assert_ne!(regular, drawn(family, 700), "{family} : pas de gras");
+    }
+}

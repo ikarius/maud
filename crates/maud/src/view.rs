@@ -67,6 +67,7 @@ actions!(
         ToggleStatus,
         ToggleHelp,
         InvertTheme,
+        ToggleReading,
         Up,
         Down,
         PageUp,
@@ -157,6 +158,9 @@ pub struct Reader {
     /// The displayed look: the configuration's (`base`), enlarged by the zoom.
     look: Look,
     base: Look,
+    /// The two looks of the configuration; `base.reading` says which one is
+    /// worn (C166).
+    looks: ModeLooks,
     /// The zoom in tenths (10: the configured size), and what the pixel wheel
     /// has accumulated towards the next step (C71).
     zoom: i32,
@@ -342,6 +346,9 @@ pub fn open(
 ) {
     Application::new().run(move |cx: &mut App| {
         bind_keys(cx);
+        if let Err(e) = crate::look::embed_fonts(cx.text_system()) {
+            eprintln!("{}", maud_doc::tr!("maud : polices de lecture : {e}", "maud: reading fonts: {e}"));
+        }
         let fonts = FontPicker::from_system(cx.text_system().all_font_names());
         let doc = doc();
         // Under Wayland, gpui has no primary display: the known displays (C64).
@@ -407,6 +414,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-b", ToggleStatus, Some(CONTEXT)),
         KeyBinding::new("ctrl-h", ToggleHelp, Some(CONTEXT)),
         KeyBinding::new("ctrl-i", InvertTheme, Some(CONTEXT)),
+        KeyBinding::new("ctrl-l", ToggleReading, Some(CONTEXT)),
         KeyBinding::new("up", Up, Some(CONTEXT)),
         KeyBinding::new("down", Down, Some(CONTEXT)),
         KeyBinding::new("pageup", PageUp, Some(CONTEXT)),
@@ -436,7 +444,8 @@ impl Reader {
         // `auto` follows the system appearance (C45).
         cx.observe_window_appearance(window, |r, window, cx| r.appearance_changed(window.appearance(), cx)).detach();
         let appearance = window.appearance();
-        let look = resolve_look(&config, &mut fonts, appearance);
+        let looks = ModeLooks::new(&config, &mut fonts, appearance);
+        let look = looks.of(config.reading.enabled).clone();
         let mut image_stamps = HashMap::new();
         changed_images(&doc, &dir, &mut image_stamps);
         let shows_front_matter = config.layout.front_matter == config::FrontMatter::Table;
@@ -456,6 +465,7 @@ impl Reader {
             appearance,
             base: look.clone(),
             look,
+            looks,
             zoom: 10,
             zoom_pixels: 0.,
             doc_watch: None,
@@ -559,7 +569,25 @@ impl Reader {
     }
 
     fn shown_palette(&self) -> &'static crate::look::Palette {
-        shown_palette(self.config.theme.mode, self.appearance, self.inverted)
+        shown_palette(self.config.theme.mode, self.appearance, self.inverted, self.base.reading)
+    }
+
+    /// Wears the look of the reading mode, or the ordinary one, in the theme
+    /// `mode` asks for and at the current zoom.
+    fn wear(&mut self, reading: bool, mode: config::Mode) {
+        self.base = self.looks.of(reading).clone();
+        // The inversion applies to the palette the configuration chooses (C87).
+        self.base.palette = shown_palette(mode, self.appearance, self.inverted, reading);
+        self.look = self.base.zoomed(self.zoom as f32 / 10.);
+    }
+
+    /// The reading mode, or back to the ordinary look; the view stays where it
+    /// was, as for a zoom step (C166).
+    fn toggle_reading(&mut self, _: &ToggleReading, _: &mut Window, cx: &mut Context<Self>) {
+        self.restore = Some(self.mark());
+        self.applied = None;
+        self.wear(!self.base.reading, self.config.theme.mode);
+        cx.notify();
     }
 
     fn invert_theme(&mut self, _: &InvertTheme, _: &mut Window, cx: &mut Context<Self>) {
@@ -589,13 +617,14 @@ impl Reader {
                 }
                 crate::vault::set(&config);
                 ignored.iter().for_each(|m| self.say(cx, m.clone()));
+                self.looks = ModeLooks::new(&config, &mut self.fonts, self.appearance);
+                // A changed key applies; unchanged, the toggle holds (C171).
+                let changed = config.reading.enabled != self.config.reading.enabled;
+                let reading = if changed { config.reading.enabled } else { self.base.reading };
                 // The current zoom survives a reloaded configuration (C71).
-                self.base = resolve_look(&config, &mut self.fonts, self.appearance);
-                // The inversion applies to the palette the configuration chooses (C87).
-                self.base.palette = shown_palette(config.theme.mode, self.appearance, self.inverted);
+                self.wear(reading, config.theme.mode);
                 // Another theme may show another source (C143).
                 self.designated = None;
-                self.look = self.base.zoomed(self.zoom as f32 / 10.);
                 // A changed key applies; unchanged, the toggle holds (C80).
                 if config.layout.status_bar != self.config.layout.status_bar {
                     self.set_status(config.layout.status_bar, cx);
@@ -1855,6 +1884,7 @@ impl Render for Reader {
             .on_action(cx.listener(Self::zoom_in))
             .on_action(cx.listener(Self::zoom_out))
             .on_action(cx.listener(Self::zoom_reset))
+            .on_action(cx.listener(Self::toggle_reading))
             .on_action(cx.listener(Self::toggle_front_matter))
             .on_action(cx.listener(Self::toggle_status))
             .on_action(cx.listener(Self::toggle_help))
@@ -2398,6 +2428,9 @@ impl Paint<'_> {
                     if let (false, Some(current)) = (*on, found) {
                         let p = self.look.palette;
                         r.background_color = Some(rgb(if current { p.current } else { p.found }).into());
+                        if self.look.reading {
+                            r.color = rgb(p.ink).into();
+                        }
                     }
                     runs.push(r);
                 }
@@ -2772,12 +2805,12 @@ impl Paint<'_> {
             Block::Image { src, alt, dark, width, height, center } => {
                 // In the dark theme, the dark source if the HTML gives one (C73).
                 let src = match dark {
-                    Some(d) if *self.look.palette == crate::look::DARK => d,
+                    Some(d) if self.look.palette.dark => d,
                     _ => src,
                 };
                 let alt_box = {
-                    let (alt, muted) = (alt.clone(), self.look.palette.muted);
-                    move || alt_text(&alt, muted).into_any_element()
+                    let (alt, muted, italics) = (alt.clone(), self.look.palette.muted, !self.look.reading);
+                    move || alt_text(&alt, muted, italics).into_any_element()
                 };
                 // Neither remote, nor device, nor huge file: C39.
                 let resolved = resolve(src, self.dir);
@@ -2965,11 +2998,12 @@ fn copy_label(copied: bool, remote: bool) -> &'static str {
     }
 }
 
-/// What is displayed in place of a remote or missing image.
-fn alt_text(alt: &str, muted: u32) -> gpui::Div {
+/// What is displayed in place of a remote or missing image; in italics, except
+/// in the reading mode (C169).
+fn alt_text(alt: &str, muted: u32, italics: bool) -> gpui::Div {
     let label = alt_label(alt);
     let id = label.clone();
-    div().debug_selector(move || format!("alt:{id}")).text_color(rgb(muted)).italic().child(label)
+    div().debug_selector(move || format!("alt:{id}")).text_color(rgb(muted)).when(italics, |d| d.italic()).child(label)
 }
 
 /// The cursor is decided at painting, from the position of the mouse over
@@ -2999,7 +3033,6 @@ fn link_cursor(
     .size_full()
 }
 
-/// The look of `config`, its font warnings written to stderr.
 /// The column widths of a table too wide for `available`, like
 /// an HTML table (C90): each at least `mins`, at most `ideals`; what
 /// remains beyond the minimums is shared in proportion to what each
@@ -3017,20 +3050,36 @@ fn share(mins: &[f32], ideals: &[f32], available: f32) -> Vec<f32> {
 }
 
 /// The palette chosen by the mode and the appearance (C45), inverted by
-/// Ctrl+I (C87).
-fn shown_palette(mode: config::Mode, appearance: WindowAppearance, inverted: bool) -> &'static crate::look::Palette {
-    let kept = palette(mode, appearance);
-    match (inverted, *kept == crate::look::DARK) {
-        (false, _) => kept,
-        (true, true) => &crate::look::LIGHT,
-        (true, false) => &crate::look::DARK,
-    }
+/// Ctrl+I (C87); that of the reading mode when it is on (C170).
+fn shown_palette(
+    mode: config::Mode,
+    appearance: WindowAppearance,
+    inverted: bool,
+    reading: bool,
+) -> &'static crate::look::Palette {
+    crate::look::themed(palette(mode, appearance).dark != inverted, reading)
 }
 
-fn resolve_look(config: &Config, fonts: &mut FontPicker, appearance: WindowAppearance) -> Look {
-    let (look, warnings) = Look::new(config, fonts, appearance);
-    warnings.iter().for_each(|w| eprintln!("{}", maud_doc::tr!("maud : {w}", "maud: {w}")));
-    look
+/// The looks of a configuration, resolved together: a toggle of the reading
+/// mode repeats no warning (C166).
+struct ModeLooks {
+    ordinary: Look,
+    reading: Look,
+}
+
+impl ModeLooks {
+    /// The looks of `config`, their warnings written to stderr.
+    fn new(config: &Config, fonts: &mut FontPicker, appearance: WindowAppearance) -> Self {
+        let (ordinary, mut warnings) = Look::new(config, fonts, appearance);
+        let (reading, more) = ordinary.reading(config);
+        warnings.extend(more);
+        warnings.iter().for_each(|w| eprintln!("{}", maud_doc::tr!("maud : {w}", "maud: {w}")));
+        ModeLooks { ordinary, reading }
+    }
+
+    fn of(&self, reading: bool) -> &Look {
+        if reading { &self.reading } else { &self.ordinary }
+    }
 }
 
 /// The column of numbers: one per line of the source, from 1 to n.
@@ -3200,11 +3249,17 @@ fn run(
     if style.code && !look.ligatures {
         f.features = FontFeatures::disable_ligatures();
     }
-    f.weight = if style.strong { FontWeight::BOLD } else { weight };
-    if style.emphasis {
+    // In the reading mode, emphasis is in bold, not in italics (C169).
+    let bold = style.strong || (style.emphasis && look.reading);
+    f.weight = if bold { FontWeight::BOLD } else { weight };
+    if style.emphasis && !look.reading {
         f.style = FontStyle::Italic;
     }
+    // In the reading mode, a highlighted text is in ink: the colours of links
+    // and tokens only contrast enough with the page (C170).
+    let highlighted = look.reading && (selected || style.highlight);
     let ink: Hsla = rgb(match (&style.link, style.token) {
+        _ if highlighted => palette.ink,
         (Some(_), _) => palette.link,
         (None, Some(t)) => palette.token(t),
         (None, None) => ink,
