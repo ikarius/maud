@@ -223,6 +223,7 @@ fn c167_reading_look_names_the_embedded_families() {
     assert_eq!(look.body, "Atkinson Hyperlegible Next");
     assert_eq!(look.heading, "Atkinson Hyperlegible Next");
     assert_eq!(look.code, "Atkinson Hyperlegible Mono");
+    assert_eq!(look.heading_weight, 700., "titres : seule graisse grasse embarquée");
     assert!(warnings.is_empty(), "police embarquée dite introuvable : {warnings:?}");
 }
 
@@ -332,7 +333,23 @@ fn c170_reading_palettes_are_aaa() {
             assert!(contrast(p.ink, b) >= 7., "{name} : encre sur {on}, {:.2}:1", contrast(p.ink, b));
         }
     }
+    for (p, slices) in [&READING_LIGHT, &READING_DARK].into_iter().zip(READING_SLICES) {
+        for c in slices {
+            assert!(contrast(p.ink, c) >= 7., "encre sur la part {c:06x}, {:.2}:1", contrast(p.ink, c));
+        }
+    }
     assert!(!READING_LIGHT.dark && READING_DARK.dark);
     let [r, _, b] = [16, 8, 0].map(|s| (READING_LIGHT.background >> s) & 0xff);
     assert!(r > b, "fond clair non teinté : {:06x}", READING_LIGHT.background);
+}
+
+// C175 — asked for outside the reading mode, the embedded family counts as
+// missing unless the system has it: it has no italics.
+#[test]
+fn c175_embedded_fonts_are_not_installed_ones() {
+    let gpui = ["Inter", "Atkinson Hyperlegible Next", "Atkinson Hyperlegible Mono"].map(String::from);
+    let mut installed: HashSet<String> = ["Inter".to_string()].into();
+    assert_eq!(real_fonts(gpui.clone(), Some(&installed)), ["Inter"]);
+    installed.extend(gpui[1..].iter().cloned());
+    assert_eq!(real_fonts(gpui.clone(), Some(&installed)), gpui, "installée : elle sert");
 }

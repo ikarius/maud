@@ -27,10 +27,15 @@ const GPUI_PHANTOMS: &[&str] = &[
 ];
 
 /// The fonts actually present: those of gpui, minus its phantom names that
-/// fontconfig does not know (`installed`); without fontconfig, minus all of them.
+/// fontconfig does not know (`installed`); without fontconfig, minus all of
+/// them. The embedded fonts count as phantoms: they have no italics, so that
+/// outside the reading mode only an installed family serves (C175).
 pub fn real_fonts(gpui: impl IntoIterator<Item = String>, installed: Option<&HashSet<String>>) -> Vec<String> {
     gpui.into_iter()
-        .filter(|n| !GPUI_PHANTOMS.contains(&n.as_str()) || installed.is_some_and(|i| i.contains(n)))
+        .filter(|n| {
+            let phantom = GPUI_PHANTOMS.contains(&n.as_str()) || [fonts::TEXT, fonts::CODE].contains(&n.as_str());
+            !phantom || installed.is_some_and(|i| i.contains(n))
+        })
         .collect()
 }
 
@@ -164,6 +169,23 @@ pub const READING_DARK: Palette = Palette {
     removed: 0xffb3ad,
     alerts: [0x9ecbff, 0x9be8a3, 0xdcc2ff, 0xf0c060, 0xffb3ad],
 };
+
+/// The slices of a pie chart in the reading mode, light then dark: the ink is
+/// written on them, at 7:1 or more (C170).
+pub const READING_SLICES: [[u32; 8]; 2] = [
+    [0x9cc4f0, 0x9ed3a8, 0xcdb0ec, 0xf0c878, 0xf2a9a4, 0xd9b08c, 0x8fd0d0, 0xc8c8c8],
+    [0x1f4f85, 0x1a5430, 0x5a3a8a, 0x664607, 0x862a2a, 0x6e3a14, 0x0f565a, 0x4a4a4a],
+];
+
+/// The palette of a theme, in the reading mode or not.
+pub fn themed(dark: bool, reading: bool) -> &'static Palette {
+    match (reading, dark) {
+        (false, false) => &LIGHT,
+        (false, true) => &DARK,
+        (true, false) => &READING_LIGHT,
+        (true, true) => &READING_DARK,
+    }
+}
 
 impl Palette {
     /// The colour of a code token.
@@ -319,8 +341,9 @@ pub struct Look {
     pub max_width: f32,
     pub line_height: f32,
     pub line_numbers: bool,
-    /// Emphasis in italics; in bold without them (C169).
-    pub italics: bool,
+    /// The look of the reading mode: emphasis in bold instead of italics
+    /// (C169), highlighted text in ink (C170).
+    pub reading: bool,
     pub palette: &'static Palette,
 }
 
@@ -343,7 +366,7 @@ impl Look {
         let d = &defaults.fonts;
         let mut warnings = Vec::new();
         let mut num = |key: &str, value: f32, default: f32, lo: f32, hi: f32| {
-            let (v, warning) = bounded(key, value, default, lo, hi);
+            let (v, warning) = bounded(key, value, default, value.clamp(lo, hi), lo, hi);
             warnings.extend(warning);
             v
         };
@@ -388,7 +411,7 @@ impl Look {
             max_width,
             line_height,
             line_numbers: config.code.line_numbers,
-            italics: true,
+            reading: false,
             palette: palette(config.theme.mode, appearance),
         };
         (look, warnings)
@@ -402,12 +425,7 @@ impl Look {
         let (r, d) = (&config.reading, Reading::default());
         let mut warnings = Vec::new();
         let mut num = |key: &str, value: f32, default: f32, lo: f32, hi: f32| {
-            let within = if value.is_finite() { (lo..=hi).contains(&value) } else { true };
-            let (v, warning) = if within {
-                bounded(key, value, default, lo, hi)
-            } else {
-                (default, Some(outside(key, value, lo, hi, default)))
-            };
+            let (v, warning) = bounded(key, value, default, default, lo, hi);
             warnings.extend(warning);
             v
         };
@@ -424,17 +442,17 @@ impl Look {
             code_size: body_size * 0.875,
             max_width,
             line_height,
-            italics: false,
-            palette: if self.palette.dark { &READING_DARK } else { &READING_LIGHT },
+            reading: true,
+            palette: themed(self.palette.dark, true),
             ..self.clone()
         };
         (look, warnings)
     }
 }
 
-/// `value` if it is finite and within `lo..=hi`; otherwise the default or the
-/// bound, with a warning (C12). `nan` gets through `f32::clamp`: it must be filtered.
-fn bounded(key: &str, value: f32, default: f32, lo: f32, hi: f32) -> (f32, Option<String>) {
+/// `value` if it is finite and within `lo..=hi`; otherwise the default, or
+/// `outside` when out of bounds, with a warning (C12, C171).
+fn bounded(key: &str, value: f32, default: f32, outside: f32, lo: f32, hi: f32) -> (f32, Option<String>) {
     if !value.is_finite() {
         return (
             default,
@@ -444,14 +462,12 @@ fn bounded(key: &str, value: f32, default: f32, lo: f32, hi: f32) -> (f32, Optio
             )),
         );
     }
-    let v = value.clamp(lo, hi);
-    let warning = (v != value).then(|| outside(key, value, lo, hi, v));
-    (v, warning)
-}
-
-fn outside(key: &str, value: f32, lo: f32, hi: f32, used: f32) -> String {
-    maud_doc::tr!(
-        "`{key}` = {value} hors de {lo}..{hi} : {used} à la place",
-        "`{key}` = {value} outside {lo}..{hi}: using {used} instead"
-    )
+    if (lo..=hi).contains(&value) {
+        return (value, None);
+    }
+    let warning = maud_doc::tr!(
+        "`{key}` = {value} hors de {lo}..{hi} : {outside} à la place",
+        "`{key}` = {value} outside {lo}..{hi}: using {outside} instead"
+    );
+    (outside, Some(warning))
 }

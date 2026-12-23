@@ -5192,7 +5192,7 @@ fn c169_no_italics_in_the_reading_mode(cx: &mut TestAppContext) {
         (f.style, f.weight)
     };
     let alt = |cx: &mut VisualTestContext| {
-        let italics = reader.read_with(cx, |r, _| r.look.italics);
+        let italics = reader.read_with(cx, |r, _| !r.look.reading);
         super::alt_text("x", 0, italics).text_style().as_ref().and_then(|s| s.font_style)
     };
     assert_eq!(face(cx), (FontStyle::Italic, FontWeight::NORMAL), "témoin : italique");
@@ -5279,18 +5279,59 @@ fn c171_reading_enabled_on_opening_and_on_reload(cx: &mut TestAppContext) {
     assert_eq!(body(cx).0, inter, "clé changée non appliquée");
 }
 
-// C174 — when only the line height changes, the heights of the page are made
-// again: the total follows.
+// C174 — when one setting alone changes, the heights of the page are made
+// again, the total follows; a theme change keeps them.
 #[gpui::test]
-fn c174_line_height_alone_remakes_the_heights(cx: &mut TestAppContext) {
-    let (reader, cx) = open_doc(cx, &sections(40, ""));
+fn c174_a_single_setting_remakes_the_heights(cx: &mut TestAppContext) {
+    let code = "```\nun\ndeux\ntrois\nquatre\n```\n\n".repeat(60);
+    let (reader, cx) = open_doc(cx, &format!("{}{code}", sections(40, "")));
     let total = |cx: &mut VisualTestContext| {
         cx.run_until_parked();
-        reader.read_with(cx, |r, _| (f32::from(r.scroll.max_offset().height), r.scroll.made_for))
+        reader.read_with(cx, |r, _| f32::from(r.scroll.max_offset().height))
     };
-    let (before, made) = total(cx);
-    reader.update(cx, |r, cx| r.reload(parse_config("[layout]\nline_height = 3"), cx));
-    let (after, remade) = total(cx);
-    assert_ne!(made, remade, "table des hauteurs gardée");
-    assert!(after > before * 1.3, "hauteurs périmées : {before} → {after}");
+    let before = total(cx);
+    for config in ["[layout]\nline_height = 3", "[fonts.code]\nsize = 40"] {
+        reader.update(cx, |r, cx| r.reload(parse_config(config), cx));
+        let after = total(cx);
+        assert!(after > before * 1.2, "{config} : hauteurs périmées, {before} → {after}");
+        reader.update(cx, |r, cx| r.reload(parse_config(""), cx));
+        assert!((total(cx) - before).abs() < 1., "{config} : retour aux défauts");
+    }
+    let made = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        reader.read_with(cx, |r, _| r.scroll.made_for.clone())
+    };
+    let kept = made(cx);
+    cx.simulate_keystrokes("ctrl-i");
+    assert_eq!(made(cx), kept, "un changement de thème refait la page");
+}
+
+// C170 — in the reading mode, a link selected, found or in `==highlight==` is
+// in ink, still underlined; control: in its colour elsewhere, and in the
+// ordinary mode.
+#[gpui::test]
+fn c170_highlighted_text_is_in_ink(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, "Un [lien](https://x.org) ici.");
+    let link = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        let run = drawn(&reader, cx, 0)[1].clone();
+        assert!(run.underline.is_some(), "lien non souligné");
+        run.color
+    };
+    cx.simulate_keystrokes("ctrl-a");
+    assert_eq!(link(cx), rgb(LIGHT.link).into(), "témoin : mode ordinaire");
+    cx.simulate_keystrokes("ctrl-l");
+    assert_eq!(link(cx), rgb(READING_LIGHT.ink).into(), "lien sélectionné");
+    reader.update(cx, |r, cx| {
+        r.selection = Default::default();
+        cx.notify();
+    });
+    assert_eq!(link(cx), rgb(READING_LIGHT.link).into(), "témoin : lien ordinaire");
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("lien");
+    assert_eq!(link(cx), rgb(READING_LIGHT.ink).into(), "lien trouvé");
+    let l = reader.read_with(cx, |r, _| r.look.clone());
+    let marked = Style { highlight: true, ..Style::default() };
+    let muted = run(1, &marked, FontWeight::NORMAL, false, READING_LIGHT.muted, &"x".into(), &l);
+    assert_eq!(muted.color, rgb(READING_LIGHT.ink).into(), "surligné dans une citation");
 }

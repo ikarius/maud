@@ -148,8 +148,9 @@ ordinary look; the view stays on the same section. In this mode:
 - the text is larger (20 px), the lines further apart (1.8) and shorter (60
   characters);
 - nothing is in italics: emphasis is in bold;
-- the colors are more contrasted, 7:1 at least (WCAG AAA) for every text, on a
-  cream page in the light theme.
+- the colors are more contrasted: 7:1 at least (WCAG AAA) for the text, the
+  links and the code, selected or found by a search included. In the light
+  theme, the page is cream.
 
 The theme (Ctrl+I) and the zoom work as elsewhere. The `[reading]` section of
 the [configuration](#configuration) sets the sizes, and opens Maud directly in

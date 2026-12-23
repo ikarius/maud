@@ -150,8 +150,9 @@ l'aspect ordinaire ; la vue reste sur la même section. Dans ce mode :
 - le texte est plus grand (20 px), les lignes plus espacées (1,8) et plus
   courtes (60 caractères) ;
 - rien n'est en italique : l'emphase est en gras ;
-- les couleurs sont plus contrastées, 7:1 au moins (WCAG AAA) pour chaque
-  texte, sur une page crème en thème clair.
+- les couleurs sont plus contrastées : 7:1 au moins (WCAG AAA) pour le texte,
+  les liens et le code, même sélectionnés ou trouvés par une recherche. En
+  thème clair, la page est crème.
 
 Le thème (Ctrl+I) et le zoom marchent comme ailleurs. La section `[reading]`
 de la [configuration](#configuration) règle les tailles, et ouvre Maud

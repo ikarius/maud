@@ -9,7 +9,7 @@ use gpui::RenderImage;
 use maud_doc::raster::Raster;
 use maud_doc::{diagram, math};
 
-use crate::look::Look;
+use crate::look::{Look, READING_SLICES};
 
 /// What there is to render, with what describes it entirely.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -83,6 +83,7 @@ pub struct Pictures {
 /// The colours and font of the diagram, drawn from the look (C18).
 pub fn look(l: &Look) -> diagram::Look {
     let p = l.palette;
+    let series = [p.alerts[0], p.alerts[1], p.alerts[2], p.alerts[3], p.alerts[4], p.ty, p.tag, p.constant];
     diagram::Look {
         font: l.body.to_string(),
         background: p.background,
@@ -91,7 +92,8 @@ pub fn look(l: &Look) -> diagram::Look {
         node: p.code_background,
         panel: p.header_background,
         rule: p.rule,
-        series: [p.alerts[0], p.alerts[1], p.alerts[2], p.alerts[3], p.alerts[4], p.ty, p.tag, p.constant],
+        series,
+        slices: if l.reading { READING_SLICES[usize::from(p.dark)] } else { series },
     }
 }
 
@@ -183,6 +185,12 @@ mod tests {
         assert_eq!(l.background, 0x0d1117);
         assert_eq!((l.node, l.panel, l.rule), (DARK.code_background, DARK.header_background, DARK.rule));
         assert_eq!(look(&reader_look(&LIGHT)).background, LIGHT.background);
+        assert_eq!(l.slices, l.series, "parts du mode ordinaire");
+        // C170 — those of the reading mode, in each theme.
+        for (palette, slices) in [(&LIGHT, READING_SLICES[0]), (&DARK, READING_SLICES[1])] {
+            let (reading, _) = reader_look(palette).reading(&crate::config::Config::default());
+            assert_eq!(look(&reading).slices, slices);
+        }
     }
 
     // C51 — the key changes with the source, the look and the scale.

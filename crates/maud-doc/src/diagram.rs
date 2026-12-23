@@ -26,6 +26,8 @@ pub struct Look {
     pub rule: u32,
     /// The series colors (pie charts, git branches).
     pub series: [u32; 8],
+    /// The slices of a pie chart, under the ink of their percentages (C170).
+    pub slices: [u32; 8],
 }
 
 fn hex(c: u32) -> String {
@@ -36,7 +38,7 @@ fn hex(c: u32) -> String {
 fn theme(look: &Look) -> Theme {
     let (bg, ink, muted, node, panel, rule) =
         (hex(look.background), hex(look.ink), hex(look.muted), hex(look.node), hex(look.panel), hex(look.rule));
-    let series = look.series.map(hex);
+    let (series, slices) = (look.series.map(hex), look.slices.map(hex));
     let mut t = Theme::modern();
     // Inserted as is into an SVG attribute: nothing that closes or escapes it.
     let font: String = look.font.chars().filter(|c| !matches!(c, '"' | '\'' | '&' | '<' | '>')).collect();
@@ -67,7 +69,7 @@ fn theme(look: &Look) -> Theme {
     t.git_tag_label_color = ink.clone();
     t.git_tag_label_background = panel.clone();
     t.git_tag_label_border = rule.clone();
-    t.pie_colors = std::array::from_fn(|i| series[i % series.len()].clone());
+    t.pie_colors = std::array::from_fn(|i| slices[i % slices.len()].clone());
     t.pie_title_text_color = ink.clone();
     t.pie_section_text_color = ink.clone();
     t.pie_legend_text_color = ink.clone();

@@ -10,13 +10,14 @@ All notable changes to Maud are documented in this file. The format follows
 
 - A reading mode for low vision, toggled by Ctrl+L: the document in Atkinson
   Hyperlegible Next and Mono, which come with Maud, larger, with more space
-  between lines, no italics, and every text at a contrast of 7:1 or more. The
+  between lines, no italics, and text, links and code at a contrast of 7:1 or
+  more. The
   `[reading]` section of the configuration sets it, and opens Maud in it.
 
 ### Fixed
 
-- A configuration reloaded with only another `line_height` lays the page out
-  again: scrolling no longer relies on the previous heights.
+- A configuration reloaded with only another `line_height` or code size lays
+  the page out again: scrolling no longer relies on the previous heights.
 
 ## [0.4.0] - 2026-12-14
 
