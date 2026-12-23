@@ -262,6 +262,15 @@ fn c168_reading_sizes() {
     let (look, warnings) = reading("[reading]\nbody_size = 28\nline_height = 2\nmax_width = 45\n");
     assert_eq!(sizes(&look), (28., 2., 45.));
     assert!(warnings.is_empty(), "{warnings:?}");
+    // Never smaller than the ordinary text, unless `[reading]` says so.
+    let large = "[fonts]\nbody = { size = 28 }\ncode = { size = 30 }\n";
+    let (look, _) = reading(large);
+    assert_eq!(look.body_size, 28., "corps rapetissé");
+    assert_eq!(look.code_size, 30., "code rapetissé");
+    let (look, _) = reading(&format!("{large}[reading]\nbody_size = 16\n"));
+    assert_eq!((look.body_size, look.code_size), (16., 14.), "valeur explicite ignorée");
+    let (look, warnings) = reading(&format!("{large}[reading]\nbody_size = 100\n"));
+    assert_eq!((look.body_size, warnings.len()), (28., 1), "hors bornes : la valeur du mode");
 }
 
 // C171 — out of bounds or not finite, a value of `[reading]` takes that of the

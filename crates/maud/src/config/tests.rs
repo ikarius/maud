@@ -193,9 +193,9 @@ fn c154_obsidian_keys() {
 #[test]
 fn c171_reading_keys() {
     let (c, ignored) = ok("");
-    assert_eq!(c.reading, Reading { enabled: false, body_size: 20., line_height: 1.8, max_width: 60. });
+    assert_eq!(c.reading, Reading { enabled: false, body_size: None, line_height: 1.8, max_width: 60. });
     assert!(ignored.is_empty());
     let (c, ignored) = ok("[reading]\nenabled = true\nbody_size = 24\nline_height = 2\nmax_width = 50\n");
-    assert_eq!(c.reading, Reading { enabled: true, body_size: 24., line_height: 2., max_width: 50. });
+    assert_eq!(c.reading, Reading { enabled: true, body_size: Some(24.), line_height: 2., max_width: 50. });
     assert!(ignored.is_empty(), "{ignored:?}");
 }

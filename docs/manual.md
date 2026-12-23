@@ -145,8 +145,8 @@ ordinary look; the view stays on the same section. In this mode:
 - the text is in **Atkinson Hyperlegible Next** and the code in **Atkinson
   Hyperlegible Mono**, fonts drawn by the Braille Institute so that letters are
   not mistaken for one another. They come with Maud: nothing to install;
-- the text is larger (20 px), the lines further apart (1.8) and shorter (60
-  characters);
+- the text is larger (20 px, or your own size if it is already larger), the
+  lines further apart (1.8) and shorter (60 characters);
 - nothing is in italics: emphasis is in bold;
 - the colors are more contrasted: 7:1 at least (WCAG AAA) for the text, the
   links and the code, selected or found by a search included. In the light
@@ -301,7 +301,7 @@ mode = "auto"         # auto (follows the system) | light | dark
 
 [reading]             # the reading mode, for low vision
 enabled     = false   # in this mode when opening; Ctrl+L toggles
-body_size   = 20      # in px; the code follows
+body_size   = 20      # in px; the code follows. Absent: 20, or [fonts] sizes if larger
 line_height = 1.8
 max_width   = 60      # in characters
 

@@ -147,8 +147,8 @@ l'aspect ordinaire ; la vue reste sur la même section. Dans ce mode :
   Hyperlegible Mono**, des polices dessinées par le Braille Institute pour
   qu'on ne confonde pas les lettres. Elles viennent avec Maud : rien à
   installer ;
-- le texte est plus grand (20 px), les lignes plus espacées (1,8) et plus
-  courtes (60 caractères) ;
+- le texte est plus grand (20 px, ou votre taille si elle l'est déjà plus), les
+  lignes plus espacées (1,8) et plus courtes (60 caractères) ;
 - rien n'est en italique : l'emphase est en gras ;
 - les couleurs sont plus contrastées : 7:1 au moins (WCAG AAA) pour le texte,
   les liens et le code, même sélectionnés ou trouvés par une recherche. En
@@ -306,7 +306,7 @@ mode = "auto"         # auto (suit le système) | light | dark
 
 [reading]             # le mode lecture, pour la basse vision
 enabled     = false   # dans ce mode à l'ouverture ; Ctrl+L bascule
-body_size   = 20      # en px ; le code suit
+body_size   = 20      # en px ; le code suit. Absente : 20, ou les tailles de [fonts] si plus grandes
 line_height = 1.8
 max_width   = 60      # en caractères
 

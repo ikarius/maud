@@ -347,6 +347,9 @@ pub struct Look {
     pub palette: &'static Palette,
 }
 
+/// The body of the reading mode, in px (C168).
+const READING_SIZE: f32 = 20.;
+
 /// Gives gpui the fonts of the reading mode, whatever the system has (C167).
 pub fn embed_fonts(text: &gpui::TextSystem) -> Result<(), String> {
     text.add_fonts(fonts::FILES.iter().map(|f| std::borrow::Cow::Borrowed(*f)).collect()).map_err(|e| e.to_string())
@@ -429,7 +432,12 @@ impl Look {
             warnings.extend(warning);
             v
         };
-        let body_size = num("reading.body_size", r.body_size, d.body_size, 8., 48.);
+        // The mode never shrinks a text, unless told to (C168).
+        let largest = self.body_size.max(READING_SIZE);
+        let body_size = num("reading.body_size", r.body_size.unwrap_or(largest), largest, 8., 48.);
+        // The proportion of the ordinary defaults, 14 for 16.
+        let code_size = body_size * 0.875;
+        let code_size = if r.body_size.is_some() { code_size } else { code_size.max(self.code_size) };
         let line_height = num("reading.line_height", r.line_height, d.line_height, 1., 3.);
         let max_width = num("reading.max_width", r.max_width, d.max_width, 20., 400.);
         let look = Look {
@@ -438,8 +446,7 @@ impl Look {
             heading: fonts::TEXT.into(),
             heading_weight: 700.,
             code: fonts::CODE.into(),
-            // The proportion of the ordinary defaults, 14 for 16.
-            code_size: body_size * 0.875,
+            code_size,
             max_width,
             line_height,
             reading: true,

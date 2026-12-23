@@ -201,7 +201,8 @@ pub enum Mode {
 pub struct Reading {
     /// In the mode on opening; Ctrl+L toggles (C166, C171).
     pub enabled: bool,
-    pub body_size: f32,
+    /// Absent: that of the mode, or the ordinary one if it is larger (C168).
+    pub body_size: Option<f32>,
     pub line_height: f32,
     /// In characters of its body font.
     pub max_width: f32,
@@ -209,7 +210,7 @@ pub struct Reading {
 
 impl Default for Reading {
     fn default() -> Self {
-        Reading { enabled: false, body_size: 20., line_height: 1.8, max_width: 60. }
+        Reading { enabled: false, body_size: None, line_height: 1.8, max_width: 60. }
     }
 }
 
