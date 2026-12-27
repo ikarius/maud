@@ -29,6 +29,7 @@ use maud_doc::lang::tr;
 mod frame;
 mod help;
 mod images;
+mod link;
 mod nav;
 mod page;
 mod play;
@@ -290,9 +291,8 @@ pub struct Reader {
     toc: bool,
     /// The open search, if there is one (C61).
     search: Option<Search>,
-    /// The mouse was over a followed link at the last move: when that
-    /// changes, the window redraws and the cursor is decided (C67).
-    over_link: bool,
+    /// The link under the mouse, and its label (C176).
+    hover: Option<link::Hover>,
     /// In tests: the imposed decorations (the test window has none), the
     /// requests made to the windowing system, the cursor requested.
     #[cfg(test)]
@@ -530,7 +530,7 @@ impl Reader {
             focus,
             toc: false,
             search: None,
-            over_link: false,
+            hover: None,
             #[cfg(test)]
             decorations: None,
             #[cfg(test)]
@@ -1156,14 +1156,6 @@ impl Reader {
         if self.dragging && event.pressed_button == Some(MouseButton::Left) {
             self.selection.head = self.pos_at(event.position);
             cx.notify();
-        }
-        // A hand over a link (C67); during a drag, nothing changes.
-        if !self.dragging && !self.layouts.is_empty() {
-            let over = self.link_at(event.position).is_some_and(|url| self.follows(&url));
-            if over != self.over_link {
-                self.over_link = over;
-                cx.notify();
-            }
         }
     }
 
@@ -1922,6 +1914,7 @@ impl Render for Reader {
                 #[cfg(test)]
                 self.cursor.clone(),
             ))
+            .children(self.link_label(window))
             .when(self.toc, |d| d.child(self.toc_panel(look, cx)))
             .when_some(self.search.as_ref(), |d, s| d.child(Self::search_bar(s, look)))
             .when(self.status, |d| d.child(self.status_bar(round, cx)))
@@ -3008,8 +3001,9 @@ fn alt_text(alt: &str, muted: u32, italics: bool) -> gpui::Div {
 
 /// The cursor is decided at painting, from the position of the mouse over
 /// the leaves of this frame: a hand over a link a click would follow,
-/// even just after a scroll or a jump (C67). In tests, `seen` records
-/// the value passed to gpui.
+/// even just after a scroll or a jump (C67). Its area is that of the page,
+/// panels aside: there, the mouse says which link it is on (C176, C180). In
+/// tests, `seen` records the value passed to gpui.
 fn link_cursor(
     reader: gpui::Entity<Reader>,
     #[cfg(test)] seen: std::rc::Rc<std::cell::Cell<CursorStyle>>,
@@ -3018,13 +3012,32 @@ fn link_cursor(
         |bounds, window, _| window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal),
         move |_, hitbox, window, cx| {
             let r = reader.read(cx);
-            let over = !r.dragging && r.link_at(window.mouse_position()).is_some_and(|url| r.follows(&url));
+            let url = if r.dragging { None } else { r.link_at(window.mouse_position()) };
+            let over = url.as_deref().is_some_and(|url| r.follows(url));
+            if r.left_link(url.as_deref().filter(|_| hitbox.is_hovered(window))) {
+                let reader = reader.clone();
+                cx.defer(move |cx| reader.update(cx, |r, cx| r.leave_link(cx)));
+            }
             let style = if over { CursorStyle::PointingHand } else { CursorStyle::Arrow };
             #[cfg(test)]
             seen.set(style);
             if over {
                 window.set_cursor_style(style, &hitbox);
             }
+            let moved = reader.clone();
+            window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
+                if phase == DispatchPhase::Bubble {
+                    moved.update(cx, |r, cx| match hitbox.is_hovered(window) {
+                        true => r.point_at(e.position, window.viewport_size(), cx),
+                        false => r.leave_link(cx),
+                    });
+                }
+            });
+            window.on_mouse_event(move |_: &gpui::MouseExitEvent, phase, _, cx| {
+                if phase == DispatchPhase::Bubble {
+                    reader.update(cx, |r, cx| r.leave_link(cx));
+                }
+            });
         },
     )
     .absolute()

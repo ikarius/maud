@@ -88,7 +88,10 @@ pub(super) const HELP: &[(&[&str], (&str, &str), (&str, &str))] = &[
     (
         &[],
         ("clic sur un lien", "click a link"),
-        ("l'ouvrir ; un autre .md s'ouvre ici", "open it; another .md opens here"),
+        (
+            "l'ouvrir ; un autre .md s'ouvre ici ; s'y arrêter : voir où il mène",
+            "open it; another .md opens here; rest on it: see where it leads",
+        ),
     ),
     (&[], ("déposer un fichier .md", "drop a .md file"), ("l'ouvrir ici", "open it here")),
     (

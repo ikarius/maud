@@ -108,6 +108,14 @@ as text, and a message says so.
 
 The cursor turns into a hand when hovering over a link.
 
+Rest the mouse on a link and a small label, at the bottom left of the page,
+says **where it leads**: the site first, then the rest of the address; the
+heading (`§ Zoom`); the file; the text of a footnote. `http://` is shown,
+`https://` only for a site named like a file (`https://setup.md`). A link that a click does not follow says why: "not found",
+"Maud only opens Markdown". The label is on the right when the mouse is in the
+left corner. The site shown is the one the browser goes to: for
+`https://github.com@example.org`, `example.org`.
+
 **Alt+←** / **Alt+→** (or Ctrl+←, Ctrl+→, or the mouse back/forward buttons)
 go back to the previous, next document, at the place where it was being
 read.

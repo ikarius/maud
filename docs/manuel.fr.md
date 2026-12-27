@@ -109,6 +109,15 @@ copie le chemin de l'image en texte, et un message le dit.
 
 Le curseur devient une main au survol d'un lien.
 
+Arrêtez la souris sur un lien : une petite étiquette, en bas à gauche de la
+page, dit **où il mène** : le site d'abord, puis le reste de l'adresse ; le
+titre (`§ Zoom`) ; le fichier ; le texte d'une note de bas de page. `http://`
+est montré, `https://` seulement pour un site au nom de fichier
+(`https://setup.md`). Un lien qu'un clic ne suit pas dit
+pourquoi : « introuvable », « Maud n'ouvre que le Markdown ». L'étiquette passe
+à droite quand la souris est dans le coin gauche. Le site montré est celui où
+ira le navigateur : pour `https://github.com@example.org`, `example.org`.
+
 **Alt+←** / **Alt+→** (ou Ctrl+←, Ctrl+→, ou les boutons précédent/suivant de
 la souris) reviennent au document précédent, suivant, à l'endroit où on le
 lisait.

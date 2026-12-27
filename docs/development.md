@@ -145,7 +145,7 @@ goes into the manuals' TOML block, with its default.
 | `crates/maud/src/view.rs` | the window: rendering, actions, shortcuts (`bind_keys`), links, history, zoom |
 | `crates/maud/src/view/page.rs` | the virtualised page: a `gpui::list`, one element per block, a table of estimated then measured heights, jumps |
 | `crates/maud/src/view/nav.rs` | keyboard movement, the current section, the position bar |
-| `crates/maud/src/view/` | also `frame.rs` (GNOME decorations), `status.rs` (status bar), `help.rs` (Ctrl+H sheet), `welcome.rs` (start page, Ctrl+O), `tests.rs` |
+| `crates/maud/src/view/` | also `frame.rs` (GNOME decorations), `status.rs` (status bar), `help.rs` (Ctrl+H sheet), `link.rs` (where a link leads), `welcome.rs` (start page, Ctrl+O), `tests.rs` |
 | `crates/maud/src/config.rs`, `look.rs` | TOML configuration, bounds, palettes |
 | `crates/maud/src/pictures.rs` | the cache of rendered diagrams and formulas |
 | `patches/xattr-0.2.3` | a one-line fix to a gpui 0.2.2 dependency (`ENOATTR` missing from the libc on Linux) |

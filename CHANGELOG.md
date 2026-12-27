@@ -14,6 +14,9 @@ All notable changes to Maud are documented in this file. The format follows
   more. The
   `[reading]` section of the configuration sets it, and opens Maud in it.
 
+- Rest the mouse on a link, and a small label at the bottom of the page says
+  where it leads, or why a click would not follow it.
+
 ### Fixed
 
 - A configuration reloaded with only another `line_height` or code size lays
