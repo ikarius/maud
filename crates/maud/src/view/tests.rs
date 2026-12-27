@@ -5335,3 +5335,232 @@ fn c170_highlighted_text_is_in_ink(cx: &mut TestAppContext) {
     let muted = run(1, &marked, FontWeight::NORMAL, false, READING_LIGHT.muted, &"x".into(), &l);
     assert_eq!(muted.color, rgb(READING_LIGHT.ink).into(), "surligné dans une citation");
 }
+
+/// The label of the hovered link, as (lead, rest).
+fn label(reader: &Entity<Reader>, cx: &mut VisualTestContext) -> Option<(String, String)> {
+    cx.run_until_parked();
+    reader.read_with(cx, |r, _| {
+        r.hover.as_ref().and_then(|h| h.label.as_ref()).map(|l| (format!("{}{}", l.scheme, l.lead), l.rest.clone()))
+    })
+}
+
+fn wait(cx: &mut VisualTestContext, ms: u64) {
+    cx.run_until_parked();
+    cx.executor().advance_clock(std::time::Duration::from_millis(ms));
+    cx.run_until_parked();
+}
+
+/// Rests the mouse on the link `text` of leaf 0.
+fn rest_on(reader: &Entity<Reader>, cx: &mut VisualTestContext, text: &str) -> Option<(String, String)> {
+    let p = on_text(reader, cx, 0, text);
+    cx.simulate_mouse_move(p, None, Modifiers::none());
+    wait(cx, 300);
+    label(reader, cx)
+}
+
+fn says(lead: &str, rest: &str) -> Option<(String, String)> {
+    Some((lead.to_owned(), rest.to_owned()))
+}
+
+// C176 — the label shows once the mouse has rested 300 ms on a link, and goes
+// as soon as it leaves; another link starts the delay again.
+#[gpui::test]
+fn c176_label_after_a_rest(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, LINKS);
+    let [site, mail, plain] = ["le site", "écrire", "Voir"].map(|t| on_text(&reader, cx, 0, t));
+    let to = |cx: &mut VisualTestContext, p| cx.simulate_mouse_move(p, None, Modifiers::none());
+    to(cx, site);
+    wait(cx, 299);
+    assert_eq!(label(&reader, cx), None, "montrée trop tôt");
+    wait(cx, 1);
+    assert_eq!(label(&reader, cx), says("x.org", ""), "jamais montrée");
+    to(cx, site + point(px(2.), px(0.)));
+    assert_eq!(label(&reader, cx), says("x.org", ""), "retirée sur le même lien");
+    to(cx, plain);
+    assert_eq!(label(&reader, cx), None, "restée hors du lien");
+    // From one link to the other, in passing: the delay counts from the last.
+    to(cx, site);
+    wait(cx, 200);
+    to(cx, mail);
+    wait(cx, 200);
+    assert_eq!(label(&reader, cx), None, "délai non relancé");
+    wait(cx, 100);
+    assert_eq!(label(&reader, cx), says("a@b.c", ""));
+}
+
+// C178, C179 — each kind of link says where it leads, or why it leads nowhere.
+#[gpui::test]
+fn c178_c179_what_the_label_says(cx: &mut TestAppContext) {
+    let dir = scratch("destination");
+    std::fs::create_dir_all(dir.join("sous dossier")).unwrap();
+    std::fs::write(dir.join("sous dossier/autre.md"), "# A").unwrap();
+    std::fs::write(dir.join("script.txt"), "x").unwrap();
+    std::fs::create_dir_all(dir.join("dossier.md")).unwrap();
+    std::fs::write(dir.join("Note: plan.md"), "# B").unwrap();
+    let md = "[titre](#la-suite) [fichier](sous%20dossier/autre.md) [ancre](sous%20dossier/autre.md#a%20b) \
+              [courriel](MAILTO:a@b.c?subject=x&cc=d@e.f) [schéma](Note:%20plan.md) [web](https://x.org/a) [perdu](#absent) [parti](abs%20ent.md) \
+              [texte](script.txt) [dossier](sous%20dossier) [piège](dossier.md) [ftp](ftp://x.org/a) [vide]() note[^n]\n\n\
+              ## La *suite*\n\nFin.\n\n[^n]: Le texte\n    de la note.";
+    let (reader, cx) = open_doc(cx, md);
+    reader.update(cx, |r, _| r.dir = dir.clone());
+    let cases = [
+        ("titre", "§", " La suite"),
+        ("fichier", "sous dossier/autre.md", ""),
+        ("ancre", "sous dossier/autre.md", " § a b"),
+        ("courriel", "a@b.c", ", d@e.f"),
+        ("schéma", "Note: plan.md", ""),
+        ("web", "x.org", "/a"),
+        ("perdu", "#absent", " : introuvable"),
+        ("parti", "abs ent.md", " : introuvable"),
+        ("texte", "script.txt", " : Maud n'ouvre que le Markdown"),
+        ("dossier", "sous dossier", " : Maud n'ouvre que le Markdown"),
+        ("piège", "dossier.md", " : Maud n'ouvre que le Markdown"),
+        ("ftp", "ftp://x.org/a", " : lien non suivi"),
+        ("vide", "lien vide", ""),
+    ];
+    for (text, lead, rest) in cases {
+        assert_eq!(rest_on(&reader, cx, text), says(lead, rest), "lien {text}");
+    }
+    let note = reader.read_with(cx, |r, _| {
+        let spans = &r.doc.text(0).spans;
+        spans.iter().find(|s| s.style.link.as_deref() == Some("#fn-n")).expect("appel de note").range.start + 1
+    });
+    let p = at(&reader, cx, 0, note);
+    cx.simulate_mouse_move(p, None, Modifiers::none());
+    wait(cx, 300);
+    let (lead, rest) = label(&reader, cx).expect("étiquette de la note");
+    assert!(lead == "note" && rest.starts_with(" Le texte"), "note : {lead:?} {rest:?}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// C178 — a [[link]]: the name a click looks for, as written, and its heading,
+// without looking for it.
+#[gpui::test]
+fn c178_wikilink_label(cx: &mut TestAppContext) {
+    let root = vault("wiki-label", &[("index.md", b"Voir [[Absente%20x#Un titre|ici]].")]);
+    let (reader, cx) = open_in_vault(cx, &root, "index.md");
+    assert_eq!(rest_on(&reader, cx, "ici"), says("Absente%20x", " § un-titre"));
+    std::fs::remove_dir_all(&root).ok();
+}
+
+// C180 — no label during a drag, under a panel, once the mouse has left the
+// window, or once the page has moved or changed under it.
+#[gpui::test]
+fn c180_no_label_when_the_link_is_not_pointed_at(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, &format!("{LINKS}\n\n{}", sections(20, "")));
+    let site = on_text(&reader, cx, 0, "le site");
+    let shown = says("x.org", "");
+    let plain = on_text(&reader, cx, 0, "Voir");
+    // Drag.
+    cx.simulate_mouse_down(plain, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(site, Some(MouseButton::Left), Modifiers::none());
+    wait(cx, 300);
+    assert_eq!(label(&reader, cx), None, "pendant un glisser");
+    cx.simulate_mouse_up(site, MouseButton::Left, Modifiers::none());
+    // Out of the window.
+    assert_eq!(rest_on(&reader, cx, "le site"), shown, "témoin");
+    cx.simulate_event(gpui::MouseExitEvent { position: site, pressed_button: None, modifiers: Modifiers::none() });
+    assert_eq!(label(&reader, cx), None, "souris sortie de la fenêtre");
+    // Under the help sheet, opened over the label, then moved on.
+    assert_eq!(rest_on(&reader, cx, "le site"), shown, "témoin");
+    cx.simulate_keystrokes("ctrl-h");
+    assert_eq!(label(&reader, cx), None, "fiche ouverte par-dessus");
+    cx.simulate_mouse_move(site + point(px(2.), px(0.)), None, Modifiers::none());
+    wait(cx, 300);
+    assert_eq!(label(&reader, cx), None, "sous la fiche");
+    cx.simulate_keystrokes("ctrl-h");
+    // Scrolled away from the still mouse.
+    assert_eq!(rest_on(&reader, cx, "écrire"), says("a@b.c", ""), "témoin");
+    cx.simulate_keystrokes("pagedown");
+    assert_eq!(label(&reader, cx), None, "page défilée");
+    cx.simulate_keystrokes("home");
+    // Another document, the same link at the same place.
+    assert_eq!(rest_on(&reader, cx, "le site"), shown, "témoin");
+    reader.update(cx, |r, cx| r.reload_doc(Ok(maud_doc::parse(&format!("{LINKS}\n\nAutre."))), cx));
+    assert_eq!(label(&reader, cx), None, "document changé");
+}
+
+// C181 — at the bottom left, above the status bar, beside the open table of
+// contents; at the right when the mouse is in that corner. The page does not
+// move, and a link under the label still opens.
+#[gpui::test]
+fn c181_label_place(cx: &mut TestAppContext) {
+    let lines = "[lien](https://x.org/a) et la suite du texte.\\\n".repeat(80);
+    let (reader, cx) = open_doc(cx, &format!("{lines}fin."));
+    let view = cx.update(|window, _| window.viewport_size());
+    let place = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        cx.debug_bounds("link-label").expect("étiquette non dessinée")
+    };
+    let line = |reader: &Entity<Reader>, cx: &mut VisualTestContext, y: Pixels| {
+        // The link of the first line at or below `y`.
+        reader.read_with(cx, |r, _| {
+            let l = r.layouts[0].as_ref().unwrap();
+            let text = &r.doc.text(0).content;
+            let starts = text.match_indices("lien").map(|(i, _)| i + 1);
+            let p = starts.filter_map(|i| l.position_for_index(i)).find(|p| p.y >= y).expect("ligne");
+            point(p.x + px(1.), p.y + l.line_height() / 2.)
+        })
+    };
+    let rest = |cx: &mut VisualTestContext, p| {
+        cx.simulate_mouse_move(p, None, Modifiers::none());
+        wait(cx, 300);
+    };
+    let top = line(&reader, cx, px(0.));
+    let before = reader.read_with(cx, |r, _| r.layouts[0].as_ref().unwrap().bounds());
+    rest(cx, top);
+    let b = place(cx);
+    assert!(b.left() == px(8.) && b.bottom() == view.height - px(8.), "pas en bas à gauche : {b:?}");
+    assert_eq!(reader.read_with(cx, |r, _| r.layouts[0].as_ref().unwrap().bounds()), before, "la page a bougé");
+    cx.simulate_keystrokes("ctrl-b");
+    rest(cx, top + point(px(1.), px(0.)));
+    let bar = cx.debug_bounds("status").expect("barre");
+    assert_eq!(place(cx).bottom(), bar.top() - px(8.), "sur la barre de statut");
+    cx.simulate_keystrokes("ctrl-b ctrl-t");
+    cx.run_until_parked();
+    let top = line(&reader, cx, px(0.));
+    rest(cx, top);
+    assert_eq!(place(cx).left(), px(super::TOC_WIDTH + 8.), "sur la table des matières");
+    cx.simulate_keystrokes("ctrl-t");
+    // Narrow, the links are in the corner: the label goes to the other side.
+    cx.simulate_resize(gpui::size(px(600.), px(500.)));
+    cx.run_until_parked();
+    let low = line(&reader, cx, px(500. - 45.));
+    rest(cx, low);
+    let b = place(cx);
+    assert!(b.left() >= px(300.) && b.right() <= px(600.), "sous la souris : {b:?}, souris {low:?}");
+    // A link covered by the label: the click goes through.
+    let high = line(&reader, cx, px(0.));
+    rest(cx, high);
+    let b = place(cx);
+    let under = reader.read_with(cx, |r, _| r.link_at(b.center()).or_else(|| r.link_at(point(low.x, b.center().y))));
+    assert!(under.is_some(), "témoin : un lien sous l'étiquette ({b:?})");
+    cx.simulate_click(point(low.x, b.center().y), Modifiers::none());
+    assert_eq!(cx.opened_url().as_deref(), Some("https://x.org/a"), "clic arrêté par l'étiquette");
+}
+
+// C177, C181 — whatever its address, the label keeps to its half of the page;
+// it changes side when the mouse comes into its corner, even on the same link.
+#[gpui::test]
+fn c181_label_keeps_to_its_half(cx: &mut TestAppContext) {
+    let text = "mot ".repeat(600);
+    let md = format!("[{}](https://{}evil.org/{})", text.trim(), "m".repeat(300), "a".repeat(300));
+    let (reader, cx) = open_doc(cx, &md);
+    cx.simulate_resize(gpui::size(px(600.), px(500.)));
+    cx.run_until_parked();
+    let mut rest = |x: f32, ms: u64| {
+        cx.simulate_mouse_move(point(px(x), px(480.)), None, Modifiers::none());
+        wait(cx, ms);
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        assert!(label(&reader, cx).is_some(), "étiquette absente en {x}");
+        cx.debug_bounds("link-label").expect("étiquette dessinée")
+    };
+    let left = rest(400., 300);
+    assert!(left.left() == px(8.) && left.right() <= px(300.), "déborde à gauche : {left:?}");
+    let right = rest(60., 0);
+    assert!(right.left() >= px(300.) && right.right() <= px(600.), "sous la souris, ou hors de la fenêtre : {right:?}");
+    assert_eq!(rest(400., 0), left, "ne revient pas à gauche");
+}

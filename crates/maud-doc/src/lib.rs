@@ -645,7 +645,8 @@ fn urls(s: &str) -> Vec<Range<usize>> {
     out
 }
 
-pub(crate) fn percent_decode(s: &str) -> String {
+/// `%20` and the like decoded; anything else as it is.
+pub fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
