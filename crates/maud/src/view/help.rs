@@ -30,6 +30,14 @@ pub(super) const HELP: &[(&[&str], (&str, &str), (&str, &str))] = &[
     (&["ctrl-m"], ("Ctrl+M", "Ctrl+M"), ("front matter", "front matter")),
     (&["ctrl-i"], ("Ctrl+I", "Ctrl+I"), ("inverser le thème, clair ou sombre", "toggle light/dark theme")),
     (
+        &["ctrl-l"],
+        ("Ctrl+L", "Ctrl+L"),
+        (
+            "mode lecture : police très lisible, plus grand, contrasté",
+            "reading mode: highly legible font, larger, high contrast",
+        ),
+    ),
+    (
         &["ctrl-=", "ctrl-+", "ctrl-shift-=", "ctrl--"],
         ("Ctrl+=, Ctrl+-, Ctrl+molette", "Ctrl+=, Ctrl+-, Ctrl+wheel"),
         ("agrandir, réduire", "zoom in, zoom out"),

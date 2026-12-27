@@ -36,6 +36,9 @@ cp "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$root/README.md" "$dir/"
 cp "$notice" "$dir/THIRD-PARTY/typst-assets-NOTICE"
 cp "$root/crates/maud-doc/assets/mitex/LICENSE" "$dir/THIRD-PARTY/mitex-LICENSE"
 cp "$root/crates/maud-doc/assets/mitex/NOTICE" "$dir/THIRD-PARTY/mitex-NOTICE"
+# The reading mode's fonts are in the binary (C172).
+cp "$root/crates/maud-doc/assets/fonts/OFL-Next.txt" "$dir/THIRD-PARTY/atkinson-hyperlegible-next-OFL"
+cp "$root/crates/maud-doc/assets/fonts/OFL-Mono.txt" "$dir/THIRD-PARTY/atkinson-hyperlegible-mono-OFL"
 
 mkdir -p "$root/dist"
 tar -czf "$root/dist/$name.tar.gz" -C "$stage" --owner=0 --group=0 --sort=name "$name"

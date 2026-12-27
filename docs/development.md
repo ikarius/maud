@@ -140,7 +140,7 @@ goes into the manuals' TOML block, with its default.
 
 | Path | Role |
 |---|---|
-| `crates/maud-doc` | the model, without UI: Markdown → blocks and text leaves (`lib.rs`), search and table of contents (`find.rs`), selection, highlighting, Mermaid diagrams, formulas (MiTeX + Typst), SVG rasterization, interface language (`lang.rs`) |
+| `crates/maud-doc` | the model, without UI: Markdown → blocks and text leaves (`lib.rs`), search and table of contents (`find.rs`), selection, highlighting, Mermaid diagrams, formulas (MiTeX + Typst), SVG rasterization, the reading mode's fonts (`fonts.rs`), interface language (`lang.rs`) |
 | `crates/maud/src/main.rs` | the command line |
 | `crates/maud/src/view.rs` | the window: rendering, actions, shortcuts (`bind_keys`), links, history, zoom |
 | `crates/maud/src/view/page.rs` | the virtualised page: a `gpui::list`, one element per block, a table of estimated then measured heights, jumps |

@@ -125,6 +125,7 @@ oublie, comme un navigateur. Un seul document ne montre rien.
 | Ctrl+=, Ctrl++, Ctrl+-, Ctrl+molette | agrandit, réduit le texte et les images par pas de 10 %, de 50 % à 300 % |
 | Ctrl+0 | revient à la taille de la configuration |
 | Ctrl+I | inverse le thème clair/sombre, pour la session |
+| Ctrl+L | le mode lecture, pour la basse vision ; encore, l'aspect ordinaire |
 | Ctrl+M | montre ou cache le front matter |
 | Ctrl+B | barre de statut : fichier, section, position, zoom, taille, encodage et fins de ligne, mots et temps de lecture, dernière modification |
 | Ctrl+H | la fiche des gestes ; Ctrl+H, Échap ou un clic la ferment |
@@ -136,6 +137,27 @@ voile qui annonce le zoom visé. La table des matières garde sa taille.
 Sous GNOME, la fenêtre dessine elle-même ses bords : on la déplace en
 glissant depuis le haut, un double-clic l'agrandit, ses bords et ses coins la
 redimensionnent.
+
+### Le mode lecture
+
+Ctrl+L compose le document pour la basse vision, et Ctrl+L à nouveau rend
+l'aspect ordinaire ; la vue reste sur la même section. Dans ce mode :
+
+- le texte est en **Atkinson Hyperlegible Next** et le code en **Atkinson
+  Hyperlegible Mono**, des polices dessinées par le Braille Institute pour
+  qu'on ne confonde pas les lettres. Elles viennent avec Maud : rien à
+  installer ;
+- le texte est plus grand (20 px, ou votre taille si elle l'est déjà plus), les
+  lignes plus espacées (1,8) et plus courtes (60 caractères) ;
+- rien n'est en italique : l'emphase est en gras ;
+- les couleurs sont plus contrastées : 7:1 au moins (WCAG AAA) pour le texte,
+  les liens et le code, même sélectionnés ou trouvés par une recherche. En
+  thème clair, la page est crème.
+
+Le thème (Ctrl+I) et le zoom marchent comme ailleurs. La section `[reading]`
+de la [configuration](#configuration) règle les tailles, et ouvre Maud
+directement dans ce mode avec `enabled = true`. La table des matières et la
+barre de statut gardent leur taille : `[fonts] toc` et `status`.
 
 ## Écrire à côté : le rechargement
 
@@ -282,6 +304,12 @@ line_numbers = false
 [theme]
 mode = "auto"         # auto (suit le système) | light | dark
 
+[reading]             # le mode lecture, pour la basse vision
+enabled     = false   # dans ce mode à l'ouverture ; Ctrl+L bascule
+body_size   = 20      # en px ; le code suit. Absente : 20, ou les tailles de [fonts] si plus grandes
+line_height = 1.8
+max_width   = 60      # en caractères
+
 [obsidian]
 flavor = "auto"       # auto (Obsidian dans un coffre) | github | obsidian
 vaults = []           # coffres sans .obsidian/ : ["~/Documents/obsidian2"]
@@ -298,7 +326,7 @@ Le fichier est relu dès qu'il change, éditeur ou non, lien symbolique compris
 | clé inconnue (faute de frappe) | ``clé inconnue `section.clé`, ignorée`` ; le reste s'applique |
 | langue inconnue (`language = "de"`) | celle de l'environnement, dite |
 | coffre Obsidian absent (`vaults`) | ``coffre Obsidian … introuvable, ignoré`` ; les autres valent |
-| valeur non finie (`nan`) ou hors bornes | son défaut ou sa borne, dit |
+| valeur non finie (`nan`) ou hors bornes | son défaut ou sa borne, dit ; sous `[reading]`, toujours son défaut |
 | police introuvable | la police système de la même catégorie (fontconfig : `monospace` pour le code, `sans-serif` sinon), dite une fois ; un titre sans sa police prend celle du corps |
 
 ### Langue

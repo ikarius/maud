@@ -10,6 +10,7 @@ fn light() -> Look {
         panel: 0xeef1f4,
         rule: 0xd1d9e0,
         series: [0x0969da, 0x1a7f37, 0x8250df, 0x9a6700, 0xcf222e, 0x116329, 0x953800, 0x6639ba],
+        slices: [0x0969da, 0x1a7f37, 0x8250df, 0x9a6700, 0xcf222e, 0x116329, 0x953800, 0x6639ba],
     }
 }
 
@@ -23,6 +24,7 @@ fn dark() -> Look {
         panel: 0x212830,
         rule: 0x3d444d,
         series: [0x4493f8, 0x3fb950, 0xab7df8, 0xd29922, 0xf85149, 0x56d364, 0xdb6d28, 0xbe8fff],
+        slices: [0x4493f8, 0x3fb950, 0xab7df8, 0xd29922, 0xf85149, 0x56d364, 0xdb6d28, 0xbe8fff],
     }
 }
 
@@ -139,4 +141,14 @@ fn c16_class_annotations_are_dropped() {
     assert!(svg(fm, &light()).is_ok(), "{:?}", svg(fm, &light()));
     assert!(!adapt(fm).contains("<<interface>>"));
     assert!(!adapt("%% titre\nclassDiagram\n<<interface>> A\nclass A").contains("<<"));
+}
+
+// C170 — a pie chart takes its slices' colours, not the series'.
+#[test]
+fn c170_pie_takes_the_slices() {
+    let look =
+        Look { slices: [0x9cc4f0, 0x9ed3a8, 0xcdb0ec, 0xf0c878, 0xf2a9a4, 0xd9b08c, 0x8fd0d0, 0xc8c8c8], ..light() };
+    let svg = svg("pie\n  \"A\" : 60\n  \"B\" : 40", &look).unwrap().to_lowercase();
+    assert!(svg.contains("#9cc4f0") && svg.contains("#9ed3a8"), "parts d'une autre couleur");
+    assert!(!svg.contains("#0969da"), "couleur de série sur une part");
 }

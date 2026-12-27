@@ -5,9 +5,10 @@ use std::collections::{HashMap, HashSet};
 
 use gpui::{SharedString, WindowAppearance};
 use maud_doc::AlertKind;
+use maud_doc::fonts;
 use maud_doc::syntax::Token;
 
-use crate::config::{Config, HeadingFont, Mode};
+use crate::config::{Config, HeadingFont, Mode, Reading};
 
 /// The names gpui 0.2.2 adds to its known fonts without them being
 /// installed: its fallback stack and its virtual names (`text_system.rs`).
@@ -26,10 +27,15 @@ const GPUI_PHANTOMS: &[&str] = &[
 ];
 
 /// The fonts actually present: those of gpui, minus its phantom names that
-/// fontconfig does not know (`installed`); without fontconfig, minus all of them.
+/// fontconfig does not know (`installed`); without fontconfig, minus all of
+/// them. The embedded fonts count as phantoms: they have no italics, so that
+/// outside the reading mode only an installed family serves (C175).
 pub fn real_fonts(gpui: impl IntoIterator<Item = String>, installed: Option<&HashSet<String>>) -> Vec<String> {
     gpui.into_iter()
-        .filter(|n| !GPUI_PHANTOMS.contains(&n.as_str()) || installed.is_some_and(|i| i.contains(n)))
+        .filter(|n| {
+            let phantom = GPUI_PHANTOMS.contains(&n.as_str()) || [fonts::TEXT, fonts::CODE].contains(&n.as_str());
+            !phantom || installed.is_some_and(|i| i.contains(n))
+        })
         .collect()
 }
 
@@ -39,6 +45,8 @@ mod tests;
 /// The colours of a theme, as `0xRRGGBB` (GitHub palettes).
 #[derive(Debug, PartialEq)]
 pub struct Palette {
+    /// A light text on a dark background.
+    pub dark: bool,
     pub background: u32,
     pub ink: u32,
     pub muted: u32,
@@ -65,6 +73,7 @@ pub struct Palette {
 }
 
 pub const LIGHT: Palette = Palette {
+    dark: false,
     background: 0xfdfdfc,
     ink: 0x1f2328,
     muted: 0x59636e,
@@ -88,6 +97,7 @@ pub const LIGHT: Palette = Palette {
 };
 
 pub const DARK: Palette = Palette {
+    dark: true,
     background: 0x0d1117,
     ink: 0xe6edf3,
     muted: 0x9198a1,
@@ -109,6 +119,73 @@ pub const DARK: Palette = Palette {
     removed: 0xffa198,
     alerts: [0x4493f8, 0x3fb950, 0xab7df8, 0xd29922, 0xf85149],
 };
+
+/// The palettes of the reading mode (C170): every text at 7:1 or more
+/// (WCAG AAA) on the page and on the code background; the light one on cream.
+pub const READING_LIGHT: Palette = Palette {
+    dark: false,
+    background: 0xfbf5e6,
+    ink: 0x1a1a1a,
+    muted: 0x46413a,
+    link: 0x003f8f,
+    code_background: 0xf1e9d6,
+    selection: 0xb4d5fe,
+    found: 0xfbe08a,
+    mark: 0xf7eaa8,
+    current: 0xf5b14c,
+    rule: 0x8c8473,
+    header_background: 0xf1e9d6,
+    keyword: 0x8a0f1f,
+    string: 0x0a3069,
+    function: 0x55259a,
+    ty: 0x6b2c00,
+    constant: 0x003e80,
+    tag: 0x0b4a1c,
+    added: 0x0b4a1c,
+    removed: 0x8a0f1f,
+    alerts: [0x003f8f, 0x0b4a1c, 0x55259a, 0x5c3d00, 0x8a0f1f],
+};
+
+pub const READING_DARK: Palette = Palette {
+    dark: true,
+    background: 0x101010,
+    ink: 0xf5f0e6,
+    muted: 0xc9c3b6,
+    link: 0x9ecbff,
+    code_background: 0x1c1c1c,
+    selection: 0x264f78,
+    found: 0x5a4a14,
+    mark: 0x3d3518,
+    current: 0x664607,
+    rule: 0x7d7d7d,
+    header_background: 0x1c1c1c,
+    keyword: 0xffb3ad,
+    string: 0xb8dcff,
+    function: 0xdcc2ff,
+    ty: 0xffc48a,
+    constant: 0x9fd0ff,
+    tag: 0x9be8a3,
+    added: 0xb8f5bd,
+    removed: 0xffb3ad,
+    alerts: [0x9ecbff, 0x9be8a3, 0xdcc2ff, 0xf0c060, 0xffb3ad],
+};
+
+/// The slices of a pie chart in the reading mode, light then dark: the ink is
+/// written on them, at 7:1 or more (C170).
+pub const READING_SLICES: [[u32; 8]; 2] = [
+    [0x9cc4f0, 0x9ed3a8, 0xcdb0ec, 0xf0c878, 0xf2a9a4, 0xd9b08c, 0x8fd0d0, 0xc8c8c8],
+    [0x1f4f85, 0x1a5430, 0x5a3a8a, 0x664607, 0x862a2a, 0x6e3a14, 0x0f565a, 0x4a4a4a],
+];
+
+/// The palette of a theme, in the reading mode or not.
+pub fn themed(dark: bool, reading: bool) -> &'static Palette {
+    match (reading, dark) {
+        (false, false) => &LIGHT,
+        (false, true) => &DARK,
+        (true, false) => &READING_LIGHT,
+        (true, true) => &READING_DARK,
+    }
+}
 
 impl Palette {
     /// The colour of a code token.
@@ -264,7 +341,18 @@ pub struct Look {
     pub max_width: f32,
     pub line_height: f32,
     pub line_numbers: bool,
+    /// The look of the reading mode: emphasis in bold instead of italics
+    /// (C169), highlighted text in ink (C170).
+    pub reading: bool,
     pub palette: &'static Palette,
+}
+
+/// The body of the reading mode, in px (C168).
+const READING_SIZE: f32 = 20.;
+
+/// Gives gpui the fonts of the reading mode, whatever the system has (C167).
+pub fn embed_fonts(text: &gpui::TextSystem) -> Result<(), String> {
+    text.add_fonts(fonts::FILES.iter().map(|f| std::borrow::Cow::Borrowed(*f)).collect()).map_err(|e| e.to_string())
 }
 
 impl Look {
@@ -281,7 +369,7 @@ impl Look {
         let d = &defaults.fonts;
         let mut warnings = Vec::new();
         let mut num = |key: &str, value: f32, default: f32, lo: f32, hi: f32| {
-            let (v, warning) = bounded(key, value, default, lo, hi);
+            let (v, warning) = bounded(key, value, default, value.clamp(lo, hi), lo, hi);
             warnings.extend(warning);
             v
         };
@@ -326,15 +414,52 @@ impl Look {
             max_width,
             line_height,
             line_numbers: config.code.line_numbers,
+            reading: false,
             palette: palette(config.theme.mode, appearance),
+        };
+        (look, warnings)
+    }
+
+    /// The look of the reading mode over `self`, the ordinary one: the
+    /// embedded fonts (C167), the sizes and the column of `[reading]` (C168),
+    /// no italics (C169), a palette of its own (C170). Also returns the
+    /// warnings: a value out of bounds takes that of the mode (C171).
+    pub fn reading(&self, config: &Config) -> (Look, Vec<String>) {
+        let (r, d) = (&config.reading, Reading::default());
+        let mut warnings = Vec::new();
+        let mut num = |key: &str, value: f32, default: f32, lo: f32, hi: f32| {
+            let (v, warning) = bounded(key, value, default, default, lo, hi);
+            warnings.extend(warning);
+            v
+        };
+        // The mode never shrinks a text, unless told to (C168).
+        let largest = self.body_size.max(READING_SIZE);
+        let body_size = num("reading.body_size", r.body_size.unwrap_or(largest), largest, 8., 48.);
+        // The proportion of the ordinary defaults, 14 for 16.
+        let code_size = body_size * 0.875;
+        let code_size = if r.body_size.is_some() { code_size } else { code_size.max(self.code_size) };
+        let line_height = num("reading.line_height", r.line_height, d.line_height, 1., 3.);
+        let max_width = num("reading.max_width", r.max_width, d.max_width, 20., 400.);
+        let look = Look {
+            body: fonts::TEXT.into(),
+            body_size,
+            heading: fonts::TEXT.into(),
+            heading_weight: 700.,
+            code: fonts::CODE.into(),
+            code_size,
+            max_width,
+            line_height,
+            reading: true,
+            palette: themed(self.palette.dark, true),
+            ..self.clone()
         };
         (look, warnings)
     }
 }
 
-/// `value` if it is finite and within `lo..=hi`; otherwise the default or the
-/// bound, with a warning (C12). `nan` gets through `f32::clamp`: it must be filtered.
-fn bounded(key: &str, value: f32, default: f32, lo: f32, hi: f32) -> (f32, Option<String>) {
+/// `value` if it is finite and within `lo..=hi`; otherwise the default, or
+/// `outside` when out of bounds, with a warning (C12, C171).
+fn bounded(key: &str, value: f32, default: f32, outside: f32, lo: f32, hi: f32) -> (f32, Option<String>) {
     if !value.is_finite() {
         return (
             default,
@@ -344,12 +469,12 @@ fn bounded(key: &str, value: f32, default: f32, lo: f32, hi: f32) -> (f32, Optio
             )),
         );
     }
-    let v = value.clamp(lo, hi);
-    let warning = (v != value).then(|| {
-        maud_doc::tr!(
-            "`{key}` = {value} hors de {lo}..{hi} : {v} à la place",
-            "`{key}` = {value} outside {lo}..{hi}: using {v} instead"
-        )
-    });
-    (v, warning)
+    if (lo..=hi).contains(&value) {
+        return (value, None);
+    }
+    let warning = maud_doc::tr!(
+        "`{key}` = {value} hors de {lo}..{hi} : {outside} à la place",
+        "`{key}` = {value} outside {lo}..{hi}: using {outside} instead"
+    );
+    (outside, Some(warning))
 }

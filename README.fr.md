@@ -183,6 +183,7 @@ Les gestes essentiels ; la fiche complète s'affiche avec **Ctrl+H** :
 | Ctrl+= Ctrl+- Ctrl+0, Ctrl+molette | zoom |
 | Alt+← Alt+→ | document précédent, suivant |
 | Ctrl+I | inverser le thème clair/sombre |
+| Ctrl+L | mode lecture pour la basse vision : police très lisible, plus grand, contrasté |
 | Ctrl+B | barre de statut |
 
 Pour tout voir d'un coup, [`examples/complet.md`](examples/complet.md) éprouve
@@ -227,7 +228,9 @@ vu échouer en cassant le code exprès. Plus de 250 tests le gardent.
 | [`assets/`](assets/) | logo, icônes et charte graphique |
 
 Licence : au choix, [MIT](LICENSE-MIT) ou [Apache-2.0](LICENSE-APACHE).
-Les fichiers MiTeX embarqués (`crates/maud-doc/assets/mitex/`) et le correctif
-de `xattr` (`patches/xattr-0.2.3/`) gardent leur propre licence, jointe.
+Les fichiers MiTeX embarqués (`crates/maud-doc/assets/mitex/`), les polices
+Atkinson Hyperlegible Next et Mono (`crates/maud-doc/assets/fonts/`, SIL OFL
+1.1, Braille Institute) et le correctif de `xattr` (`patches/xattr-0.2.3/`)
+gardent leur propre licence, jointe.
 Le logo, les icônes et la charte graphique (`assets/`) sont sous
 [CC BY-SA 4.0](assets/LICENSE).

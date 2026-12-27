@@ -17,7 +17,7 @@ cp -r "$root/scripts" "$root/packaging" "$root/assets" "$repo/"
 cp "$root/Cargo.toml" "$root/Cargo.lock" "$root/CHANGELOG.md" "$root/README.md" \
     "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$repo/"
 mkdir -p "$repo/crates/maud-doc/assets"
-cp -r "$root/crates/maud-doc/assets/mitex" "$repo/crates/maud-doc/assets/"
+cp -r "$root/crates/maud-doc/assets/mitex" "$root/crates/maud-doc/assets/fonts" "$repo/crates/maud-doc/assets/"
 printf '#!/bin/sh\necho maud-dummy\n' > "$repo/target/release/maud"
 chmod +x "$repo/target/release/maud"
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$repo/Cargo.toml" | head -1)"
@@ -33,6 +33,14 @@ check "C121 a single root directory" test "$(cut -d/ -f1 "$list" | sort -u)" = "
 for f in maud install packaging/maud.desktop LICENSE-MIT LICENSE-APACHE assets/LICENSE README.md \
     "THIRD-PARTY/typst-assets-NOTICE" "THIRD-PARTY/mitex-LICENSE" "THIRD-PARTY/mitex-NOTICE"; do
     check "C121 contains $f" grep -qx "$name/$f" "$list"
+done
+for face in Next Mono; do
+    file="$name/THIRD-PARTY/atkinson-hyperlegible-${face,,}-OFL"
+    check "C172 contains the licence of Atkinson Hyperlegible $face" \
+        bash -c "tar -xzOf '$archive' '$file' | grep -q 'The Atkinson Hyperlegible $face Project Authors'"
+    check "C172 the Flatpak manifest installs it" \
+        grep -q "assets/fonts/OFL-$face.txt /app/share/licenses/dev.ikarius.Maud/$(basename "$file")\$" \
+        "$repo/packaging/flatpak/dev.ikarius.Maud.yml"
 done
 icons_repo="$(cd "$repo/assets/icons" && find hicolor -type f | sort)"
 icons_arch="$(sed -n "s|^$name/assets/icons/\(hicolor/.*[^/]\)$|\1|p" "$list" | sort)"

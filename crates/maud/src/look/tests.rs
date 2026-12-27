@@ -208,3 +208,157 @@ fn c45_alert_colors_by_kind() {
     assert_eq!(kinds.map(|k| LIGHT.alert(k)), [0x0969da, 0x1a7f37, 0x8250df, 0x9a6700, 0xcf222e]);
     assert_eq!(kinds.map(|k| DARK.alert(k)), [0x4493f8, 0x3fb950, 0xab7df8, 0xd29922, 0xf85149]);
 }
+
+/// The look of the reading mode for the configuration `toml`, without any of
+/// its fonts installed, and its warnings.
+fn reading(toml: &str) -> (Look, Vec<String>) {
+    let (c, _) = crate::config::parse(std::path::Path::new("/c"), toml).unwrap();
+    Look::new(&c, &mut picker(), WindowAppearance::Light).0.reading(&c)
+}
+
+// C167 — the reading mode names its own families, installed or not.
+#[test]
+fn c167_reading_look_names_the_embedded_families() {
+    let (look, warnings) = reading("");
+    assert_eq!(look.body, "Atkinson Hyperlegible Next");
+    assert_eq!(look.heading, "Atkinson Hyperlegible Next");
+    assert_eq!(look.code, "Atkinson Hyperlegible Mono");
+    assert_eq!(look.heading_weight, 700., "titres : seule graisse grasse embarquée");
+    assert!(warnings.is_empty(), "police embarquée dite introuvable : {warnings:?}");
+}
+
+// C167 — gpui's real text system (headless: no window, no display) finds the
+// embedded fonts, regular and bold.
+#[test]
+fn c167_embedded_fonts_reach_the_text_system() {
+    let ran = std::rc::Rc::new(std::cell::Cell::new(false));
+    let done = ran.clone();
+    gpui::Application::headless().run(move |cx| {
+        let text = cx.text_system();
+        embed_fonts(text).expect("polices embarquées");
+        let names = text.all_font_names();
+        for family in ["Atkinson Hyperlegible Next", "Atkinson Hyperlegible Mono"] {
+            assert!(names.iter().any(|n| n == family), "{family} inconnue du moteur de texte");
+            let regular = text.resolve_font(&gpui::font(family));
+            let bold = text.resolve_font(&gpui::font(family).bold());
+            assert_ne!(regular, bold, "{family} : pas de gras");
+        }
+        done.set(true);
+        // From the loop: a `quit` before it starts is lost.
+        cx.spawn(async move |cx| cx.update(|cx| cx.quit())).detach();
+    });
+    assert!(ran.get(), "le moteur de texte n'a pas été interrogé");
+}
+
+// C168 — the values of the mode, then those of `[reading]`; the ordinary look
+// keeps its own.
+#[test]
+fn c168_reading_sizes() {
+    let sizes = |l: &Look| (l.body_size, l.line_height, l.max_width);
+    let other = "[fonts.body]\nsize = 12\n[layout]\nline_height = 1.2\nmax_width = 100\n";
+    let (look, _) = reading(other);
+    assert_eq!(sizes(&look), (20., 1.8, 60.));
+    assert_eq!(look.code_size, 17.5);
+    let (look, warnings) = reading("[reading]\nbody_size = 28\nline_height = 2\nmax_width = 45\n");
+    assert_eq!(sizes(&look), (28., 2., 45.));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    // Never smaller than the ordinary text, unless `[reading]` says so.
+    let large = "[fonts]\nbody = { size = 28 }\ncode = { size = 30 }\n";
+    let (look, _) = reading(large);
+    assert_eq!(look.body_size, 28., "corps rapetissé");
+    assert_eq!(look.code_size, 30., "code rapetissé");
+    let (look, _) = reading(&format!("{large}[reading]\nbody_size = 16\n"));
+    assert_eq!((look.body_size, look.code_size), (16., 14.), "valeur explicite ignorée");
+    let (look, warnings) = reading(&format!("{large}[reading]\nbody_size = 100\n"));
+    assert_eq!((look.body_size, warnings.len()), (28., 1), "hors bornes : la valeur du mode");
+}
+
+// C171 — out of bounds or not finite, a value of `[reading]` takes that of the
+// mode, and says so; the bounds themselves pass.
+#[test]
+fn c171_reading_values_out_of_bounds_take_the_modes() {
+    let sizes = |l: &Look| [l.body_size, l.line_height, l.max_width];
+    let defaults = [20., 1.8, 60.];
+    let keys = [("body_size", "7.9", "48.1"), ("line_height", "0.9", "3.1"), ("max_width", "19", "401")];
+    for (key, low, high) in keys {
+        for (bad, said) in
+            [(low, "hors de"), (high, "hors de"), ("nan", "pas un nombre fini"), ("inf", "pas un nombre fini")]
+        {
+            let (look, warnings) = reading(&format!("[reading]\n{key} = {bad}\n"));
+            assert_eq!(sizes(&look), defaults, "{key} = {bad}");
+            assert_eq!(warnings.len(), 1, "{key} = {bad} : {warnings:?}");
+            assert!(warnings[0].contains(&format!("reading.{key}")) && warnings[0].contains(said), "{warnings:?}");
+        }
+    }
+    for (values, want) in [("8, 1, 20", [8., 1., 20.]), ("48, 3, 400", [48., 3., 400.])] {
+        let v: Vec<&str> = values.split(", ").collect();
+        let (look, warnings) =
+            reading(&format!("[reading]\nbody_size = {}\nline_height = {}\nmax_width = {}\n", v[0], v[1], v[2]));
+        assert_eq!(sizes(&look), want, "borne refusée");
+        assert!(warnings.is_empty(), "{warnings:?}");
+    }
+}
+
+/// The WCAG 2 contrast ratio of two colours.
+fn contrast(a: u32, b: u32) -> f32 {
+    let lum = |c: u32| {
+        let [r, g, b] = [16, 8, 0].map(|s| {
+            let v = ((c >> s) & 0xff) as f32 / 255.;
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        });
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let (a, b) = (lum(a), lum(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+// C170 — every text of the reading palettes is at 7:1 (WCAG AAA) on the page
+// and on the code background, the ink on every highlight too; the light page
+// is tinted.
+#[test]
+fn c170_reading_palettes_are_aaa() {
+    assert!((contrast(0, 0xffffff) - 21.).abs() < 0.01, "témoin : noir sur blanc");
+    assert!((contrast(0x767676, 0xffffff) - 4.54).abs() < 0.01, "témoin : gris AA");
+    for (name, p) in [("claire", &READING_LIGHT), ("sombre", &READING_DARK)] {
+        let mut texts = vec![("encre", p.ink), ("atténué", p.muted), ("lien", p.link)];
+        texts.extend([
+            ("keyword", p.keyword),
+            ("string", p.string),
+            ("function", p.function),
+            ("ty", p.ty),
+            ("constant", p.constant),
+            ("tag", p.tag),
+            ("added", p.added),
+            ("removed", p.removed),
+        ]);
+        texts.extend(p.alerts.map(|a| ("encadré", a)));
+        for (what, c) in texts {
+            for (on, b) in [("fond", p.background), ("code", p.code_background), ("en-tête", p.header_background)] {
+                assert!(contrast(c, b) >= 7., "{name} : {what} sur {on}, {:.2}:1", contrast(c, b));
+            }
+        }
+        for (on, b) in [("sélection", p.selection), ("trouvé", p.found), ("surligné", p.mark), ("courant", p.current)]
+        {
+            assert!(contrast(p.ink, b) >= 7., "{name} : encre sur {on}, {:.2}:1", contrast(p.ink, b));
+        }
+    }
+    for (p, slices) in [&READING_LIGHT, &READING_DARK].into_iter().zip(READING_SLICES) {
+        for c in slices {
+            assert!(contrast(p.ink, c) >= 7., "encre sur la part {c:06x}, {:.2}:1", contrast(p.ink, c));
+        }
+    }
+    assert!(!READING_LIGHT.dark && READING_DARK.dark);
+    let [r, _, b] = [16, 8, 0].map(|s| (READING_LIGHT.background >> s) & 0xff);
+    assert!(r > b, "fond clair non teinté : {:06x}", READING_LIGHT.background);
+}
+
+// C175 — asked for outside the reading mode, the embedded family counts as
+// missing unless the system has it: it has no italics.
+#[test]
+fn c175_embedded_fonts_are_not_installed_ones() {
+    let gpui = ["Inter", "Atkinson Hyperlegible Next", "Atkinson Hyperlegible Mono"].map(String::from);
+    let mut installed: HashSet<String> = ["Inter".to_string()].into();
+    assert_eq!(real_fonts(gpui.clone(), Some(&installed)), ["Inter"]);
+    installed.extend(gpui[1..].iter().cloned());
+    assert_eq!(real_fonts(gpui.clone(), Some(&installed)), gpui, "installée : elle sert");
+}

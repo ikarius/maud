@@ -59,11 +59,13 @@ modules:
           done
         done
       - install -Dm644 -t /app/share/licenses/dev.ikarius.Maud LICENSE-MIT LICENSE-APACHE assets/LICENSE
-      # The third-party notices the archive carries: Typst's fonts and MiTeX
-      # are in the binary.
+      # The third-party notices the archive carries: Typst's fonts, MiTeX
+      # and the reading mode's fonts are in the binary.
       - install -Dm644 packaging/third-party/typst-assets-*-NOTICE /app/share/licenses/dev.ikarius.Maud/typst-assets-NOTICE
       - install -Dm644 crates/maud-doc/assets/mitex/LICENSE /app/share/licenses/dev.ikarius.Maud/mitex-LICENSE
       - install -Dm644 crates/maud-doc/assets/mitex/NOTICE /app/share/licenses/dev.ikarius.Maud/mitex-NOTICE
+      - install -Dm644 crates/maud-doc/assets/fonts/OFL-Next.txt /app/share/licenses/dev.ikarius.Maud/atkinson-hyperlegible-next-OFL
+      - install -Dm644 crates/maud-doc/assets/fonts/OFL-Mono.txt /app/share/licenses/dev.ikarius.Maud/atkinson-hyperlegible-mono-OFL
     sources:
       - type: dir
         path: ../..
