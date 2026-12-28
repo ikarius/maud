@@ -56,6 +56,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0" date="2026-12-28">
+      <description>
+        <p>A reading mode for low vision, Ctrl+L: the Atkinson Hyperlegible fonts, larger text, more space between lines, stronger contrast. The mouse resting on a link shows where it leads, or why a click would not follow it.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-14">
       <description>
         <p>Obsidian vaults read as in Obsidian: [[links]] to notes anywhere in the vault, ![[images]] with a size, callouts, highlights, hidden comments. Several files open at once, with their place in the history; a click on an image designates it for Ctrl+C; an image's width can be set without HTML.</p>
