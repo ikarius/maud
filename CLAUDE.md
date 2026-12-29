@@ -67,7 +67,9 @@ installs for the user; to try it without touching their installation, point
   leaf first brings it into view.
 - `TextLayout` aligns a text when painting it, but its `index_for_position` and
   `position_for_index` count from the left edge: go through `Laid`
-  (`view/laid.rs`), which corrects them (C189).
+  (`view/laid.rs`), which corrects them (C189). It also misplaces the
+  backgrounds and underlines of an aligned text: `take_marks` takes them out of
+  the runs, and Maud paints them (C193).
 - `debug_bounds` is never cleared between frames: prove an element's absence
   by an effect (a state, a `None` layout), not by vanished bounds.
 - Bound actions run before `on_key_down`.

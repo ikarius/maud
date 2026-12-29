@@ -11,6 +11,8 @@ All notable changes to Maud are documented in this file. The format follows
 - In the centred and right-aligned columns of a table, a link is followed where
   it is shown, the mouse selects the characters it points at, and a formula is
   drawn in its place.
+- In those columns too, the background of a selection, of code or of a search
+  match no longer vanishes when it reaches the end of a line.
 
 ## [0.5.0] - 2026-12-28
 

@@ -9,6 +9,7 @@ use gpui::{
 };
 use maud_doc::Style;
 
+use super::laid::Kind;
 use super::{Place, Reader, Step, alert_label, alt_label, bind_keys, is_external, line_numbers, marker, run, runs};
 use crate::config::{self, Config};
 use crate::look::{DARK, FontPicker, LIGHT, Look, READING_DARK, READING_LIGHT};
@@ -5680,6 +5681,121 @@ fn c189_formula_of_an_aligned_cell_is_in_its_place(cx: &mut TestAppContext) {
             let painted = r.painted.borrow().iter().rev().find(|(l, _)| *l == leaf).expect("formule peinte").1;
             let (want, got) = (left + width / 2., painted.center().x);
             assert!((want - got).abs() < px(1.), "feuille {leaf} : formule en {got:?}, place en {want:?}");
+        }
+    });
+}
+
+/// The marks Maud painted on leaf `leaf`, of the kinds `keep` retains.
+fn marked(r: &Reader, leaf: usize, keep: fn(&Kind) -> bool) -> Vec<Bounds<Pixels>> {
+    r.marked.borrow().iter().filter(|(l, k, _)| *l == leaf && keep(k)).map(|(_, _, b)| *b).collect()
+}
+
+fn is_background(kind: &Kind) -> bool {
+    matches!(kind, Kind::Background(_))
+}
+
+/// `got` is one mark, on the whole line `row` that holds byte `index`.
+fn assert_covers(
+    r: &Reader,
+    got: &[Bounds<Pixels>],
+    (leaf, right): (usize, bool),
+    index: usize,
+    row: usize,
+    what: &str,
+) {
+    let (left, width, y) = painted_line(r, leaf, index, row, right);
+    let [mark] = got else { panic!("{what}, feuille {leaf} : {} marques au lieu d'une", got.len()) };
+    assert!(
+        (mark.left() - left).abs() < px(0.1),
+        "{what}, feuille {leaf} : début en {:?}, texte en {left:?}",
+        mark.left()
+    );
+    assert!(
+        (mark.size.width - width).abs() < px(0.1),
+        "{what}, feuille {leaf} : largeur {:?} pour {width:?}",
+        mark.size.width
+    );
+    assert!(mark.top() < y && y < mark.bottom(), "{what}, feuille {leaf} : pas sur sa ligne");
+}
+
+// C193 — in an aligned cell, the background of a code reaches the end of its
+// line, here the second; gpui is given none. Control: a cell on the left
+// keeps gpui's.
+#[gpui::test]
+fn c193_code_background_covers_its_text(cx: &mut TestAppContext) {
+    let head = "un en-tête bien plus large que sa cellule";
+    let code = "court<br>`une ligne`";
+    let (reader, cx) =
+        open_doc(cx, &format!("| {head} | {head} | {head} |\n|---|:-:|--:|\n| {code} | {code} | {code} |"));
+    reader.read_with(cx, |r, _| {
+        let given = |leaf: usize| r.drawn[leaf].as_ref().unwrap().iter().any(|run| run.background_color.is_some());
+        assert!(given(3) && marked(r, 3, |_| true).is_empty(), "témoin : cellule à gauche non laissée à gpui");
+        for (leaf, right) in [(4, false), (5, true)] {
+            assert!(!given(leaf), "feuille {leaf} : fond laissé à gpui");
+            assert_covers(r, &marked(r, leaf, is_background), (leaf, right), 6, 1, "fond du code");
+        }
+    });
+}
+
+// C193 — so do those of the selection, in one piece over two styles, and of a
+// search match.
+#[gpui::test]
+fn c193_selection_and_match_backgrounds_cover_their_text(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, &aligned_cells("**gras** maigre", "**gras** maigre"));
+    cx.simulate_keystrokes("ctrl-a");
+    reader.read_with(cx, |r, _| {
+        for cell in [(4, false), (5, true)] {
+            assert_covers(r, &marked(r, cell.0, is_background), cell, 0, 0, "sélection");
+        }
+    });
+    let (reader, cx) = open_doc(cx, &aligned_cells("chat", "chat"));
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("chat");
+    reader.read_with(cx, |r, _| {
+        for cell in [(4, false), (5, true)] {
+            assert_covers(r, &marked(r, cell.0, is_background), cell, 0, 0, "occurrence");
+        }
+    });
+}
+
+// C193 — the underline of a link and the line of a struck text follow each
+// row gpui wrapped, instead of resuming at the left edge.
+#[gpui::test]
+fn c193_lines_follow_wrapped_rows(cx: &mut TestAppContext) {
+    let word = "x".repeat(403);
+    let (reader, cx) = open_doc(cx, &format!("| a | b |\n|---|--:|\n| c | [~~{word}~~](https://d.org) |"));
+    reader.read_with(cx, |r, _| {
+        let given = &r.drawn[3].as_ref().unwrap()[0];
+        assert!(given.underline.is_none() && given.strikethrough.is_none(), "traits laissés à gpui");
+        let l = r.layouts[3].as_ref().unwrap();
+        let line = l.line_layout_for_index(0).unwrap();
+        let whole = &line.unwrapped_layout;
+        let mut ends: Vec<_> =
+            line.wrap_boundaries().iter().map(|b| whole.runs[b.run_ix].glyphs[b.glyph_ix].position.x).collect();
+        ends.push(whole.width);
+        assert!(ends.len() > 2, "témoin : le mot n'est pas replié");
+        for (what, keep) in [
+            ("soulignement", (|k| matches!(k, Kind::Underline(_))) as fn(&Kind) -> bool),
+            ("trait", |k| matches!(k, Kind::Strikethrough(_))),
+        ] {
+            let got = marked(r, 3, keep);
+            assert_eq!(got.len(), ends.len(), "{what} : un morceau par ligne");
+            let mut from = px(0.);
+            for (row, (mark, end)) in got.iter().zip(&ends).enumerate() {
+                let top = l.bounds().top() + l.line_height() * row as f32;
+                // Where gpui puts them on a text on the left, from the
+                // baseline; the platform of the tests has a negative descent.
+                let baseline = (l.line_height() - line.ascent() - line.descent()) / 2. + line.ascent();
+                let below = if what == "trait" {
+                    (line.ascent() * 0.5 + baseline) * 0.5
+                } else {
+                    baseline + line.descent() * 0.618
+                };
+                assert!((mark.top() - top - below).abs() < px(0.1), "{what} : hauteur sur la ligne {row}");
+                assert!((mark.right() - l.bounds().right()).abs() < px(0.1), "{what} : fin de la ligne {row}");
+                assert!((mark.size.width - (*end - from)).abs() < px(0.1), "{what} : largeur de la ligne {row}");
+                from = *end;
+            }
         }
     });
 }

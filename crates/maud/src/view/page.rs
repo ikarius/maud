@@ -336,6 +336,8 @@ impl Reader {
                 #[cfg(test)]
                 painted: self.painted.clone(),
                 #[cfg(test)]
+                marked: self.marked.clone(),
+                #[cfg(test)]
                 drawn: &mut self.drawn,
                 wrap_at: None,
                 align: maud_doc::Align::None,

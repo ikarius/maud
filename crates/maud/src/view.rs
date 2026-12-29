@@ -42,7 +42,7 @@ mod welcome;
 #[cfg(test)]
 use frame::Frame;
 use frame::{app_id, borders, corners, opening_size, screen_size, window_decorations};
-use laid::Laid;
+use laid::{Laid, is_aligned, take_marks};
 use page::{Built, Goal, Page, Sheet};
 
 const GAP: f32 = 16.;
@@ -149,6 +149,9 @@ pub struct Reader {
     /// Where the inline formulas were painted in the last frame.
     #[cfg(test)]
     pub(crate) painted: std::rc::Rc<std::cell::RefCell<Vec<(LeafId, Bounds<Pixels>)>>>,
+    /// Where the marks of the aligned texts were painted in the last frame.
+    #[cfg(test)]
+    marked: Marked,
     /// A drag started from a single click is under way: it alone moves the head.
     dragging: bool,
     /// The link under the last press, opened if the click ends without a selection.
@@ -459,6 +462,8 @@ impl Reader {
             splices: Vec::new(),
             #[cfg(test)]
             painted: Default::default(),
+            #[cfg(test)]
+            marked: Default::default(),
             dragging: false,
             pressed_link: None,
             dir,
@@ -1751,7 +1756,10 @@ impl Render for Reader {
             }
         }
         #[cfg(test)]
-        self.painted.borrow_mut().clear();
+        {
+            self.painted.borrow_mut().clear();
+            self.marked.borrow_mut().clear();
+        }
         self.sheet = Some(Sheet {
             look: look.clone(),
             available,
@@ -2200,7 +2208,13 @@ struct Paint<'a> {
     /// Where the inline formulas were painted, so that the tests see it.
     #[cfg(test)]
     painted: std::rc::Rc<std::cell::RefCell<Vec<(LeafId, Bounds<Pixels>)>>>,
+    #[cfg(test)]
+    marked: Marked,
 }
+
+/// The marks painted by Maud, by leaf, one per row (C193).
+#[cfg(test)]
+type Marked = std::rc::Rc<std::cell::RefCell<Vec<(LeafId, laid::Kind, Bounds<Pixels>)>>>;
 
 impl Paint<'_> {
     /// The stable id of a stateful block (C50); a block unknown to the per-document
@@ -2473,6 +2487,8 @@ impl Paint<'_> {
         if let (Some(width), true) = (self.wrap_at, formulas.is_empty()) {
             shown = self.wrap_at_spaces(shown, &runs, width);
         }
+        // gpui would paint them out of place (C193).
+        let marks = if is_aligned(self.align) { take_marks(&mut runs) } else { Vec::new() };
         #[cfg(test)]
         {
             self.drawn[leaf] = Some(runs.clone());
@@ -2481,15 +2497,30 @@ impl Paint<'_> {
         let styled = StyledText::new(shown).with_runs(runs);
         let layout = Laid::new(styled.layout().clone(), self.align);
         self.layouts[leaf] = Some(layout.clone());
-        if formulas.is_empty() {
+        if formulas.is_empty() && marks.is_empty() {
             return styled.into_any_element();
         }
+        let under = layout.clone();
         let line = self.line_for(&formulas);
         #[cfg(test)]
-        let painted = self.painted.clone();
+        let (painted, marked) = (self.painted.clone(), self.marked.clone());
         div()
             .relative()
             .when_some(line, |d, h| d.line_height(px(h)))
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |_, _, window, _| {
+                        let _places = under.paint_marks(&marks, window);
+                        #[cfg(test)]
+                        marked.borrow_mut().extend(_places.into_iter().map(|(kind, b)| (leaf, kind, b)));
+                    },
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            )
             .child(styled)
             .child(
                 canvas(
