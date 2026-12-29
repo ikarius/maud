@@ -5564,3 +5564,122 @@ fn c181_label_keeps_to_its_half(cx: &mut TestAppContext) {
     assert!(right.left() >= px(300.) && right.right() <= px(600.), "sous la souris, ou hors de la fenêtre : {right:?}");
     assert_eq!(rest(400., 0), left, "ne revient pas à gauche");
 }
+
+/// A table whose second column is centred and third right-aligned, both wider
+/// than `centre` and `right`, the leaves 4 and 5.
+fn aligned_cells(centre: &str, right: &str) -> String {
+    let head = "un en-tête bien plus large que sa cellule";
+    format!("| a | {head} | {head} |\n|---|:-:|--:|\n| b | {centre} | {right} |")
+}
+
+/// Where gpui paints the line that holds byte `index` of an aligned cell: its
+/// left edge, its width and its middle height. Computed from the cell's bounds,
+/// not from `position_for_index`, which is what C189 checks.
+fn painted_line(r: &Reader, leaf: usize, index: usize, row: usize, right: bool) -> (Pixels, Pixels, Pixels) {
+    let l = r.layouts[leaf].as_ref().expect("feuille dessinée");
+    let width = l.line_layout_for_index(index).expect("ligne").unwrapped_layout.width;
+    let b = l.bounds();
+    assert!(b.size.width > width + px(40.), "témoin : la cellule n'est pas plus large que son texte");
+    let left = if right { b.right() - width } else { b.center().x - width / 2. };
+    (left, width, b.top() + l.line_height() * (row as f32 + 0.5))
+}
+
+// C189 — in a centred or right-aligned cell, the link is where it is painted.
+#[gpui::test]
+fn c189_links_of_aligned_cells_are_under_their_text(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, &aligned_cells("[centre](https://c.org)", "[droite](https://d.org)"));
+    for (leaf, right, url) in [(4, false, "https://c.org"), (5, true, "https://d.org")] {
+        let (left, width, y) = reader.read_with(cx, |r, _| painted_line(r, leaf, 0, 0, right));
+        let link = |cx: &mut VisualTestContext, x| reader.read_with(cx, |r, _| r.link_at(point(x, y)));
+        assert_eq!(link(cx, left - px(5.)), None, "{url} : suivi à gauche de son texte");
+        assert_eq!(link(cx, left + px(2.)).as_deref(), Some(url), "{url} : perdu à son début");
+        assert_eq!(link(cx, left + width - px(2.)).as_deref(), Some(url), "{url} : perdu à sa fin");
+        assert_eq!(link(cx, left + width + px(5.)), None, "{url} : suivi à droite de son texte");
+        cx.simulate_click(point(left + width - px(2.), y), Modifiers::none());
+        assert_eq!(cx.opened_url().as_deref(), Some(url), "{url} : clic sans effet");
+    }
+}
+
+// C189 — each line of an aligned text has its own start: the selection takes
+// the characters aimed at, on the short line as on the long one.
+#[gpui::test]
+fn c189_selection_in_aligned_cells_takes_the_aimed_characters(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, &aligned_cells("abcd<br>efghijklmnop", "abcd<br>efghijklmnop"));
+    for (leaf, right) in [(4, false), (5, true)] {
+        for (row, start, want) in [(0, 0, "bc"), (1, 5, "fg")] {
+            let (from, to) = reader.read_with(cx, |r, _| {
+                let (left, _, y) = painted_line(r, leaf, start, row, right);
+                let line = r.layouts[leaf].as_ref().unwrap().line_layout_for_index(start).unwrap();
+                let x = |i| left + line.unwrapped_layout.x_for_index(i) + px(1.);
+                (point(x(1), y), point(x(3), y))
+            });
+            drag(cx, from, to);
+            assert_eq!(primary(cx).as_deref(), Some(want), "feuille {leaf}, ligne {row}");
+        }
+    }
+}
+
+// C189 — a line gpui wraps itself (a word wider than its cell): on each row,
+// the byte under the right edge is the last of that row, and the one under its
+// left edge the first.
+#[gpui::test]
+fn c189_wrapped_rows_of_an_aligned_cell(cx: &mut TestAppContext) {
+    let word = "x".repeat(403);
+    let (reader, cx) = open_doc(cx, &format!("| a | b |\n|---|--:|\n| c | [{word}](https://d.org) |"));
+    reader.read_with(cx, |r, _| {
+        let l = r.layouts[3].as_ref().unwrap();
+        let line = l.line_layout_for_index(0).unwrap();
+        let whole = &line.unwrapped_layout;
+        // Where each row starts: its first byte, and its place before wrapping.
+        let mut starts = vec![(0, px(0.))];
+        starts.extend(line.wrap_boundaries().iter().map(|b| {
+            let glyph = &whole.runs[b.run_ix].glyphs[b.glyph_ix];
+            (glyph.index, glyph.position.x)
+        }));
+        starts.push((word.len(), whole.width));
+        assert!(starts.len() > 3, "témoin : le mot tient sur moins de trois lignes");
+        let b = l.bounds();
+        for (row, pair) in starts.windows(2).enumerate() {
+            let [(first, from), (next, to)] = [pair[0], pair[1]];
+            let y = b.top() + l.line_height() * (row as f32 + 0.5);
+            let left = b.right() - (to - from);
+            let at = |x| l.index_for_position(point(x, y));
+            assert_eq!(at(left + px(1.)), Ok(first), "début de la ligne {row}");
+            assert_eq!(at(b.right() - px(1.)), Ok(next - 1), "fin de la ligne {row}");
+            assert_eq!(at(left - px(1.)), Err(first), "à gauche de la ligne {row}");
+            // The other way round: the second byte, the first being also the
+            // end of the previous row.
+            let second = l.position_for_index(first + 1).unwrap();
+            let want = left + whole.x_for_index(first + 1) - from;
+            assert!((second.x - want).abs() < px(0.1), "place d'un caractère de la ligne {row}");
+        }
+    });
+}
+
+// C189 — a table's alignment stops at its cells: the paragraph that follows
+// it, in the same quote, starts at the left edge.
+#[gpui::test]
+fn c189_alignment_does_not_leave_the_table(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, "> | a |\n> |--:|\n> | b |\n>\n> [lien](https://g.org)");
+    reader.read_with(cx, |r, _| {
+        let l = r.layouts[2].as_ref().unwrap();
+        let p = point(l.bounds().left() + px(2.), l.bounds().top() + l.line_height() / 2.);
+        assert_eq!(r.link_at(p).as_deref(), Some("https://g.org"), "lien perdu au bord gauche");
+    });
+}
+
+// C189 — an inline formula of an aligned cell is painted in its place, here
+// under a longer line.
+#[gpui::test]
+fn c189_formula_of_an_aligned_cell_is_in_its_place(cx: &mut TestAppContext) {
+    let (reader, cx) = open_doc(cx, &aligned_cells("une ligne plus longue<br>$x^2$", "une ligne plus longue<br>$y^2$"));
+    reader.read_with(cx, |r, _| {
+        for (leaf, right) in [(4, false), (5, true)] {
+            let formula = r.splices[leaf].first().expect("témoin : formule non rendue");
+            let (left, width, _) = painted_line(r, leaf, formula.display.start, 1, right);
+            let painted = r.painted.borrow().iter().rev().find(|(l, _)| *l == leaf).expect("formule peinte").1;
+            let (want, got) = (left + width / 2., painted.center().x);
+            assert!((want - got).abs() < px(1.), "feuille {leaf} : formule en {got:?}, place en {want:?}");
+        }
+    });
+}

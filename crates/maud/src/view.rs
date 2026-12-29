@@ -7,8 +7,8 @@ use gpui::{
     AnyElement, App, Application, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase, ElementId, FocusHandle,
     FontFeatures, FontStyle, FontWeight, Hsla, IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, Point, Render, ScrollHandle, SharedString, StrikethroughStyle,
-    StyledText, TextLayout, TextRun, TitlebarOptions, UnderlineStyle, Window, WindowAppearance, WindowBounds,
-    WindowOptions, actions, canvas, div, font, img, prelude::*, px, relative, rgb, size,
+    StyledText, TextRun, TitlebarOptions, UnderlineStyle, Window, WindowAppearance, WindowBounds, WindowOptions,
+    actions, canvas, div, font, img, prelude::*, px, relative, rgb, size,
 };
 use maud_doc::selection::{Pos, Selection, highlight};
 use std::collections::HashMap;
@@ -29,6 +29,7 @@ use maud_doc::lang::tr;
 mod frame;
 mod help;
 mod images;
+mod laid;
 mod link;
 mod nav;
 mod page;
@@ -41,6 +42,7 @@ mod welcome;
 #[cfg(test)]
 use frame::Frame;
 use frame::{app_id, borders, corners, opening_size, screen_size, window_decorations};
+use laid::Laid;
 use page::{Built, Goal, Page, Sheet};
 
 const GAP: f32 = 16.;
@@ -140,7 +142,7 @@ pub struct Reader {
     selection: Selection,
     /// The text of each leaf as drawn in the last frame, by
     /// leaf number; `None` if it was not drawn.
-    layouts: Vec<Option<TextLayout>>,
+    layouts: Vec<Option<Laid>>,
     /// Per leaf, the ready formulas replaced on display (C57): mouse
     /// positions are mapped back to the model through them.
     splices: Vec<Vec<Splice>>,
@@ -1097,7 +1099,7 @@ impl Reader {
             .collect()
     }
 
-    fn layout(&self, leaf: LeafId) -> &TextLayout {
+    fn layout(&self, leaf: LeafId) -> &Laid {
         self.layouts[leaf].as_ref().expect("locate only returns drawn leaves")
     }
 
@@ -2140,6 +2142,8 @@ struct Paint<'a> {
     /// The text width of a table cell being painted: its lines
     /// only break there at spaces (C95).
     wrap_at: Option<f32>,
+    /// The alignment of the text being built, that of its cell (C189).
+    align: Align,
     doc: &'a Document,
     /// The width a table can take before scrolling (C90).
     available: f32,
@@ -2164,7 +2168,7 @@ struct Paint<'a> {
     images_met: usize,
     selection: &'a Selection,
     look: &'a Look,
-    layouts: &'a mut Vec<Option<TextLayout>>,
+    layouts: &'a mut Vec<Option<Laid>>,
     /// Per leaf, the ready formulas replaced on display (C57): mouse
     /// positions are mapped back to the model through them.
     splices: &'a mut Vec<Vec<Splice>>,
@@ -2475,7 +2479,7 @@ impl Paint<'_> {
         }
         self.splices[leaf] = splices;
         let styled = StyledText::new(shown).with_runs(runs);
-        let layout = styled.layout().clone();
+        let layout = Laid::new(styled.layout().clone(), self.align);
         self.layouts[leaf] = Some(layout.clone());
         if formulas.is_empty() {
             return styled.into_any_element();
@@ -2731,13 +2735,14 @@ impl Paint<'_> {
                             .when(c > 0, |d| d.border_l_1().border_color(rgb(self.look.palette.rule)));
                         // Its lines only break at spaces (C95).
                         self.wrap_at = Some(widths[c] + extra - 2. * 12. - if c > 0 { 1. } else { 0. } - 0.5);
-                        let cell = cell.child(self.text(*leaf, weight, ink));
-                        self.wrap_at = None;
-                        cells.push(match align.get(c) {
-                            Some(Align::Center) => cell.text_center(),
-                            Some(Align::Right) => cell.text_right(),
-                            _ => cell,
-                        });
+                        self.align = align.get(c).copied().unwrap_or(Align::None);
+                        let cell = match self.align {
+                            Align::Center => cell.text_center(),
+                            Align::Right => cell.text_right(),
+                            Align::None | Align::Left => cell,
+                        };
+                        cells.push(cell.child(self.text(*leaf, weight, ink)));
+                        (self.wrap_at, self.align) = (None, Align::None);
                     }
                     lines.push(
                         div()
@@ -3220,7 +3225,7 @@ struct Formula {
 
 /// Where to paint `f`: centred on its reserved space, its baseline on that
 /// of the text line, computed as gpui paints it (C57).
-fn formula_bounds(layout: &TextLayout, f: &Formula) -> Option<Bounds<Pixels>> {
+fn formula_bounds(layout: &Laid, f: &Formula) -> Option<Bounds<Pixels>> {
     // At the start of the space, gpui would return the end of the previous line when
     // the formula moves to the next one: the position is taken one character further.
     let after = layout.position_for_index(f.at + 1)?;

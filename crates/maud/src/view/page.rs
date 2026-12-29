@@ -338,6 +338,7 @@ impl Reader {
                 #[cfg(test)]
                 drawn: &mut self.drawn,
                 wrap_at: None,
+                align: maud_doc::Align::None,
                 #[cfg(test)]
                 fades: &mut self.fades,
                 table_scrolls: &self.table_scrolls,

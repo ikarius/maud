@@ -12,7 +12,7 @@ variants) and the user documents (`README.fr.md`, `docs/manuel.fr.md`).
 |---|---|
 | `crates/maud-doc` | the model: Markdown → blocks and leaves (`lib.rs`), search and table of contents (`find.rs`), selection, highlighting, Mermaid diagrams, maths (MiTeX + Typst), the reading mode's fonts (`fonts.rs`), interface language (`lang.rs`) |
 | `crates/maud/src/view.rs` | the window: rendering, actions, shortcuts (`bind_keys`), links, history, zoom |
-| `crates/maud/src/view/` | `frame.rs` (GNOME decorations), `status.rs` (status bar), `help.rs` (Ctrl+H sheet), `link.rs` (where a link leads), `welcome.rs` (start page without a file, Ctrl+O chooser), `tests.rs` |
+| `crates/maud/src/view/` | `frame.rs` (GNOME decorations), `status.rs` (status bar), `help.rs` (Ctrl+H sheet), `link.rs` (where a link leads), `laid.rs` (a laid-out text and its alignment), `welcome.rs` (start page without a file, Ctrl+O chooser), `tests.rs` |
 | `crates/maud/src/config.rs`, `look.rs` | TOML configuration, bounds and palette |
 | `assets/`, `packaging/` | visual identity and launcher (final files, do not redraw them) |
 | `README.md`, `README.fr.md`, `docs/` | the showcase, the user manual (`manual.md`, `manuel.fr.md`), the development guide (`development.md`) |
@@ -65,6 +65,9 @@ installs for the user; to try it without touching their installation, point
   `built.painted` (as `rects` does); `leaf_y` and `layouts` are only safe
   after `end_page`, the frame's first deferred callback. A test that reads a
   leaf first brings it into view.
+- `TextLayout` aligns a text when painting it, but its `index_for_position` and
+  `position_for_index` count from the left edge: go through `Laid`
+  (`view/laid.rs`), which corrects them (C189).
 - `debug_bounds` is never cleared between frames: prove an element's absence
   by an effect (a state, a `None` layout), not by vanished bounds.
 - Bound actions run before `on_key_down`.

@@ -6,6 +6,12 @@ All notable changes to Maud are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- In the centred and right-aligned columns of a table, a link is followed where
+  it is shown, the mouse selects the characters it points at, and a formula is
+  drawn in its place.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added
