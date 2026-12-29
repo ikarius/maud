@@ -9,6 +9,7 @@ license.workspace = true
 unicode-normalization.workspace = true
 yaml-rust2.workspace = true
 comrak.workspace = true
+entities.workspace = true
 tree-sitter.workspace = true
 tree-sitter-highlight.workspace = true
 tree-sitter-language.workspace = true

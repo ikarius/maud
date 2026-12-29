@@ -242,8 +242,17 @@ inline ; listes, listes de tâches ; citations ; alertes `> [!NOTE]`, `[!TIP]`,
 blocs de code ; filets ; notes de bas de page ; images locales.
 
 **HTML courant** : `<br>`, `<kbd>`, `<sub>`, `<sup>` ; les commentaires sont
-masqués ; un bloc `<picture>` ou `<img>` seul s'affiche en image, sa variante
-claire ou sombre selon le thème.
+masqués.
+
+**Blocs HTML des README** : `<p>`, `<div>`, `<center>` et `<h1>` à `<h6>`, avec
+du texte, `<strong>`, `<em>`, `<code>`, `<a>` et des images. `align="center"`
+centre le texte, les titres et les images, y compris le Markdown placé entre
+`<div align="center">` et `</div>` ; les listes, les tableaux et le code restent
+à gauche. Une image locale prend sa propre ligne, dans sa variante claire ou
+sombre (`<picture>`) ; une image distante, comme un badge, laisse son texte
+alternatif. Le lien posé autour d'une image locale n'est pas suivi, et un lien
+`#ancre` ne vise qu'un titre, pas l'`id` d'une balise. Un bloc qui contient une autre balise (`<details>`, `<table>`…), ou
+une balise mal fermée, s'affiche tel qu'écrit : rien n'est caché.
 
 **Taille d'une image sans HTML** : `![Le logo|300](logo.png)` l'affiche à
 300 px de large, le ratio gardé ; `|300x200` aussi, la largeur l'emportant.

@@ -2150,7 +2150,8 @@ struct Paint<'a> {
     /// The text width of a table cell being painted: its lines
     /// only break there at spaces (C95).
     wrap_at: Option<f32>,
-    /// The alignment of the text being built, that of its cell (C189).
+    /// The alignment of the text being built: that of its cell, or of its HTML
+    /// (C184, C189).
     align: Align,
     doc: &'a Document,
     /// The width a table can take before scrolling (C90).
@@ -2636,20 +2637,27 @@ impl Paint<'_> {
         div().flex().flex_col().gap(px(gap)).children(self.blocks(blocks, ink))
     }
 
+    /// The text of a paragraph or a heading, centred if its HTML asks (C184).
+    fn placed(&mut self, leaf: LeafId, text: impl FnOnce(&mut Self) -> AnyElement) -> gpui::Div {
+        if !self.doc.leaves[leaf].center {
+            return div().child(text(self));
+        }
+        self.align = Align::Center;
+        let text = text(self);
+        self.align = Align::None;
+        div().text_center().child(text)
+    }
+
     fn block(&mut self, b: &Block, ink: u32) -> AnyElement {
         match b {
             Block::Heading { level, leaf, .. } => {
                 let scale = [2.0, 1.5, 1.25, 1.0, 0.875, 0.85][usize::from(*level).clamp(1, 6) - 1];
                 let size = self.look.body_size * scale;
                 let (family, weight) = (self.look.heading.clone(), FontWeight(self.look.heading_weight));
-                div()
-                    .pt(px(size * 0.5))
-                    .text_size(px(size))
-                    .line_height(relative(1.25))
-                    .child(self.sized(size, 1.25, |p| p.text_in(*leaf, weight, ink, &family)))
-                    .into_any_element()
+                let text = self.placed(*leaf, |p| p.sized(size, 1.25, |p| p.text_in(*leaf, weight, ink, &family)));
+                text.pt(px(size * 0.5)).text_size(px(size)).line_height(relative(1.25)).into_any_element()
             }
-            Block::Paragraph(leaf) => div().child(self.text(*leaf, FontWeight::NORMAL, ink)).into_any_element(),
+            Block::Paragraph(leaf) => self.placed(*leaf, |p| p.text(*leaf, FontWeight::NORMAL, ink)).into_any_element(),
             Block::Mermaid { leaf } => {
                 let job = Job::Diagram(self.doc.text(*leaf).content.clone());
                 self.picture(*leaf, job, "diagram", tr("Diagramme non rendu", "Diagram not rendered"))

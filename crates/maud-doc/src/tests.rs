@@ -268,7 +268,7 @@ fn c7_minimal_html_is_translated_the_rest_kept_literal() {
     assert!(pieces(&t).contains(&("Ctrl", Style { code: true, ..Style::default() })));
     assert!(pieces(&t).iter().all(|(s, st)| !st.code || *s == "Ctrl"), "seul Ctrl est en code");
     // Block comment: nothing is shown; any other HTML block: literal.
-    assert_eq!(contents("<!-- note\nprivée -->\n\n<div>h</div>\n"), vec![("<div>h</div>".into(), true)]);
+    assert_eq!(contents("<!-- note\nprivée -->\n\n<nav>h</nav>\n"), vec![("<nav>h</nav>".into(), true)]);
 }
 
 #[test]
@@ -326,7 +326,7 @@ fn c7_tag_variants_comments_and_orphans() {
     assert_eq!(t.content, "a  b");
     assert!(t.spans.iter().all(|s| !s.style.code));
     // A block that is not only a comment stays literal.
-    assert_eq!(contents("<!-- c --> <b>x</b>\n"), vec![("<!-- c --> <b>x</b>".into(), true)]);
+    assert_eq!(contents("<!-- c --> x\n"), vec![("<!-- c --> x".into(), true)]);
     assert_eq!(contents("<!-- a --> texte <!-- b -->\n"), vec![("<!-- a --> texte <!-- b -->".into(), true)]);
 }
 
@@ -578,16 +578,9 @@ fn c73_html_picture_is_an_image() {
         "<picture>\n<source media=\"(prefers-color-scheme: light)\" srcset=\"l.svg\">\n<img src=\"x.svg\">\n</picture>",
     );
     assert!(matches!(&doc.blocks[0], Block::Image { dark: None, .. }), "source claire prise pour la sombre");
-    // Two images, another tag, text: literal.
-    for md in [
-        "<p><img src=\"a.png\"><img src=\"b.png\"></p>",
-        "<div><b>x</b><img src=\"a.png\"></div>",
-        "<p>Logo <img src=\"a.png\"></p>",
-        "<img alt=\"sans source\">",
-    ] {
-        let doc = parse(md);
-        assert!(matches!(&doc.blocks[..], [Block::Paragraph(_)]), "{md:?} : {:?}", doc.blocks);
-    }
+    // Without a source, nothing to show: literal.
+    let doc = parse("<img alt=\"sans source\">");
+    assert!(matches!(&doc.blocks[..], [Block::Paragraph(_)]), "{:?}", doc.blocks);
 }
 
 // C97 — one range of leaves per top-level block, contiguous, together
@@ -929,5 +922,222 @@ fn c173_images_know_the_reading_fonts() {
         assert!(regular.iter().any(|&b| b != 0), "{family} : rien de dessiné");
         assert_ne!(regular, missing, "{family} inconnue du moteur d'images");
         assert_ne!(regular, drawn(family, 700), "{family} : pas de gras");
+    }
+}
+
+/// The top-level blocks, one line each: `>` if centred, then `p text`,
+/// `h2#anchor text` or `img source`; anything else by its variant's name.
+fn shape(md: &str) -> Vec<String> {
+    let doc = parse(md);
+    let line = |b: &Block| {
+        let of = |leaf: LeafId| (doc.leaves[leaf].center, doc.text(leaf).content.clone());
+        let (center, line) = match b {
+            Block::Paragraph(leaf) => (of(*leaf).0, format!("p {}", of(*leaf).1)),
+            Block::Heading { level, leaf, anchor } => (of(*leaf).0, format!("h{level}#{anchor} {}", of(*leaf).1)),
+            Block::Image { src, center, .. } => (*center, format!("img {src}")),
+            Block::List { items, .. } => match &items[0].body[0] {
+                Block::Paragraph(leaf) => (of(*leaf).0, format!("li {}", of(*leaf).1)),
+                other => panic!("élément inattendu : {other:?}"),
+            },
+            Block::Table { rows, .. } => (of(rows[0].cells[0]).0, "table".into()),
+            Block::Code { leaf, .. } => (of(*leaf).0, "code".into()),
+            other => panic!("bloc inattendu : {other:?}"),
+        };
+        if center { format!("> {line}") } else { line }
+    };
+    doc.blocks.iter().map(line).collect()
+}
+
+// C183 — the tags that are read style their text and are not shown; blanks
+// collapse, entities are decoded.
+#[test]
+fn c183_html_text_is_read() {
+    let on = |f: fn(&mut Style)| {
+        let mut style = Style::default();
+        f(&mut style);
+        style
+    };
+    let cases: [(&str, Style); 11] = [
+        ("<strong>x</strong>", on(|s| s.strong = true)),
+        ("<b>x</b>", on(|s| s.strong = true)),
+        ("<em>x</em>", on(|s| s.emphasis = true)),
+        ("<i>x</i>", on(|s| s.emphasis = true)),
+        ("<code>x</code>", on(|s| s.code = true)),
+        ("<kbd>x</kbd>", on(|s| s.code = true)),
+        ("<sub>x</sub>", on(|_| {})),
+        ("<sup>x</sup>", on(|_| {})),
+        ("<a href=\"u?a=1&amp;b=2\">x</a>", on(|s| s.link = Some("u?a=1&b=2".into()))),
+        ("<A HREF='u'>x</A>", on(|s| s.link = Some("u".into()))),
+        ("<a href=u>x</a>", on(|s| s.link = Some("u".into()))),
+    ];
+    for (tag, style) in cases {
+        let t = only_paragraph(&format!("<p>\n  avant {tag} après\n</p>"));
+        assert_eq!(t.content, "avant x après", "{tag}");
+        let x = pieces(&t).into_iter().find(|(s, _)| s.contains('x')).unwrap();
+        assert_eq!(x.1, style, "{tag}");
+        assert!(style == Style::default() || x.0 == "x", "{tag} déborde : {x:?}");
+    }
+    // One tag in another: both styles, then only the outer one.
+    let t = only_paragraph("<p><b>a<i>b</i></b>c</p>");
+    let strong = |emphasis| Style { strong: true, emphasis, ..Style::default() };
+    assert_eq!(pieces(&t), [("a", strong(false)), ("b", strong(true)), ("c", Style::default())]);
+    // Breaks and blanks; a no-break space stays.
+    let t = only_paragraph("<p>\n  <br>un   deux\n\t trois  <br/>\n  quatre&nbsp;&nbsp;! <br>\n</p>");
+    assert_eq!(t.content, "un deux trois\nquatre\u{a0}\u{a0}!");
+    let t = only_paragraph("<p>&lt;p&gt; &amp;amp; &#233;&#xE9; &copy; &inconnue; a & b; 1 < 2</p>");
+    assert_eq!(t.content, "<p> &amp; éé © &inconnue; a & b; 1 < 2");
+    // A comment is left out, and an empty block shows nothing.
+    assert_eq!(shape("<p>a<!-- <b> -->b</p>\n\n<br>\n\n<p></p>\n\nfin"), ["p ab", "p fin"]);
+    // A `>` in an attribute does not end the tag.
+    assert_eq!(shape("<p><a title=\"a > b\" href=\"u\">x</a></p>"), ["p x"]);
+}
+
+// C184 — `align="center"` and `<center>` centre texts, headings and images,
+// in inner blocks too; lists, tables and code stay on the left.
+#[test]
+fn c184_html_centres_its_content() {
+    assert_eq!(shape("<p align=\"center\">a</p>"), ["> p a"]);
+    assert_eq!(shape("<p align=CENTER>a</p>"), ["> p a"]);
+    assert_eq!(shape("<center>a</center>"), ["> p a"]);
+    assert_eq!(shape("<h1 align=\"center\">a</h1>"), ["> h1#a a"]);
+    assert_eq!(shape("<p>a</p>\n\n<div align=\"right\">b</div>"), ["p a", "p b"]);
+    assert_eq!(
+        shape("<div align=\"center\"><h2>a</h2><p>b</p><img src=\"c.png\"><p align=\"left\">d</p>e</div>"),
+        ["> h2#a a", "> p b", "> img c.png", "p d", "> p e"]
+    );
+    let md = "<div align=\"center\">\n\n- a\n\n| t |\n|---|\n\n```\nc\n```\n\nfin\n\n</div>";
+    assert_eq!(shape(md), ["li a", "table", "code", "> p fin"]);
+    // A change of alignment alone is a change (C110).
+    let (left, centred) = (parse("<p>a</p>"), parse("<p align=\"center\">a</p>"));
+    assert_eq!(left.changed_zone(&centred), Some(0..1));
+}
+
+// C185 — a tag outside the list, or without its pair: the block as written.
+// Control: without it, the block is read.
+#[test]
+fn c185_other_html_stays_as_written() {
+    assert_eq!(shape("<div><p>a</p></div>"), ["p a"], "témoin");
+    for html in [
+        "<div><table><tr><td>a</td></tr></table></div>",
+        "<details><summary>a</summary>b</details>",
+        "<div><ul><li>a</li></ul></div>",
+        "<div><video src=\"a.mp4\"></video>a</div>",
+        "<div><span>a</span></div>",
+        "<div><b-x>a</b-x></div>",
+        "<p>a",
+        "</p>a",
+        "<p><b>a</p>",
+        "<p>a</b></p>",
+        "<p><b><i>a</b></i></p>",
+        "<p>a <b",
+        "<p>a <!-- b</p>",
+        "<p>a</br></p>",
+    ] {
+        assert_eq!(contents(html), [(html.to_owned(), true)], "{html}");
+    }
+}
+
+// C186 — an HTML heading is a heading: its level, its anchor, the table of
+// contents.
+#[test]
+fn c186_html_headings_are_headings() {
+    for level in 1..=6u8 {
+        let md = format!("<h{level}>Un <em>beau</em> titre</h{level}>");
+        assert_eq!(shape(&md), [format!("h{level}#un-beau-titre Un beau titre")]);
+    }
+    // The same anchor as in Markdown, its number included; what follows the
+    // heading is not one.
+    assert_eq!(shape("# Titre\n\n<h2>Titre</h2>suite"), ["h1#titre Titre", "h2#titre-1 Titre", "p suite"]);
+    let anchor = |md| headings(md)[0].2.clone();
+    assert_eq!(anchor("<h1>Un<br>titre</h1>"), anchor("# Un<br>titre"), "<br> dans l'ancre");
+    assert_eq!(shape("<h1><p>a</p>b</h1>"), ["h1#a a", "h1#b b"]);
+    let doc = parse("<h2>Titre</h2>");
+    assert_eq!(doc.toc().iter().map(|e| (e.level, e.anchor, e.text)).collect::<Vec<_>>(), [(2, "titre", "Titre")]);
+}
+
+// C187 — a local image has a line of its own, in its place; a remote one
+// leaves its alt text in the sentence.
+#[test]
+fn c187_images_among_text() {
+    assert_eq!(shape("<p>a<img src=\"b.png\"><br>c <img src=\"d.png\"></p>"), ["p a", "img b.png", "p c", "img d.png"]);
+    let md = "<div><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"n.svg 2x\"><img src=\"j.svg\" alt=\"J\" width=\"300\"></picture><img src=\"k.svg\" height=\"20px\"></div>";
+    let image = |src: &str, alt: &str, dark: Option<&str>, width, height| Block::Image {
+        src: src.into(),
+        alt: alt.into(),
+        dark: dark.map(str::to_owned),
+        width,
+        height,
+        center: false,
+    };
+    assert_eq!(
+        parse(md).blocks,
+        [image("j.svg", "J", Some("n.svg"), Some(300.), None), image("k.svg", "", None, None, Some(20.))]
+    );
+    // Remote: badges make a line of links.
+    let t = only_paragraph(
+        "<p>\n<a href=\"u\"><img src=\"https://b/ci.svg\" alt=\"CI\"></a>\n<img src=\"HTTPS://b/v.svg\">\n<img src=\"https://b/w.svg\" alt=\" \">\n</p>",
+    );
+    let link = Style { link: Some("u".into()), ..Style::default() };
+    assert_eq!(pieces(&t), [("CI", link.clone()), (" image image", Style::default())]);
+    // Alone: an image, unless it is a link (C139).
+    assert_eq!(shape("<p><img src=\"https://b/ci.svg\" alt=\"CI\"></p>"), ["img https://b/ci.svg"]);
+    let t = only_paragraph("<p><a href=\"u\"><img src=\"https://b/ci.svg\" alt=\"CI\"></a></p>");
+    assert_eq!(pieces(&t), [("CI", link)]);
+}
+
+// C188 — a tag opened in one block and closed in a later one: the Markdown
+// between them is rendered, centred; without its close, it stays visible.
+#[test]
+fn c188_html_around_markdown() {
+    for (open, close) in
+        [("<div align=\"center\">", "</div>"), ("<p align=\"center\">", "</p>"), ("<center>", "</center>")]
+    {
+        let md = format!("{open}\n\n# T\n\n**a**\n\n![i](i.png)\n\n{close}\n\nb");
+        assert_eq!(shape(&md), ["> h1#t T", "> p a", "> img i.png", "p b"], "{open}");
+    }
+    assert_eq!(shape("<div>\n\na\n\n</div>"), ["p a"]);
+    // The blocks at both ends have content too.
+    let md = "<div align=\"center\">\n<h1>T</h1>\n\na\n\n<p>b</p>\n</div>\n\nc";
+    assert_eq!(shape(md), ["> h1#t T", "> p a", "> p b", "p c"]);
+    // Never closed: as written, and nothing is centred; what is paired inside is read.
+    let md = "<div align=\"center\">\n\na\n\n<p align=\"center\">b</p>";
+    assert_eq!(shape(md), ["p <div align=\"center\">", "p a", "> p b"]);
+    // Nor are the two ends of a pair when one of them is not read.
+    let md = "<div align=\"center\">\n\na\n\n<nav></nav></div>\n\nb";
+    assert_eq!(shape(md), ["p <div align=\"center\">", "p a", "p <nav></nav></div>", "p b"]);
+    let md = "<div align=\"center\">\n\na\n\n</div><b>";
+    assert_eq!(shape(md), ["p <div align=\"center\">", "p a", "p </div><b>"]);
+    let md = "<div align=\"center\"><b>\n\na\n\n</div>";
+    assert_eq!(shape(md), ["p <div align=\"center\"><b>", "p a", "p </div>"]);
+    // The other tags close in their own block.
+    assert_eq!(shape("<b>\n\na\n\n</b>"), ["p <b>", "p a", "p </b>"]);
+}
+
+// C190 — what is searched is what is shown.
+#[test]
+fn c190_html_text_is_searched_without_its_tags() {
+    let doc = parse("<p align=\"center\">un <b>chat</b> noir</p>");
+    let found: Vec<_> = doc.search("chat noir").into_iter().map(|f| (f.leaf, f.range)).collect();
+    assert_eq!(found, [(0, 3..12)]);
+    assert!(doc.search("center").is_empty(), "balise trouvée");
+}
+
+// C192 — Maud's own READMEs, the reason for all this, show no tag.
+#[test]
+fn c192_readmes_show_no_tag() {
+    for (name, md, tagline) in [
+        ("README.md", include_str!("../../../README.md"), "A native, minimalist Markdown reader"),
+        ("README.fr.md", include_str!("../../../README.fr.md"), "Un lecteur Markdown natif et minimaliste"),
+    ] {
+        let doc = parse(md);
+        for block in doc.flat() {
+            if let Block::Paragraph(leaf) | Block::Heading { leaf, .. } = block {
+                for (piece, style) in pieces(doc.text(*leaf)) {
+                    assert!(style.code && !piece.contains("</") || !piece.contains('<'), "{name} : {piece}");
+                }
+            }
+        }
+        let first = doc.leaves.first().unwrap();
+        assert!(first.center && first.text.content.starts_with(tagline), "{name} : en-tête {:?}", first.text.content);
     }
 }

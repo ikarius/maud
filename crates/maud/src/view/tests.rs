@@ -5799,3 +5799,32 @@ fn c193_lines_follow_wrapped_rows(cx: &mut TestAppContext) {
         }
     });
 }
+
+// C184 — a paragraph and a heading centred by their HTML are painted in the
+// middle, and their links are followed there; control: one that is not.
+#[gpui::test]
+fn c184_centred_html_is_painted_and_followed_in_the_middle(cx: &mut TestAppContext) {
+    let link = "<a href=\"https://x.org\">lien</a>";
+    let md = format!("<p align=\"center\">{link}</p>\n\n<h2 align=\"center\">{link}</h2>\n\n<p>{link}</p>");
+    let (reader, cx) = open_doc(cx, &md);
+    reader.read_with(cx, |r, _| {
+        for leaf in [0, 1] {
+            let (left, width, y) = painted_line(r, leaf, 0, 0, false);
+            assert_eq!(r.link_at(point(left - px(5.), y)), None, "feuille {leaf} : suivi à gauche de son texte");
+            assert!(r.link_at(point(left + px(2.), y)).is_some(), "feuille {leaf} : perdu à son début");
+            assert!(r.link_at(point(left + width - px(2.), y)).is_some(), "feuille {leaf} : perdu à sa fin");
+            let marks = marked(r, leaf, |k| matches!(k, Kind::Underline(_)));
+            assert!((marks[0].left() - left).abs() < px(0.1), "feuille {leaf} : souligné ailleurs");
+        }
+        let l = r.layouts[2].as_ref().unwrap().bounds();
+        assert!(r.link_at(point(l.left() + px(2.), l.top() + px(5.))).is_some(), "témoin : paragraphe centré à tort");
+    });
+}
+
+// C190 — Ctrl+A then Ctrl+C copies an HTML block as it is shown.
+#[gpui::test]
+fn c190_html_is_copied_without_its_tags(cx: &mut TestAppContext) {
+    let (_reader, cx) = open_doc(cx, "<div align=\"center\"><h1>T</h1>un <b>deux</b><br>trois</div>\n\nfin");
+    cx.simulate_keystrokes("ctrl-a ctrl-c");
+    assert_eq!(clipboard(cx).as_deref(), Some("T\n\nun deux\ntrois\n\nfin"));
+}
