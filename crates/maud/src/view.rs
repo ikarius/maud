@@ -7,8 +7,8 @@ use gpui::{
     AnyElement, App, Application, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase, ElementId, FocusHandle,
     FontFeatures, FontStyle, FontWeight, Hsla, IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, Point, Render, ScrollHandle, SharedString, StrikethroughStyle,
-    StyledText, TextLayout, TextRun, TitlebarOptions, UnderlineStyle, Window, WindowAppearance, WindowBounds,
-    WindowOptions, actions, canvas, div, font, img, prelude::*, px, relative, rgb, size,
+    StyledText, TextRun, TitlebarOptions, UnderlineStyle, Window, WindowAppearance, WindowBounds, WindowOptions,
+    actions, canvas, div, font, img, prelude::*, px, relative, rgb, size,
 };
 use maud_doc::selection::{Pos, Selection, highlight};
 use std::collections::HashMap;
@@ -29,6 +29,7 @@ use maud_doc::lang::tr;
 mod frame;
 mod help;
 mod images;
+mod laid;
 mod link;
 mod nav;
 mod page;
@@ -41,6 +42,7 @@ mod welcome;
 #[cfg(test)]
 use frame::Frame;
 use frame::{app_id, borders, corners, opening_size, screen_size, window_decorations};
+use laid::{Laid, is_aligned, take_marks};
 use page::{Built, Goal, Page, Sheet};
 
 const GAP: f32 = 16.;
@@ -140,13 +142,16 @@ pub struct Reader {
     selection: Selection,
     /// The text of each leaf as drawn in the last frame, by
     /// leaf number; `None` if it was not drawn.
-    layouts: Vec<Option<TextLayout>>,
+    layouts: Vec<Option<Laid>>,
     /// Per leaf, the ready formulas replaced on display (C57): mouse
     /// positions are mapped back to the model through them.
     splices: Vec<Vec<Splice>>,
     /// Where the inline formulas were painted in the last frame.
     #[cfg(test)]
     pub(crate) painted: std::rc::Rc<std::cell::RefCell<Vec<(LeafId, Bounds<Pixels>)>>>,
+    /// Where the marks of the aligned texts were painted in the last frame.
+    #[cfg(test)]
+    marked: Marked,
     /// A drag started from a single click is under way: it alone moves the head.
     dragging: bool,
     /// The link under the last press, opened if the click ends without a selection.
@@ -457,6 +462,8 @@ impl Reader {
             splices: Vec::new(),
             #[cfg(test)]
             painted: Default::default(),
+            #[cfg(test)]
+            marked: Default::default(),
             dragging: false,
             pressed_link: None,
             dir,
@@ -1097,7 +1104,7 @@ impl Reader {
             .collect()
     }
 
-    fn layout(&self, leaf: LeafId) -> &TextLayout {
+    fn layout(&self, leaf: LeafId) -> &Laid {
         self.layouts[leaf].as_ref().expect("locate only returns drawn leaves")
     }
 
@@ -1749,7 +1756,10 @@ impl Render for Reader {
             }
         }
         #[cfg(test)]
-        self.painted.borrow_mut().clear();
+        {
+            self.painted.borrow_mut().clear();
+            self.marked.borrow_mut().clear();
+        }
         self.sheet = Some(Sheet {
             look: look.clone(),
             available,
@@ -2140,6 +2150,8 @@ struct Paint<'a> {
     /// The text width of a table cell being painted: its lines
     /// only break there at spaces (C95).
     wrap_at: Option<f32>,
+    /// The alignment of the text being built, that of its cell (C189).
+    align: Align,
     doc: &'a Document,
     /// The width a table can take before scrolling (C90).
     available: f32,
@@ -2164,7 +2176,7 @@ struct Paint<'a> {
     images_met: usize,
     selection: &'a Selection,
     look: &'a Look,
-    layouts: &'a mut Vec<Option<TextLayout>>,
+    layouts: &'a mut Vec<Option<Laid>>,
     /// Per leaf, the ready formulas replaced on display (C57): mouse
     /// positions are mapped back to the model through them.
     splices: &'a mut Vec<Vec<Splice>>,
@@ -2196,7 +2208,13 @@ struct Paint<'a> {
     /// Where the inline formulas were painted, so that the tests see it.
     #[cfg(test)]
     painted: std::rc::Rc<std::cell::RefCell<Vec<(LeafId, Bounds<Pixels>)>>>,
+    #[cfg(test)]
+    marked: Marked,
 }
+
+/// The marks painted by Maud, by leaf, one per row (C193).
+#[cfg(test)]
+type Marked = std::rc::Rc<std::cell::RefCell<Vec<(LeafId, laid::Kind, Bounds<Pixels>)>>>;
 
 impl Paint<'_> {
     /// The stable id of a stateful block (C50); a block unknown to the per-document
@@ -2469,23 +2487,40 @@ impl Paint<'_> {
         if let (Some(width), true) = (self.wrap_at, formulas.is_empty()) {
             shown = self.wrap_at_spaces(shown, &runs, width);
         }
+        // gpui would paint them out of place (C193).
+        let marks = if is_aligned(self.align) { take_marks(&mut runs) } else { Vec::new() };
         #[cfg(test)]
         {
             self.drawn[leaf] = Some(runs.clone());
         }
         self.splices[leaf] = splices;
         let styled = StyledText::new(shown).with_runs(runs);
-        let layout = styled.layout().clone();
+        let layout = Laid::new(styled.layout().clone(), self.align);
         self.layouts[leaf] = Some(layout.clone());
-        if formulas.is_empty() {
+        if formulas.is_empty() && marks.is_empty() {
             return styled.into_any_element();
         }
+        let under = layout.clone();
         let line = self.line_for(&formulas);
         #[cfg(test)]
-        let painted = self.painted.clone();
+        let (painted, marked) = (self.painted.clone(), self.marked.clone());
         div()
             .relative()
             .when_some(line, |d, h| d.line_height(px(h)))
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |_, _, window, _| {
+                        let _places = under.paint_marks(&marks, window);
+                        #[cfg(test)]
+                        marked.borrow_mut().extend(_places.into_iter().map(|(kind, b)| (leaf, kind, b)));
+                    },
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            )
             .child(styled)
             .child(
                 canvas(
@@ -2731,13 +2766,14 @@ impl Paint<'_> {
                             .when(c > 0, |d| d.border_l_1().border_color(rgb(self.look.palette.rule)));
                         // Its lines only break at spaces (C95).
                         self.wrap_at = Some(widths[c] + extra - 2. * 12. - if c > 0 { 1. } else { 0. } - 0.5);
-                        let cell = cell.child(self.text(*leaf, weight, ink));
-                        self.wrap_at = None;
-                        cells.push(match align.get(c) {
-                            Some(Align::Center) => cell.text_center(),
-                            Some(Align::Right) => cell.text_right(),
-                            _ => cell,
-                        });
+                        self.align = align.get(c).copied().unwrap_or(Align::None);
+                        let cell = match self.align {
+                            Align::Center => cell.text_center(),
+                            Align::Right => cell.text_right(),
+                            Align::None | Align::Left => cell,
+                        };
+                        cells.push(cell.child(self.text(*leaf, weight, ink)));
+                        (self.wrap_at, self.align) = (None, Align::None);
                     }
                     lines.push(
                         div()
@@ -3220,7 +3256,7 @@ struct Formula {
 
 /// Where to paint `f`: centred on its reserved space, its baseline on that
 /// of the text line, computed as gpui paints it (C57).
-fn formula_bounds(layout: &TextLayout, f: &Formula) -> Option<Bounds<Pixels>> {
+fn formula_bounds(layout: &Laid, f: &Formula) -> Option<Bounds<Pixels>> {
     // At the start of the space, gpui would return the end of the previous line when
     // the formula moves to the next one: the position is taken one character further.
     let after = layout.position_for_index(f.at + 1)?;
