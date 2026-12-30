@@ -13,6 +13,11 @@ All notable changes to Maud are documented in this file. The format follows
   drawn in its place.
 - In those columns too, the background of a selection, of code or of a search
   match no longer vanishes when it reaches the end of a line.
+- An entity-relationship diagram no longer loses words, nor hides how many of an
+  entity a relation takes. Each attribute has one row, with its type, name, keys
+  and comment; the signs at both ends of a relation are drawn outside the
+  entities, clear of its label, and a relation goes around the entities it does
+  not join. The title of the diagram is shown.
 
 ## [0.5.0] - 2026-12-28
 

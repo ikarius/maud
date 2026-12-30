@@ -278,7 +278,8 @@ pas repliées : un bloc large défile.
 
 **Diagrammes Mermaid** (bloc ```` ```mermaid ````) : flowchart, sequence,
 class, state, ER, gantt, pie, mindmap… Rendus en Rust aux couleurs du thème.
-Un diagramme invalide garde sa source et dit pourquoi.
+Un diagramme invalide garde sa source et dit pourquoi. Dans un diagramme ER, les
+couleurs demandées par `style` ou `classDef` sont ignorées.
 
 **Formules LaTeX** : `$…$` dans le texte, `$$…$$` en bloc, composées par
 Typst, sans réseau. Une formule invalide garde sa source.
