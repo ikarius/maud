@@ -6,6 +6,13 @@ All notable changes to Maud are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The HTML that READMEs open with is shown as a document, no longer as code:
+  `<p>`, `<div>`, `<center>` and `<h1>` to `<h6>` with text, links, emphasis and
+  images, centred by `align="center"`, around Markdown too. A block with another
+  tag is still shown as written.
+
 ### Fixed
 
 - In the centred and right-aligned columns of a table, a link is followed where

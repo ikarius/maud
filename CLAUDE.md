@@ -10,7 +10,7 @@ variants) and the user documents (`README.fr.md`, `docs/manuel.fr.md`).
 
 | Path | Role |
 |---|---|
-| `crates/maud-doc` | the model: Markdown → blocks and leaves (`lib.rs`), search and table of contents (`find.rs`), selection, highlighting, Mermaid diagrams, maths (MiTeX + Typst), the reading mode's fonts (`fonts.rs`), interface language (`lang.rs`) |
+| `crates/maud-doc` | the model: Markdown → blocks and leaves (`lib.rs`), the HTML blocks of READMEs (`html.rs`), search and table of contents (`find.rs`), selection, highlighting, Mermaid diagrams, maths (MiTeX + Typst), the reading mode's fonts (`fonts.rs`), interface language (`lang.rs`) |
 | `crates/maud/src/view.rs` | the window: rendering, actions, shortcuts (`bind_keys`), links, history, zoom |
 | `crates/maud/src/view/` | `frame.rs` (GNOME decorations), `status.rs` (status bar), `help.rs` (Ctrl+H sheet), `link.rs` (where a link leads), `laid.rs` (a laid-out text and its alignment), `welcome.rs` (start page without a file, Ctrl+O chooser), `tests.rs` |
 | `crates/maud/src/config.rs`, `look.rs` | TOML configuration, bounds and palette |

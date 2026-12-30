@@ -17,6 +17,7 @@ use comrak::{Anchorizer, Arena, Options, parse_document};
 pub mod diagram;
 pub mod find;
 pub mod fonts;
+mod html;
 pub mod lang;
 pub mod math;
 pub mod raster;
@@ -43,6 +44,8 @@ pub struct Document {
 pub struct Leaf {
     pub text: Text,
     pub sep: &'static str,
+    /// A paragraph or a heading centred by its HTML (C184).
+    pub center: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,7 +87,8 @@ pub enum Block {
     Rule,
     /// An image alone in its paragraph; `src` as written (see
     /// `resolve`). From an HTML block (C73): `dark`, the source in dark theme;
-    /// `width` and `height` in px; `center`, centered.
+    /// `width` and `height` in px. `center`: centred by the HTML it is in, or
+    /// that is around it (C184).
     Image {
         src: String,
         alt: String,
@@ -251,6 +255,9 @@ struct Builder {
     next_sep: Option<&'static str>,
     list_depth: usize,
     footnotes: u32,
+    /// The HTML tags open around the block being built: whether each centres
+    /// its content (C184, C188).
+    centers: Vec<bool>,
     /// The parsing time left for the document's highlighting (C44).
     budget: std::time::Duration,
 }
@@ -259,16 +266,134 @@ impl Builder {
     fn leaf(&mut self, text: Text) -> LeafId {
         let sep = self.next_sep.take().unwrap_or("\n\n");
         let sep = if self.leaves.is_empty() { "" } else { sep };
-        self.leaves.push(Leaf { text, sep });
+        self.leaves.push(Leaf { text, sep, center: false });
         self.leaves.len() - 1
     }
 
+    /// The leaf of a paragraph or a heading, the ones HTML can centre (C184).
+    fn centred_leaf(&mut self, text: Text) -> LeafId {
+        let leaf = self.leaf(text);
+        self.leaves[leaf].center = self.center();
+        leaf
+    }
+
+    fn center(&self) -> bool {
+        self.centers.last().is_some_and(|c| *c)
+    }
+
     fn blocks<'a>(&mut self, node: &'a AstNode<'a>) -> Vec<Block> {
+        self.siblings(node.children().collect())
+    }
+
+    /// The blocks of nodes that follow one another: an HTML tag opened in one
+    /// may close in another (C188).
+    fn siblings<'a>(&mut self, nodes: Vec<&'a AstNode<'a>>) -> Vec<Block> {
+        let mut read: Vec<_> = nodes
+            .iter()
+            .map(|n| match &n.data.borrow().value {
+                NodeValue::HtmlBlock(h) => html::read(&h.literal),
+                _ => None,
+            })
+            .collect();
+        html::keep_paired(&mut read);
         let mut out = Vec::new();
-        for child in node.children() {
-            self.block(child, &mut out);
+        for (node, tokens) in nodes.into_iter().zip(read) {
+            match tokens {
+                Some(tokens) => self.html(&tokens, &mut out),
+                None => self.block(node, &mut out),
+            }
         }
         out
+    }
+
+    /// An HTML block that was read: paragraphs, headings, images (C183).
+    fn html(&mut self, tokens: &[html::Token], out: &mut Vec<Block>) {
+        use html::Token;
+        let images = tokens.iter().filter(|t| matches!(t, Token::Void(n, _) if n == "img")).count();
+        // An image and nothing else keeps its block, even remote (C73).
+        let alone = images == 1 && !tokens.iter().any(|t| matches!(t, Token::Text(s) if !s.trim().is_empty()));
+        let mut text = Text::default();
+        // The style of each open inline tag, those around it included.
+        let mut styles = vec![Style::default()];
+        let mut level = None;
+        let mut dark = None;
+        for token in tokens {
+            let style = styles.last().cloned().unwrap_or_default();
+            match token {
+                Token::Text(s) => push_collapsed(&mut text, s, &style),
+                Token::Open(name, attributes) if html::is_container(name) => {
+                    self.flush(&mut text, level, out);
+                    level = html::heading_level(name).or(level);
+                    self.centers.push(match attributes.get("align") {
+                        _ if name == "center" => true,
+                        Some(a) => a.eq_ignore_ascii_case("center"),
+                        None => self.center(),
+                    });
+                }
+                Token::Close(name) if html::is_container(name) => {
+                    self.flush(&mut text, level, out);
+                    level = level.filter(|_| html::heading_level(name).is_none());
+                    self.centers.pop();
+                }
+                Token::Open(name, attributes) => {
+                    if name == "picture" {
+                        dark = None;
+                    }
+                    styles.push(styled(name, attributes, style));
+                }
+                Token::Close(name) => {
+                    styles.pop();
+                    if name == "picture" {
+                        dark = None;
+                    }
+                }
+                Token::Void(name, attributes) => match name.as_str() {
+                    "source" => {
+                        let media = attributes.get("media").unwrap_or_default().replace(' ', "");
+                        if media.contains("prefers-color-scheme:dark") {
+                            let first = |s: &str| s.split([' ', ',']).next().map(str::to_owned);
+                            dark = attributes.get("srcset").and_then(first);
+                        }
+                    }
+                    "img" => {
+                        let src = attributes.get("src").unwrap_or_default().to_owned();
+                        let alt = attributes.get("alt").unwrap_or_default().to_owned();
+                        let remote = matches!(resolve(&src, Path::new("")), ImageSrc::Remote(_));
+                        if remote && !(alone && style.link.is_none()) {
+                            push_collapsed(&mut text, if alt.trim().is_empty() { "image" } else { &alt }, &style);
+                            continue;
+                        }
+                        self.flush(&mut text, level, out);
+                        let (width, height) = (px_value(attributes.get("width")), px_value(attributes.get("height")));
+                        out.push(Block::Image { src, alt, dark: dark.take(), width, height, center: self.center() });
+                    }
+                    // `<br>`: nothing to break at the start.
+                    _ if text.content.is_empty() => {}
+                    _ => {
+                        let end = text.content.trim_end_matches(' ').len();
+                        truncate(&mut text, end);
+                        text.push("\n", &style);
+                    }
+                },
+            }
+        }
+        self.flush(&mut text, level, out);
+    }
+
+    /// The text gathered so far becomes a paragraph, or a heading.
+    fn flush(&mut self, text: &mut Text, level: Option<u8>, out: &mut Vec<Block>) {
+        let mut text = std::mem::take(text);
+        trim_end(&mut text);
+        if text.content.is_empty() {
+            return;
+        }
+        // A `<br>` counts for nothing, as in a Markdown heading.
+        let anchor = level.map(|_| self.anchors.anchorize(&text.content.replace('\n', "")));
+        let leaf = self.centred_leaf(text);
+        out.push(match level.zip(anchor) {
+            Some((level, anchor)) => Block::Heading { level, leaf, anchor },
+            None => Block::Paragraph(leaf),
+        });
     }
 
     fn block<'a>(&mut self, node: &'a AstNode<'a>, out: &mut Vec<Block>) {
@@ -279,14 +404,14 @@ impl Builder {
                 // As on GitHub, the anchor ignores HTML tags.
                 // A hidden `^id` or `%%comment%%` at the end leaves no space (C163, C165).
                 let anchor = self.anchors.anchorize(plain_text(node).trim_end());
-                let leaf = self.leaf(text);
+                let leaf = self.centred_leaf(text);
                 out.push(Block::Heading { level: h.level, leaf, anchor });
             }
             NodeValue::Paragraph => match lone_image(node) {
                 Some((src, alt)) => {
                     // `![text|300](x.png)`: a size, in both flavors (C160).
                     let (alt, width, height) = sized_alt(alt);
-                    out.push(Block::Image { src, alt, dark: None, width, height, center: false })
+                    out.push(Block::Image { src, alt, dark: None, width, height, center: self.center() })
                 }
                 // `![[image.png|300]]` alone: an image of the vault (C159).
                 None if let Some((target, label)) = lone_embed(node)
@@ -294,7 +419,7 @@ impl Builder {
                 {
                     let (width, height) = size(&label).map_or((None, None), |(w, h)| (Some(w), h));
                     let src = format!("{WIKI}{target}");
-                    out.push(Block::Image { src, alt: target, dark: None, width, height, center: false })
+                    out.push(Block::Image { src, alt: target, dark: None, width, height, center: self.center() })
                 }
                 // Only `%%comments%%` or `^ids`: nothing to show (C163).
                 None if only_hidden(node) => {}
@@ -304,7 +429,7 @@ impl Builder {
                     out.push(Block::Math { leaf });
                 }
                 None => {
-                    let leaf = self.leaf(inline_text(node));
+                    let leaf = self.centred_leaf(inline_text(node));
                     out.push(Block::Paragraph(leaf));
                 }
             },
@@ -324,10 +449,9 @@ impl Builder {
                 out.push(Block::Math { leaf });
             }
             NodeValue::HtmlBlock(h) => {
+                // Not read: as written (C7, C185).
                 let html = h.literal.trim_end_matches('\n');
-                if let Some(image) = html_image(html) {
-                    out.push(image);
-                } else if !is_comment(html) {
+                if !is_comment(html) {
                     let leaf = self.leaf(literal(html));
                     out.push(Block::Paragraph(leaf));
                 }
@@ -370,15 +494,9 @@ impl Builder {
                     }
                     None => None,
                 };
-                let body = node
-                    .children()
-                    .filter(|n| !matches!(n.data.borrow().value, NodeValue::CalloutTitle))
-                    .flat_map(|n| {
-                        let mut out = Vec::new();
-                        self.block(n, &mut out);
-                        out
-                    })
-                    .collect();
+                let body =
+                    node.children().filter(|n| !matches!(n.data.borrow().value, NodeValue::CalloutTitle)).collect();
+                let body = self.siblings(body);
                 out.push(Block::Alert { kind, title, body });
             }
             NodeValue::List(l) => out.push(self.list(node, &l)),
@@ -399,6 +517,8 @@ impl Builder {
     fn list<'a>(&mut self, node: &'a AstNode<'a>, l: &comrak::nodes::NodeList) -> Block {
         let start = (l.list_type == ListType::Ordered).then_some(l.start as u64);
         self.list_depth += 1;
+        // A bullet stays on the left, its text too (C184).
+        self.centers.push(false);
         let mut items = Vec::new();
         for (i, item) in node.children().enumerate() {
             let task = match &item.data.borrow().value {
@@ -412,6 +532,7 @@ impl Builder {
             items.push(Item { task, body: self.blocks(item) });
         }
         self.list_depth -= 1;
+        self.centers.pop();
         // An empty item has not consumed its separator: it does not carry over to the next
         // block, even in the parent item.
         self.next_sep = None;
@@ -666,72 +787,13 @@ pub fn percent_decode(s: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| s.to_owned())
 }
 
-/// A lone comment, nothing around it: `<!-- a --> text <!-- b -->` is not one.
-/// An HTML block that is only an image (C73): an `<img>`, possibly
-/// inside a `<picture>` (with a `<source>` for the dark theme) and a `<p>`
-/// or a `<div>` (`align="center"`). Anything else, and the block stays literal.
-fn html_image(html: &str) -> Option<Block> {
-    let mut rest = html.trim();
-    let (mut img, mut dark, mut center) = (None, None, false);
-    while !rest.is_empty() {
-        let tag = rest.strip_prefix('<')?;
-        let end = tag.find('>')?;
-        let (body, after) = (&tag[..end], &tag[end + 1..]);
-        // Between two tags, only whitespace.
-        rest = after.trim_start();
-        let body = body.trim_end_matches('/').trim();
-        let name = body.split_whitespace().next()?.to_ascii_lowercase();
-        let attr = |key: &str| attribute(body, key);
-        match name.as_str() {
-            "/picture" | "/p" | "/div" | "picture" => {}
-            "p" | "div" => center |= attr("align").is_some_and(|a| a.eq_ignore_ascii_case("center")),
-            "source" => {
-                let media = attr("media").unwrap_or_default().replace(' ', "");
-                if media.contains("prefers-color-scheme:dark") {
-                    dark = attr("srcset").and_then(|s| s.split([' ', ',']).next().map(str::to_owned));
-                }
-            }
-            "img" if img.is_none() => {
-                img = Some((
-                    attr("src")?,
-                    attr("alt").unwrap_or_default(),
-                    px_value(attr("width")),
-                    px_value(attr("height")),
-                ))
-            }
-            _ => return None,
-        }
-    }
-    let (src, alt, width, height) = img?;
-    Some(Block::Image { src, alt, dark, width, height, center })
-}
-
-/// The value of an attribute, in double or single quotes.
-fn attribute(tag: &str, key: &str) -> Option<String> {
-    let lower = tag.to_ascii_lowercase();
-    let mut from = 0;
-    while let Some(i) = lower[from..].find(key) {
-        let at = from + i;
-        let before = lower[..at].chars().last();
-        let after = lower[at + key.len()..].trim_start();
-        if before.is_some_and(char::is_whitespace) && after.starts_with('=') {
-            let value = after[1..].trim_start();
-            let quote = value.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-            let start = tag.len() - value.len() + 1;
-            let len = value[1..].find(quote)?;
-            return Some(tag[start..start + len].to_string());
-        }
-        from = at + key.len();
-    }
-    None
-}
-
 /// `64` or `64px`; a percentage is not a size in px.
-fn px_value(value: Option<String>) -> Option<f32> {
+fn px_value(value: Option<&str>) -> Option<f32> {
     let v = value?;
     v.trim().trim_end_matches("px").parse().ok().filter(|v: &f32| v.is_finite() && *v > 0.)
 }
 
+/// A lone comment, nothing around it: `<!-- a --> text <!-- b -->` is not one.
 fn is_comment(html: &str) -> bool {
     let body = html.trim().strip_prefix("<!--").and_then(|r| r.strip_suffix("-->"));
     body.is_some_and(|b| !b.contains("-->"))
@@ -841,14 +903,49 @@ fn inline_text<'a>(node: &'a AstNode<'a>) -> Text {
     collect_inlines(node, &Style::default(), &mut text);
     // A hidden `^id` or `%%comment%%` at the end leaves no space (C163, C165).
     if node.last_child().is_some_and(|c| is_hidden(&c.data.borrow().value)) {
-        let end = text.content.trim_end().len();
-        text.content.truncate(end);
-        text.spans.retain(|s| s.range.start < end);
-        if let Some(last) = text.spans.last_mut() {
-            last.range.end = last.range.end.min(end);
-        }
+        trim_end(&mut text);
     }
     text
+}
+
+fn trim_end(text: &mut Text) {
+    truncate(text, text.content.trim_end().len());
+}
+
+fn truncate(text: &mut Text, end: usize) {
+    text.content.truncate(end);
+    while text.spans.pop_if(|s| s.range.start >= end).is_some() {}
+    if let Some(last) = text.spans.last_mut() {
+        last.range.end = last.range.end.min(end);
+    }
+}
+
+/// The style of the text in an inline tag, `style` being the one around it.
+fn styled(name: &str, attributes: &html::Attributes, mut style: Style) -> Style {
+    match name {
+        "strong" | "b" => style.strong = true,
+        "em" | "i" => style.emphasis = true,
+        "code" | "kbd" => style.code = true,
+        "a" => style.link = attributes.get("href").map(str::to_owned),
+        _ => {}
+    }
+    style
+}
+
+/// `s` as HTML shows it: each run of blanks is one space, none at the start of
+/// a line; a no-break space is not a blank.
+fn push_collapsed(text: &mut Text, s: &str, style: &Style) {
+    let mut blank = text.content.is_empty() || text.content.ends_with([' ', '\n']);
+    let mut shown = String::with_capacity(s.len());
+    for c in s.chars() {
+        if !c.is_ascii_whitespace() {
+            shown.push(c);
+        } else if !blank {
+            shown.push(' ');
+        }
+        blank = c.is_ascii_whitespace();
+    }
+    text.push(&shown, style);
 }
 
 /// What Obsidian's flavor hides: a block id, a comment (C163, C165).

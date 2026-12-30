@@ -237,9 +237,18 @@ inline code; lists, task lists; blockquotes; alerts `> [!NOTE]`, `[!TIP]`,
 `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`; tables and their alignments;
 code blocks; horizontal rules; footnotes; local images.
 
-**Common HTML**: `<br>`, `<kbd>`, `<sub>`, `<sup>`; comments are hidden; a
-lone `<picture>` or `<img>` block is shown as an image, its light or dark
-variant depending on the theme.
+**Common HTML**: `<br>`, `<kbd>`, `<sub>`, `<sup>`; comments are hidden.
+
+**The HTML blocks of READMEs**: `<p>`, `<div>`, `<center>` and `<h1>` to `<h6>`,
+with text, `<strong>`, `<em>`, `<code>`, `<a>` and images. `align="center"`
+centres the text, the headings and the images, including the Markdown between
+`<div align="center">` and `</div>`; lists, tables and code stay on the left. A
+local image has a line of its own, in its light or dark variant (`<picture>`); a
+remote one, such as a badge, leaves its alt text. The link around a local image is not followed, and an
+`#anchor` link only leads to a heading, not to the `id` of a tag. A block with any
+other tag
+(`<details>`, `<table>`…), or one that is not closed, is shown as written:
+nothing is hidden.
 
 **Image size without HTML**: `![The logo|300](logo.png)` shows it 300 px
 wide, its ratio kept; `|300x200` too, the width winning. Elsewhere (GitHub,

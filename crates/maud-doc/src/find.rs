@@ -69,7 +69,10 @@ impl Document {
             same_block(&self.blocks[a], ra.start, &new.blocks[b], rb.start)
                 && ra.len() == rb.len()
                 && self.leaves[ra].iter().zip(&new.leaves[rb]).all(|(x, y)| {
-                    x.text.content == y.text.content && x.sep == y.sep && styles(&x.text) == styles(&y.text)
+                    x.text.content == y.text.content
+                        && x.sep == y.sep
+                        && x.center == y.center
+                        && styles(&x.text) == styles(&y.text)
                 })
         }
     }
