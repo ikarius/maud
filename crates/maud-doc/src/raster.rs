@@ -52,6 +52,19 @@ pub(crate) fn fit(width: f32, height: f32, scale: f32) -> f32 {
     if side > MAX_SIDE as f32 { scale * MAX_SIDE as f32 / side } else { scale }
 }
 
+/// The widths of the texts `t0`, `t1`… of `svg`, zero for an empty one.
+pub(crate) fn text_widths(svg: &str, count: usize) -> Vec<f32> {
+    let options = usvg::Options { fontdb: FONTS.clone(), ..Default::default() };
+    let tree = usvg::Tree::from_str(svg, &options).ok();
+    let mut widths = vec![0.; count];
+    for n in tree.iter().flat_map(|t| t.root().children()) {
+        if let Some(w) = n.id().strip_prefix('t').and_then(|i| i.parse().ok()).and_then(|i: usize| widths.get_mut(i)) {
+            *w = n.abs_bounding_box().width();
+        }
+    }
+    widths
+}
+
 /// `svg` rasterized at scale `scale`, bounded to [`MAX_SIDE`] per side (C52).
 pub fn rasterize(svg: &str, scale: f32) -> Result<Raster, String> {
     let options = usvg::Options { fontdb: FONTS.clone(), ..Default::default() };

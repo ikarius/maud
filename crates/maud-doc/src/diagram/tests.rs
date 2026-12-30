@@ -1,6 +1,6 @@
 use super::*;
 
-fn light() -> Look {
+pub(super) fn light() -> Look {
     Look {
         font: "Noto Sans".into(),
         background: 0xffffff,

@@ -272,7 +272,8 @@ wrapped: a wide block scrolls.
 
 **Mermaid diagrams** (```` ```mermaid ```` block): flowchart, sequence,
 class, state, ER, gantt, pie, mindmap… Rendered in Rust in the theme's
-colors. An invalid diagram keeps its source and says why.
+colors. An invalid diagram keeps its source and says why. In an ER diagram, the
+colors asked for by `style` or `classDef` are ignored.
 
 **LaTeX formulas**: `$…$` in text, `$$…$$` as a block, typeset by Typst,
 without network. An invalid formula keeps its source.

@@ -1,15 +1,19 @@
 //! Mermaid diagrams: source → SVG in the reader's colors → image.
 //!
-//! The engine is `mermaid-rs-renderer` (pure Rust); the
+//! The engine is `mermaid-rs-renderer` (pure Rust), except for the drawing of
+//! entity-relationship diagrams ([`er`]); the
 //! rasterization is that of [`crate::raster`]. Nothing here
 //! depends on a window: the view calls [`render`] off the
 //! interface thread and caches the result.
+
+mod er;
 
 use mermaid_rs_renderer::{LayoutConfig, RenderOptions, Theme};
 
 #[cfg(test)]
 use crate::raster::fit;
 use crate::raster::guarded;
+
 pub use crate::raster::{MAX_SIDE, Raster, rasterize};
 
 /// The reader's colors, as `0xRRGGBB`, and the text font (C18).
@@ -132,7 +136,10 @@ fn svg_with(
 ) -> Result<String, String> {
     let options = RenderOptions { theme: theme(look), layout: layout(look) };
     let source = adapt(source);
-    guarded(crate::lang::tr("le moteur Mermaid", "the Mermaid engine"), || engine(&source, options))
+    guarded(crate::lang::tr("le moteur Mermaid", "the Mermaid engine"), || match er::svg(&source, look) {
+        Some(svg) => Ok(svg),
+        None => engine(&source, options),
+    })
 }
 
 /// The diagram `source`, ready to display: SVG then image.
